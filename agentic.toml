@@ -1,6 +1,5 @@
 [repo]
 name = "SCToolkit"
-profile = "vanilla"
 
 skills = [
   "anti-ui-slop",
