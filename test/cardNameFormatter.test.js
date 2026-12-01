@@ -8,6 +8,7 @@ import { Config } from "../src/core/config.js";
 import {
   buildCardLadderUrl,
   CardMetadataExtractor,
+  findPlayerTargetCell,
   FormattedCopyPopover,
   getCardLadderDate,
   getNextNonEmptyCell,
@@ -1288,4 +1289,96 @@ test("renderInlineQuickLinks: validates placement and extraction on scratch/2026
       `${file}: copied text should contain card number '#${expectedCardNo}', got: '${writtenText}'`,
     );
   }
+});
+
+test("findPlayerTargetCell & renderInlineQuickLinks: resolves player column on ViewCollectionForSaleTrade/Wantlist multi-column ViewCard.cfm rows", () => {
+  const dom = new JSDOM(
+    `
+    <!DOCTYPE html>
+    <html>
+    <head><title>2024 Topps | Trading Card Database</title></head>
+    <body>
+      <div id="setname-content"><h1>2024 Topps</h1></div>
+      <div id="main-content-area">
+        <table>
+          <tr id="row-wantlist">
+            <td id="col-qty">1</td>
+            <td id="col-front"><a href="/ViewCard.cfm/sid/400/cid/1001"><img src="front.jpg" /></a></td>
+            <td id="col-back"><a href="/ViewCard.cfm/sid/400/cid/1001"><img src="back.jpg" /></a></td>
+            <td id="col-status"><a href="/CollectionEdit.cfm?CardID=1001">Edit</a></td>
+            <td id="col-spacer">&nbsp;</td>
+            <td id="col-cardno">
+              <a href="/ViewCard.cfm/sid/400/cid/1001">▾</a>
+              <a href="/ViewCard.cfm/sid/400/cid/1001">104a</a>
+            </td>
+            <td id="col-player">
+              <a href="/ViewCard.cfm/sid/400/cid/1001">Mookie Betts</a> RC
+            </td>
+            <td id="col-team">
+              <a href="/ViewCard.cfm/sid/400/cid/1001">Los Angeles Dodgers</a>
+            </td>
+          </tr>
+        </table>
+      </div>
+    </body>
+    </html>
+  `,
+    { url: "https://www.tcdb.com/ViewCollectionWantlist.cfm/sid/400" },
+  );
+  const mockDoc = dom.window.document;
+  const row = mockDoc.getElementById("row-wantlist");
+
+  const { targetCell, targetNode } = findPlayerTargetCell(row);
+  assert.equal(targetCell?.id, "col-player");
+  assert.equal(targetNode?.textContent.trim(), "Mookie Betts");
+
+  let writtenText = null;
+  Object.defineProperty(dom.window.navigator, "clipboard", {
+    value: {
+      writeText: async (txt) => {
+        writtenText = txt;
+      },
+    },
+    configurable: true,
+    writable: true,
+  });
+
+  renderInlineQuickLinks(mockDoc);
+
+  const container = mockDoc.querySelector(".tk-player-quick-links-inline");
+  assert.notEqual(container, null);
+  assert.equal(container.parentElement?.id, "col-player");
+
+  const buttons = container.querySelectorAll("button.sctk-inline-btn");
+  buttons[1].click(); // TSV button
+  assert.equal(
+    writtenText,
+    "2024\tTopps\t\tMookie Betts\tLos Angeles Dodgers\tRC\t\t104a",
+  );
+});
+
+test("findPlayerTargetCell: skips caret-only cells in plain-text fallback and guards against Team.cfm", () => {
+  const dom = new JSDOM(`
+    <table>
+      <tr id="row-caret-plain">
+        <td id="c-no"><a href="ViewCard.cfm/sid/1/cid/2">CL-1</a></td>
+        <td id="c-caret">▾</td>
+        <td id="c-subj">Checklist Card</td>
+        <td id="c-team"><a href="Team.cfm/tid/0">Multiple</a></td>
+      </tr>
+      <tr id="row-team-only">
+        <td id="t-no"><a href="ViewCard.cfm/sid/1/cid/3">NNO</a></td>
+        <td id="t-team"><a href="Team.cfm/tid/5">New York Yankees</a></td>
+      </tr>
+    </table>
+  `);
+  const doc = dom.window.document;
+
+  const plainRes = findPlayerTargetCell(doc.getElementById("row-caret-plain"));
+  assert.equal(plainRes.targetCell?.id, "c-subj");
+  assert.equal(plainRes.targetNode?.textContent.trim(), "Checklist Card");
+
+  const teamGuardRes = findPlayerTargetCell(doc.getElementById("row-team-only"));
+  assert.equal(teamGuardRes.targetCell, null);
+  assert.equal(teamGuardRes.targetNode, null);
 });
