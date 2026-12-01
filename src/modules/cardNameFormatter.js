@@ -138,9 +138,11 @@ function isActionLink(a) {
     href.includes("CollectionMove") ||
     href.includes("CollectionRemove") ||
     href.includes("SalesLinks") ||
+    href.includes("Rainbow.cfm") ||
     href.includes("MODE=") ||
     href.includes("Team.cfm") ||
-    href.includes("Person.cfm")
+    href.includes("Person.cfm") ||
+    Boolean(a?.closest?.(".dropdown-menu"))
   );
 }
 
@@ -193,9 +195,10 @@ export function getNextNonEmptyCell(startTd) {
 const CARET_ONLY_REGEX = /^[▼▲►◄▾▸\s-]+$/;
 const CARD_NO_ANCHOR_REGEX = /^#?[A-Z0-9-]{1,10}$/i;
 
-function getTextCardLinks(row) {
+function getTextCardLinks(container) {
+  if (!container) return [];
   return Array.from(
-    row.querySelectorAll(
+    container.querySelectorAll(
       'a[href*="ViewCard.cfm"], a[href*="/cid/"], a[href*="CollectionCard.cfm"]',
     ),
   ).filter((a) => {
@@ -218,12 +221,39 @@ function getNextSubjectCell(cardNoTd) {
 
 function resolveRowCardAnchors(row) {
   const textCardLinks = getTextCardLinks(row);
+
+  // Priority 2 (8+ Column Collection/Wantlist/For-Sale Grids):
+  // When Person.cfm is absent and the row has >= 8 direct <td> cells,
+  // explicitly bind tds[5] (Card #) and tds[6] (Player/Subject) when tds[6] is populated.
+  if (!row.querySelector('a[href*="Person.cfm"]')) {
+    const tds = Array.from(row.querySelectorAll(":scope > td"));
+    if (tds.length >= 8) {
+      const col6Text = tds[6].textContent.replace(/\u00a0/g, "").trim();
+      if (
+        col6Text.length > 0 &&
+        !CARET_ONLY_REGEX.test(col6Text) &&
+        !tds[6].querySelector('a[href*="Team.cfm"]')
+      ) {
+        const cardNoTd = tds[5];
+        const subjectTd = tds[6];
+        return {
+          textCardLinks,
+          cardNoLink: getTextCardLinks(cardNoTd)[0] || null,
+          cardNoTd,
+          subjectLink: getTextCardLinks(subjectTd)[0] || null,
+          subjectTd,
+        };
+      }
+    }
+  }
+
   if (textCardLinks.length === 0) {
     return {
       textCardLinks,
       cardNoLink: null,
       cardNoTd: null,
       subjectLink: null,
+      subjectTd: null,
     };
   }
   const cardNoLink =
@@ -234,9 +264,20 @@ function resolveRowCardAnchors(row) {
   const subjectLink =
     textCardLinks.find((a) => {
       const td = a.closest("td");
-      return td && td !== cardNoTd && !td.querySelector('a[href*="Team.cfm"]');
+      return (
+        td &&
+        td !== cardNoTd &&
+        Boolean(cardNoTd.compareDocumentPosition(td) & 4) &&
+        !td.querySelector('a[href*="Team.cfm"]')
+      );
     }) || null;
-  return { textCardLinks, cardNoLink, cardNoTd, subjectLink };
+  return {
+    textCardLinks,
+    cardNoLink,
+    cardNoTd,
+    subjectLink,
+    subjectTd: subjectLink ? subjectLink.closest("td") : null,
+  };
 }
 
 /**
@@ -255,17 +296,18 @@ export function findPlayerTargetCell(row) {
     };
   }
 
-  const { textCardLinks, cardNoLink, cardNoTd, subjectLink } =
+  const { textCardLinks, cardNoLink, cardNoTd, subjectLink, subjectTd } =
     resolveRowCardAnchors(row);
-  if (textCardLinks.length === 0) {
-    return { targetCell: null, targetNode: null };
+
+  if (subjectTd) {
+    return {
+      targetCell: subjectTd,
+      targetNode: subjectLink || subjectTd,
+    };
   }
 
-  if (subjectLink) {
-    return {
-      targetCell: subjectLink.closest("td"),
-      targetNode: subjectLink,
-    };
+  if (textCardLinks.length === 0) {
+    return { targetCell: null, targetNode: null };
   }
 
   const nextCell = getNextSubjectCell(cardNoTd);
@@ -361,6 +403,7 @@ export const CardMetadataExtractor = {
       cardNoLink,
       cardNoTd: resolvedCardNoTd,
       subjectLink,
+      subjectTd: resolvedSubjectTd,
     } = resolveRowCardAnchors(row);
 
     if (cardNoLink) {
@@ -423,11 +466,7 @@ export const CardMetadataExtractor = {
 
     const subjectTd = personLink
       ? personLink.closest("td")
-      : subjectLink
-        ? subjectLink.closest("td")
-        : cardNoTd
-          ? getNextSubjectCell(cardNoTd)
-          : null;
+      : resolvedSubjectTd || (cardNoTd ? getNextSubjectCell(cardNoTd) : null);
 
     if (subjectTd) {
       const rawSubject = getCleanCellText(subjectTd);
@@ -926,7 +965,7 @@ export function renderInlineQuickLinks(doc = document) {
     if (showCopy && formatted) {
       const copyBtn = targetDoc.createElement("button");
       copyBtn.type = "button";
-      copyBtn.className = "sctk-inline-btn";
+      copyBtn.className = "sctk-inline-btn sctk-inline-btn-copy";
       copyBtn.innerHTML = icon("copy");
       copyBtn.title = "Copy formatted text";
       copyBtn.setAttribute("aria-label", "Copy formatted text");
@@ -958,7 +997,7 @@ export function renderInlineQuickLinks(doc = document) {
     if (showTSV) {
       const tsvBtn = targetDoc.createElement("button");
       tsvBtn.type = "button";
-      tsvBtn.className = "sctk-inline-btn";
+      tsvBtn.className = "sctk-inline-btn sctk-inline-btn-tsv";
       tsvBtn.innerHTML = icon("tsv");
       tsvBtn.title = "Copy tab-separated values (TSV)";
       tsvBtn.setAttribute("aria-label", "Copy tab-separated values (TSV)");
@@ -995,7 +1034,7 @@ export function renderInlineQuickLinks(doc = document) {
     if (showGoogleSheet) {
       const sheetsBtn = targetDoc.createElement("button");
       sheetsBtn.type = "button";
-      sheetsBtn.className = "sctk-inline-btn";
+      sheetsBtn.className = "sctk-inline-btn sctk-inline-btn-sheets";
       sheetsBtn.innerHTML = icon("sheets");
       sheetsBtn.title = "Send to Google Sheet";
       sheetsBtn.setAttribute("aria-label", "Send to Google Sheet");
@@ -1050,7 +1089,7 @@ export function renderInlineQuickLinks(doc = document) {
       if (showBRef) {
         const brefBtn = targetDoc.createElement("button");
         brefBtn.type = "button";
-        brefBtn.className = "sctk-inline-btn";
+        brefBtn.className = "sctk-inline-btn sctk-inline-btn-bref";
         brefBtn.innerHTML = icon("bref");
         brefBtn.title = "Search Baseball Reference";
         brefBtn.setAttribute("aria-label", "Search Baseball Reference");
@@ -1068,7 +1107,7 @@ export function renderInlineQuickLinks(doc = document) {
       if (showCardLadder) {
         const ladderBtn = targetDoc.createElement("button");
         ladderBtn.type = "button";
-        ladderBtn.className = "sctk-inline-btn";
+        ladderBtn.className = "sctk-inline-btn sctk-inline-btn-ladder";
         ladderBtn.innerHTML = icon("cardladder");
         ladderBtn.title = "Search Card Ladder";
         ladderBtn.setAttribute("aria-label", "Search Card Ladder");
@@ -1086,7 +1125,7 @@ export function renderInlineQuickLinks(doc = document) {
       if (showGoogle) {
         const googleBtn = targetDoc.createElement("button");
         googleBtn.type = "button";
-        googleBtn.className = "sctk-inline-btn";
+        googleBtn.className = "sctk-inline-btn sctk-inline-btn-google";
         googleBtn.innerHTML = icon("google");
         googleBtn.title = "Search Google";
         googleBtn.setAttribute("aria-label", "Search Google");

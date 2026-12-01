@@ -262,8 +262,14 @@ export const TOOLBAR_CSS = `
 .tk-formatter-popover .sctk-btn { height: 20px; padding: 0 6px; }
 
 .tk-player-quick-links-inline { display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; margin-top: 3px; line-height: 1; width: fit-content; }
-.sctk-inline-btn, .sctk-inline-btn:visited { display: inline-flex; align-items: center; justify-content: center; gap: 2px; background: var(--tk-bg-elevated); color: var(--tk-text-muted); border: 1px solid var(--tk-border-strong); border-radius: 2px; padding: 0 2px; height: 12px; min-width: 12px; cursor: pointer; font-family: var(--tk-font-mono); font-size: 8px; font-weight: 600; white-space: nowrap; line-height: 1; box-sizing: border-box; text-decoration: none !important; }
-.sctk-inline-btn:hover:not(:disabled), .sctk-inline-btn:hover:not(:disabled):visited { background: var(--tk-bg-hover); border-color: var(--tk-accent); color: var(--tk-text); text-decoration: none !important; }
+.sctk-inline-btn, .sctk-inline-btn:visited { --tk-inline-accent: var(--tk-accent); display: inline-flex; align-items: center; justify-content: center; gap: 2px; background: color-mix(in srgb, var(--tk-inline-accent) 8%, var(--tk-bg-elevated)); color: color-mix(in srgb, var(--tk-inline-accent) 75%, var(--tk-text-muted)); border: 1px solid color-mix(in srgb, var(--tk-inline-accent) 32%, var(--tk-border-strong)); border-radius: 2px; padding: 0 2px; height: 12px; min-width: 12px; cursor: pointer; font-family: var(--tk-font-mono); font-size: 8px; font-weight: 600; white-space: nowrap; line-height: 1; box-sizing: border-box; text-decoration: none !important; }
+.sctk-inline-btn:hover:not(:disabled), .sctk-inline-btn:hover:not(:disabled):visited { background: color-mix(in srgb, var(--tk-inline-accent) 16%, var(--tk-bg-hover)); border-color: var(--tk-inline-accent); color: var(--tk-inline-accent); text-decoration: none !important; }
+.sctk-inline-btn-copy { --tk-inline-accent: var(--tk-accent); }
+.sctk-inline-btn-tsv { --tk-inline-accent: var(--tk-teal); }
+.sctk-inline-btn-sheets { --tk-inline-accent: var(--tk-green); }
+.sctk-inline-btn-bref { --tk-inline-accent: var(--tk-amber); }
+.sctk-inline-btn-ladder { --tk-inline-accent: var(--tk-indigo); }
+.sctk-inline-btn-google { --tk-inline-accent: var(--tk-red); }
 .sctk-inline-btn svg { width: 8px; height: 8px; flex-shrink: 0; }
 
 /* Quantity Counter Widget */

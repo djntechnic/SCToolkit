@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
-import { Config } from "../src/core/config.js";
+import { Config, DEFAULT_CONFIG } from "../src/core/config.js";
 import {
   buildCardLadderUrl,
   CardMetadataExtractor,
@@ -1381,4 +1381,87 @@ test("findPlayerTargetCell: skips caret-only cells in plain-text fallback and gu
   const teamGuardRes = findPlayerTargetCell(doc.getElementById("row-team-only"));
   assert.equal(teamGuardRes.targetCell, null);
   assert.equal(teamGuardRes.targetNode, null);
+});
+
+test("findPlayerTargetCell & renderInlineQuickLinks: ignores Rainbow.cfm /cid/ action links in td[4] and binds tds[5]/tds[6] on 10-col collection grids", () => {
+  const dom = new JSDOM(
+    `
+    <!DOCTYPE html>
+    <html>
+    <head><title>2024 Topps | Trading Card Database</title></head>
+    <body>
+      <div id="setname-content"><h1>2024 Topps</h1></div>
+      <div id="main-content-area">
+        <table>
+          <tr id="row-10col">
+            <td>1</td>
+            <td><a href="#"></a></td>
+            <td></td>
+            <td></td>
+            <td id="td-actions">
+              <div class="dropdown-menu">
+                <a href="/CollectionAddO.cfm?CardID=1">Add to Collection</a>
+                <a href="/Rainbow.cfm/sid/250314/cid/15">View Rainbow</a>
+              </div>
+            </td>
+            <td id="td-cardno"><a href="/ViewCard.cfm/sid/250314/cid/1">1</a></td>
+            <td id="td-player"><a href="/ViewCard.cfm/sid/250314/cid/1">Mookie Betts</a></td>
+            <td id="td-team"><a href="/ViewCard.cfm/sid/250314/cid/1">Los Angeles Dodgers</a></td>
+            <td></td>
+            <td></td>
+          </tr>
+        </table>
+      </div>
+    </body>
+    </html>
+  `,
+    { url: "https://www.tcdb.com/ViewCollectionForSaleTrade.cfm/sid/250314" },
+  );
+  const doc = dom.window.document;
+  const row = doc.getElementById("row-10col");
+
+  const { targetCell, targetNode } = findPlayerTargetCell(row);
+  assert.equal(targetCell?.id, "td-player");
+  assert.equal(targetNode?.textContent.trim(), "Mookie Betts");
+
+  let writtenText = null;
+  Object.defineProperty(dom.window.navigator, "clipboard", {
+    value: {
+      writeText: async (txt) => {
+        writtenText = txt;
+      },
+    },
+    configurable: true,
+    writable: true,
+  });
+
+  renderInlineQuickLinks(doc);
+
+  const container = doc.querySelector(".tk-player-quick-links-inline");
+  assert.notEqual(container, null);
+  assert.equal(container.parentElement?.id, "td-player");
+
+  container.querySelectorAll("button.sctk-inline-btn")[1].click();
+  assert.equal(
+    writtenText,
+    "2024\tTopps\t\tMookie Betts\tLos Angeles Dodgers\t\t\t1",
+  );
+});
+
+test("DEFAULT_CONFIG.modules.cardNameFormatter.urlMatch: covers all checklist, set, collection, and add-multiples routes", () => {
+  const patterns = DEFAULT_CONFIG.modules.cardNameFormatter.urlMatch
+    .filter((r) => !r.exclude)
+    .map((r) => r.pattern);
+  for (const expected of [
+    "/viewcard\\.cfm",
+    "/checklist\\.cfm",
+    "/viewset\\.cfm",
+    "/viewcollection\\.cfm",
+    "/viewcollectionmode\\.cfm",
+    "/viewcollectionforsaletrade\\.cfm",
+    "/viewcollectionwantlist\\.cfm",
+    "/collectionaddmultiplestext\\.cfm",
+  ]) {
+    assert.ok(patterns.includes(expected), `Missing urlMatch pattern: ${expected}`);
+  }
 });

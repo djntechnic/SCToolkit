@@ -510,8 +510,12 @@
         urlMatch: [
           { pattern: "/viewcard\\.cfm", exclude: false },
           { pattern: "/checklist\\.cfm", exclude: false },
+          { pattern: "/viewset\\.cfm", exclude: false },
+          { pattern: "/viewcollection\\.cfm", exclude: false },
+          { pattern: "/viewcollectionmode\\.cfm", exclude: false },
           { pattern: "/viewcollectionforsaletrade\\.cfm", exclude: false },
-          { pattern: "/viewcollectionwantlist\\.cfm", exclude: false }
+          { pattern: "/viewcollectionwantlist\\.cfm", exclude: false },
+          { pattern: "/collectionaddmultiplestext\\.cfm", exclude: false }
         ],
         actions: {}
       },
@@ -3234,8 +3238,14 @@
 .tk-formatter-popover .sctk-btn { height: 20px; padding: 0 6px; }
 
 .tk-player-quick-links-inline { display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; margin-top: 3px; line-height: 1; width: fit-content; }
-.sctk-inline-btn, .sctk-inline-btn:visited { display: inline-flex; align-items: center; justify-content: center; gap: 2px; background: var(--tk-bg-elevated); color: var(--tk-text-muted); border: 1px solid var(--tk-border-strong); border-radius: 2px; padding: 0 2px; height: 12px; min-width: 12px; cursor: pointer; font-family: var(--tk-font-mono); font-size: 8px; font-weight: 600; white-space: nowrap; line-height: 1; box-sizing: border-box; text-decoration: none !important; }
-.sctk-inline-btn:hover:not(:disabled), .sctk-inline-btn:hover:not(:disabled):visited { background: var(--tk-bg-hover); border-color: var(--tk-accent); color: var(--tk-text); text-decoration: none !important; }
+.sctk-inline-btn, .sctk-inline-btn:visited { --tk-inline-accent: var(--tk-accent); display: inline-flex; align-items: center; justify-content: center; gap: 2px; background: color-mix(in srgb, var(--tk-inline-accent) 8%, var(--tk-bg-elevated)); color: color-mix(in srgb, var(--tk-inline-accent) 75%, var(--tk-text-muted)); border: 1px solid color-mix(in srgb, var(--tk-inline-accent) 32%, var(--tk-border-strong)); border-radius: 2px; padding: 0 2px; height: 12px; min-width: 12px; cursor: pointer; font-family: var(--tk-font-mono); font-size: 8px; font-weight: 600; white-space: nowrap; line-height: 1; box-sizing: border-box; text-decoration: none !important; }
+.sctk-inline-btn:hover:not(:disabled), .sctk-inline-btn:hover:not(:disabled):visited { background: color-mix(in srgb, var(--tk-inline-accent) 16%, var(--tk-bg-hover)); border-color: var(--tk-inline-accent); color: var(--tk-inline-accent); text-decoration: none !important; }
+.sctk-inline-btn-copy { --tk-inline-accent: var(--tk-accent); }
+.sctk-inline-btn-tsv { --tk-inline-accent: var(--tk-teal); }
+.sctk-inline-btn-sheets { --tk-inline-accent: var(--tk-green); }
+.sctk-inline-btn-bref { --tk-inline-accent: var(--tk-amber); }
+.sctk-inline-btn-ladder { --tk-inline-accent: var(--tk-indigo); }
+.sctk-inline-btn-google { --tk-inline-accent: var(--tk-red); }
 .sctk-inline-btn svg { width: 8px; height: 8px; flex-shrink: 0; }
 
 /* Quantity Counter Widget */
@@ -3974,7 +3984,7 @@ button.tk-add-btn {
   }
   function isActionLink(a) {
     const href = a?.href || "";
-    return href.includes("CollectionAdd") || href.includes("CollectionEdit") || href.includes("CollectionWant") || href.includes("CollectionStatus") || href.includes("CollectionMove") || href.includes("CollectionRemove") || href.includes("SalesLinks") || href.includes("MODE=") || href.includes("Team.cfm") || href.includes("Person.cfm");
+    return href.includes("CollectionAdd") || href.includes("CollectionEdit") || href.includes("CollectionWant") || href.includes("CollectionStatus") || href.includes("CollectionMove") || href.includes("CollectionRemove") || href.includes("SalesLinks") || href.includes("Rainbow.cfm") || href.includes("MODE=") || href.includes("Team.cfm") || href.includes("Person.cfm") || Boolean(a?.closest?.(".dropdown-menu"));
   }
   function getCleanCellText(cell) {
     if (!cell) return "";
@@ -4012,9 +4022,10 @@ button.tk-add-btn {
   }
   var CARET_ONLY_REGEX = /^[▼▲►◄▾▸\s-]+$/;
   var CARD_NO_ANCHOR_REGEX = /^#?[A-Z0-9-]{1,10}$/i;
-  function getTextCardLinks(row) {
+  function getTextCardLinks(container) {
+    if (!container) return [];
     return Array.from(
-      row.querySelectorAll(
+      container.querySelectorAll(
         'a[href*="ViewCard.cfm"], a[href*="/cid/"], a[href*="CollectionCard.cfm"]'
       )
     ).filter((a) => {
@@ -4032,12 +4043,30 @@ button.tk-add-btn {
   }
   function resolveRowCardAnchors(row) {
     const textCardLinks = getTextCardLinks(row);
+    if (!row.querySelector('a[href*="Person.cfm"]')) {
+      const tds = Array.from(row.querySelectorAll(":scope > td"));
+      if (tds.length >= 8) {
+        const col6Text = tds[6].textContent.replace(/\u00a0/g, "").trim();
+        if (col6Text.length > 0 && !CARET_ONLY_REGEX.test(col6Text) && !tds[6].querySelector('a[href*="Team.cfm"]')) {
+          const cardNoTd2 = tds[5];
+          const subjectTd = tds[6];
+          return {
+            textCardLinks,
+            cardNoLink: getTextCardLinks(cardNoTd2)[0] || null,
+            cardNoTd: cardNoTd2,
+            subjectLink: getTextCardLinks(subjectTd)[0] || null,
+            subjectTd
+          };
+        }
+      }
+    }
     if (textCardLinks.length === 0) {
       return {
         textCardLinks,
         cardNoLink: null,
         cardNoTd: null,
-        subjectLink: null
+        subjectLink: null,
+        subjectTd: null
       };
     }
     const cardNoLink = textCardLinks.find(
@@ -4046,9 +4075,15 @@ button.tk-add-btn {
     const cardNoTd = cardNoLink.closest("td");
     const subjectLink = textCardLinks.find((a) => {
       const td = a.closest("td");
-      return td && td !== cardNoTd && !td.querySelector('a[href*="Team.cfm"]');
+      return td && td !== cardNoTd && Boolean(cardNoTd.compareDocumentPosition(td) & 4) && !td.querySelector('a[href*="Team.cfm"]');
     }) || null;
-    return { textCardLinks, cardNoLink, cardNoTd, subjectLink };
+    return {
+      textCardLinks,
+      cardNoLink,
+      cardNoTd,
+      subjectLink,
+      subjectTd: subjectLink ? subjectLink.closest("td") : null
+    };
   }
   function findPlayerTargetCell(row) {
     const personLink = row.querySelector('a[href*="Person.cfm"]');
@@ -4058,15 +4093,15 @@ button.tk-add-btn {
         targetNode: personLink
       };
     }
-    const { textCardLinks, cardNoLink, cardNoTd, subjectLink } = resolveRowCardAnchors(row);
+    const { textCardLinks, cardNoLink, cardNoTd, subjectLink, subjectTd } = resolveRowCardAnchors(row);
+    if (subjectTd) {
+      return {
+        targetCell: subjectTd,
+        targetNode: subjectLink || subjectTd
+      };
+    }
     if (textCardLinks.length === 0) {
       return { targetCell: null, targetNode: null };
-    }
-    if (subjectLink) {
-      return {
-        targetCell: subjectLink.closest("td"),
-        targetNode: subjectLink
-      };
     }
     const nextCell = getNextSubjectCell(cardNoTd);
     if (nextCell && !nextCell.querySelector('a[href*="Team.cfm"]')) {
@@ -4134,7 +4169,8 @@ button.tk-add-btn {
         textCardLinks: cardLinks,
         cardNoLink,
         cardNoTd: resolvedCardNoTd,
-        subjectLink
+        subjectLink,
+        subjectTd: resolvedSubjectTd
       } = resolveRowCardAnchors(row);
       if (cardNoLink) {
         cardNo = cardNoLink.textContent.trim();
@@ -4172,7 +4208,7 @@ button.tk-add-btn {
         });
       }
       const cardNoTd = resolvedCardNoTd || (cardNo ? row.querySelector("td") : null);
-      const subjectTd = personLink ? personLink.closest("td") : subjectLink ? subjectLink.closest("td") : cardNoTd ? getNextSubjectCell(cardNoTd) : null;
+      const subjectTd = personLink ? personLink.closest("td") : resolvedSubjectTd || (cardNoTd ? getNextSubjectCell(cardNoTd) : null);
       if (subjectTd) {
         const rawSubject = getCleanCellText(subjectTd);
         const tokens = rawSubject.split(" ");
@@ -4561,7 +4597,7 @@ button.tk-add-btn {
       if (showCopy && formatted) {
         const copyBtn = targetDoc.createElement("button");
         copyBtn.type = "button";
-        copyBtn.className = "sctk-inline-btn";
+        copyBtn.className = "sctk-inline-btn sctk-inline-btn-copy";
         copyBtn.innerHTML = icon("copy");
         copyBtn.title = "Copy formatted text";
         copyBtn.setAttribute("aria-label", "Copy formatted text");
@@ -4586,7 +4622,7 @@ button.tk-add-btn {
       if (showTSV) {
         const tsvBtn = targetDoc.createElement("button");
         tsvBtn.type = "button";
-        tsvBtn.className = "sctk-inline-btn";
+        tsvBtn.className = "sctk-inline-btn sctk-inline-btn-tsv";
         tsvBtn.innerHTML = icon("tsv");
         tsvBtn.title = "Copy tab-separated values (TSV)";
         tsvBtn.setAttribute("aria-label", "Copy tab-separated values (TSV)");
@@ -4613,7 +4649,7 @@ button.tk-add-btn {
       if (showGoogleSheet) {
         const sheetsBtn = targetDoc.createElement("button");
         sheetsBtn.type = "button";
-        sheetsBtn.className = "sctk-inline-btn";
+        sheetsBtn.className = "sctk-inline-btn sctk-inline-btn-sheets";
         sheetsBtn.innerHTML = icon("sheets");
         sheetsBtn.title = "Send to Google Sheet";
         sheetsBtn.setAttribute("aria-label", "Send to Google Sheet");
@@ -4660,7 +4696,7 @@ button.tk-add-btn {
         if (showBRef) {
           const brefBtn = targetDoc.createElement("button");
           brefBtn.type = "button";
-          brefBtn.className = "sctk-inline-btn";
+          brefBtn.className = "sctk-inline-btn sctk-inline-btn-bref";
           brefBtn.innerHTML = icon("bref");
           brefBtn.title = "Search Baseball Reference";
           brefBtn.setAttribute("aria-label", "Search Baseball Reference");
@@ -4675,7 +4711,7 @@ button.tk-add-btn {
         if (showCardLadder) {
           const ladderBtn = targetDoc.createElement("button");
           ladderBtn.type = "button";
-          ladderBtn.className = "sctk-inline-btn";
+          ladderBtn.className = "sctk-inline-btn sctk-inline-btn-ladder";
           ladderBtn.innerHTML = icon("cardladder");
           ladderBtn.title = "Search Card Ladder";
           ladderBtn.setAttribute("aria-label", "Search Card Ladder");
@@ -4690,7 +4726,7 @@ button.tk-add-btn {
         if (showGoogle) {
           const googleBtn = targetDoc.createElement("button");
           googleBtn.type = "button";
-          googleBtn.className = "sctk-inline-btn";
+          googleBtn.className = "sctk-inline-btn sctk-inline-btn-google";
           googleBtn.innerHTML = icon("google");
           googleBtn.title = "Search Google";
           googleBtn.setAttribute("aria-label", "Search Google");
