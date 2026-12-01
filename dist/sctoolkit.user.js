@@ -3233,7 +3233,7 @@
 .tk-popover-label { font-family: var(--tk-font-mono); white-space: nowrap; max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
 .tk-formatter-popover .sctk-btn { height: 20px; padding: 0 6px; }
 
-.tk-player-quick-links-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: 2px; line-height: 1; }
+.tk-player-quick-links-inline { display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; margin-top: 3px; line-height: 1; width: fit-content; }
 .sctk-inline-btn, .sctk-inline-btn:visited { display: inline-flex; align-items: center; justify-content: center; gap: 2px; background: var(--tk-bg-elevated); color: var(--tk-text-muted); border: 1px solid var(--tk-border-strong); border-radius: 2px; padding: 0 2px; height: 12px; min-width: 12px; cursor: pointer; font-family: var(--tk-font-mono); font-size: 8px; font-weight: 600; white-space: nowrap; line-height: 1; box-sizing: border-box; text-decoration: none !important; }
 .sctk-inline-btn:hover:not(:disabled), .sctk-inline-btn:hover:not(:disabled):visited { background: var(--tk-bg-hover); border-color: var(--tk-accent); color: var(--tk-text); text-decoration: none !important; }
 .sctk-inline-btn svg { width: 8px; height: 8px; flex-shrink: 0; }
@@ -4010,6 +4010,82 @@ button.tk-add-btn {
     }
     return null;
   }
+  var CARET_ONLY_REGEX = /^[▼▲►◄▾▸\s-]+$/;
+  var CARD_NO_ANCHOR_REGEX = /^#?[A-Z0-9-]{1,10}$/i;
+  function getTextCardLinks(row) {
+    return Array.from(
+      row.querySelectorAll(
+        'a[href*="ViewCard.cfm"], a[href*="/cid/"], a[href*="CollectionCard.cfm"]'
+      )
+    ).filter((a) => {
+      if (a.querySelector("img, i, svg") || isActionLink(a)) return false;
+      const txt = a.textContent.replace(/\u00a0/g, "").trim();
+      return txt.length > 0 && !CARET_ONLY_REGEX.test(txt);
+    });
+  }
+  function getNextSubjectCell(cardNoTd) {
+    let nextCell = getNextNonEmptyCell(cardNoTd);
+    while (nextCell && CARET_ONLY_REGEX.test(nextCell.textContent.replace(/\u00a0/g, "").trim())) {
+      nextCell = getNextNonEmptyCell(nextCell);
+    }
+    return nextCell;
+  }
+  function resolveRowCardAnchors(row) {
+    const textCardLinks = getTextCardLinks(row);
+    if (textCardLinks.length === 0) {
+      return {
+        textCardLinks,
+        cardNoLink: null,
+        cardNoTd: null,
+        subjectLink: null
+      };
+    }
+    const cardNoLink = textCardLinks.find(
+      (a) => CARD_NO_ANCHOR_REGEX.test(a.textContent.trim())
+    ) || textCardLinks[0];
+    const cardNoTd = cardNoLink.closest("td");
+    const subjectLink = textCardLinks.find((a) => {
+      const td = a.closest("td");
+      return td && td !== cardNoTd && !td.querySelector('a[href*="Team.cfm"]');
+    }) || null;
+    return { textCardLinks, cardNoLink, cardNoTd, subjectLink };
+  }
+  function findPlayerTargetCell(row) {
+    const personLink = row.querySelector('a[href*="Person.cfm"]');
+    if (personLink) {
+      return {
+        targetCell: personLink.closest("td"),
+        targetNode: personLink
+      };
+    }
+    const { textCardLinks, cardNoLink, cardNoTd, subjectLink } = resolveRowCardAnchors(row);
+    if (textCardLinks.length === 0) {
+      return { targetCell: null, targetNode: null };
+    }
+    if (subjectLink) {
+      return {
+        targetCell: subjectLink.closest("td"),
+        targetNode: subjectLink
+      };
+    }
+    const nextCell = getNextSubjectCell(cardNoTd);
+    if (nextCell && !nextCell.querySelector('a[href*="Team.cfm"]')) {
+      const link = Array.from(nextCell.querySelectorAll("a")).find(
+        (a) => !isActionLink(a)
+      );
+      return {
+        targetCell: nextCell,
+        targetNode: link || nextCell
+      };
+    }
+    if (textCardLinks.length === 1 && cardNoLink && !CARD_NO_ANCHOR_REGEX.test(cardNoLink.textContent.trim()) && cardNoTd && !cardNoTd.querySelector('a[href*="Team.cfm"]')) {
+      return {
+        targetCell: cardNoTd,
+        targetNode: cardNoLink
+      };
+    }
+    return { targetCell: null, targetNode: null };
+  }
   var CardMetadataExtractor = {
     /**
      * Extract token values for a given window Selection
@@ -4054,17 +4130,14 @@ button.tk-add-btn {
         }
       }
       let cardNo = "";
-      let cardLink = null;
-      const cardLinks = Array.from(
-        row.querySelectorAll(
-          'a[href*="ViewCard.cfm"], a[href*="/cid/"], a[href*="CollectionCard.cfm"]'
-        )
-      ).filter(
-        (a) => !a.querySelector("img") && !a.querySelector("i") && a.textContent.trim().length > 0 && !isActionLink(a)
-      );
-      if (cardLinks.length > 0) {
-        cardNo = cardLinks[0].textContent.trim();
-        cardLink = cardLinks[0];
+      const {
+        textCardLinks: cardLinks,
+        cardNoLink,
+        cardNoTd: resolvedCardNoTd,
+        subjectLink
+      } = resolveRowCardAnchors(row);
+      if (cardNoLink) {
+        cardNo = cardNoLink.textContent.trim();
       } else {
         const firstTd = row.querySelector("td");
         if (firstTd) {
@@ -4098,8 +4171,8 @@ button.tk-add-btn {
           }
         });
       }
-      const cardNoTd = cardLink ? cardLink.closest("td") : cardNo ? row.querySelector("td") : null;
-      const subjectTd = personLink ? personLink.closest("td") : cardLinks.length >= 2 ? cardLinks[1].closest("td") : cardNoTd ? getNextNonEmptyCell(cardNoTd) : null;
+      const cardNoTd = resolvedCardNoTd || (cardNo ? row.querySelector("td") : null);
+      const subjectTd = personLink ? personLink.closest("td") : subjectLink ? subjectLink.closest("td") : cardNoTd ? getNextSubjectCell(cardNoTd) : null;
       if (subjectTd) {
         const rawSubject = getCleanCellText(subjectTd);
         const tokens = rawSubject.split(" ");
@@ -4124,8 +4197,8 @@ button.tk-add-btn {
       let playerName = "";
       if (personLink) {
         playerName = personLink.textContent.trim();
-      } else if (cardLinks.length >= 2) {
-        playerName = cardLinks[1].textContent.trim();
+      } else if (subjectLink) {
+        playerName = subjectLink.textContent.trim();
       }
       if (!playerName && subjectTd) {
         let rawName = getCleanCellText(subjectTd);
@@ -4165,19 +4238,26 @@ button.tk-add-btn {
       let playerTeam = "";
       if (teamLink) {
         playerTeam = teamLink.textContent.trim();
-      } else if (cardLinks.length >= 3 && !cardLinks[2].querySelector("img")) {
-        const thirdText = cardLinks[2].textContent.trim();
-        if (thirdText && thirdText !== cardNo) {
-          playerTeam = thirdText;
+      } else {
+        const teamCandidate = cardLinks.find((a) => {
+          const td = a.closest("td");
+          return td && td !== cardNoTd && td !== subjectTd && !a.querySelector("img");
+        });
+        if (teamCandidate) {
+          const candidateText = teamCandidate.textContent.trim();
+          if (candidateText && candidateText !== cardNo) {
+            playerTeam = candidateText;
+          }
         }
-      } else if (subjectTd) {
-        const nextTd = getNextNonEmptyCell(subjectTd);
-        if (nextTd) {
-          const linkInNext = nextTd.querySelector("a");
-          if (linkInNext) {
-            playerTeam = linkInNext.textContent.trim();
-          } else {
-            playerTeam = getCleanCellText(nextTd);
+        if (!playerTeam && subjectTd) {
+          const nextTd = getNextNonEmptyCell(subjectTd);
+          if (nextTd) {
+            const linkInNext = nextTd.querySelector("a");
+            if (linkInNext) {
+              playerTeam = linkInNext.textContent.trim();
+            } else {
+              playerTeam = getCleanCellText(nextTd);
+            }
           }
         }
       }
@@ -4464,35 +4544,7 @@ button.tk-add-btn {
         ".tk-player-quick-links-inline"
       );
       existingContainers.forEach((c) => c.remove());
-      const personLink = row.querySelector('a[href*="Person.cfm"]');
-      const cardLinks = Array.from(
-        row.querySelectorAll(
-          'a[href*="ViewCard.cfm"], a[href*="/cid/"], a[href*="CollectionCard.cfm"]'
-        )
-      ).filter(
-        (a) => !a.querySelector("img") && !a.querySelector("i") && a.textContent.trim().length > 0 && !isActionLink(a)
-      );
-      let targetCell = null;
-      let targetNode = null;
-      if (personLink) {
-        targetNode = personLink;
-        targetCell = personLink.closest("td");
-      } else if (cardLinks.length >= 2) {
-        targetNode = cardLinks[1];
-        targetCell = cardLinks[1].closest("td");
-      } else if (cardLinks.length === 1) {
-        const cardNoTd = cardLinks[0].closest("td");
-        const nextCell = getNextNonEmptyCell(cardNoTd);
-        if (nextCell && !nextCell.querySelector('a[href*="Team.cfm"]')) {
-          targetCell = nextCell;
-          targetNode = Array.from(targetCell.querySelectorAll("a")).find(
-            (a) => !isActionLink(a)
-          ) || targetCell;
-        } else {
-          targetNode = cardLinks[0];
-          targetCell = cardNoTd;
-        }
-      }
+      const { targetCell, targetNode } = findPlayerTargetCell(row);
       if (!targetCell) return;
       const evalNode = targetNode || targetCell;
       const fakeSelection = {
