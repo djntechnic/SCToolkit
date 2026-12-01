@@ -101,8 +101,12 @@ export const DEFAULT_CONFIG = {
       urlMatch: [
         { pattern: "/viewcard\\.cfm", exclude: false },
         { pattern: "/checklist\\.cfm", exclude: false },
+        { pattern: "/viewset\\.cfm", exclude: false },
+        { pattern: "/viewcollection\\.cfm", exclude: false },
+        { pattern: "/viewcollectionmode\\.cfm", exclude: false },
         { pattern: "/viewcollectionforsaletrade\\.cfm", exclude: false },
         { pattern: "/viewcollectionwantlist\\.cfm", exclude: false },
+        { pattern: "/collectionaddmultiplestext\\.cfm", exclude: false },
       ],
       actions: {},
     },

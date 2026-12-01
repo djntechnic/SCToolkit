@@ -510,8 +510,12 @@
         urlMatch: [
           { pattern: "/viewcard\\.cfm", exclude: false },
           { pattern: "/checklist\\.cfm", exclude: false },
+          { pattern: "/viewset\\.cfm", exclude: false },
+          { pattern: "/viewcollection\\.cfm", exclude: false },
+          { pattern: "/viewcollectionmode\\.cfm", exclude: false },
           { pattern: "/viewcollectionforsaletrade\\.cfm", exclude: false },
-          { pattern: "/viewcollectionwantlist\\.cfm", exclude: false }
+          { pattern: "/viewcollectionwantlist\\.cfm", exclude: false },
+          { pattern: "/collectionaddmultiplestext\\.cfm", exclude: false }
         ],
         actions: {}
       },
@@ -3974,7 +3978,7 @@ button.tk-add-btn {
   }
   function isActionLink(a) {
     const href = a?.href || "";
-    return href.includes("CollectionAdd") || href.includes("CollectionEdit") || href.includes("CollectionWant") || href.includes("CollectionStatus") || href.includes("CollectionMove") || href.includes("CollectionRemove") || href.includes("SalesLinks") || href.includes("MODE=") || href.includes("Team.cfm") || href.includes("Person.cfm");
+    return href.includes("CollectionAdd") || href.includes("CollectionEdit") || href.includes("CollectionWant") || href.includes("CollectionStatus") || href.includes("CollectionMove") || href.includes("CollectionRemove") || href.includes("SalesLinks") || href.includes("Rainbow.cfm") || href.includes("MODE=") || href.includes("Team.cfm") || href.includes("Person.cfm") || Boolean(a?.closest?.(".dropdown-menu"));
   }
   function getCleanCellText(cell) {
     if (!cell) return "";
@@ -4012,9 +4016,10 @@ button.tk-add-btn {
   }
   var CARET_ONLY_REGEX = /^[▼▲►◄▾▸\s-]+$/;
   var CARD_NO_ANCHOR_REGEX = /^#?[A-Z0-9-]{1,10}$/i;
-  function getTextCardLinks(row) {
+  function getTextCardLinks(container) {
+    if (!container) return [];
     return Array.from(
-      row.querySelectorAll(
+      container.querySelectorAll(
         'a[href*="ViewCard.cfm"], a[href*="/cid/"], a[href*="CollectionCard.cfm"]'
       )
     ).filter((a) => {
@@ -4032,12 +4037,30 @@ button.tk-add-btn {
   }
   function resolveRowCardAnchors(row) {
     const textCardLinks = getTextCardLinks(row);
+    if (!row.querySelector('a[href*="Person.cfm"]')) {
+      const tds = Array.from(row.querySelectorAll(":scope > td"));
+      if (tds.length >= 8) {
+        const col6Text = tds[6].textContent.replace(/\u00a0/g, "").trim();
+        if (col6Text.length > 0 && !CARET_ONLY_REGEX.test(col6Text) && !tds[6].querySelector('a[href*="Team.cfm"]')) {
+          const cardNoTd2 = tds[5];
+          const subjectTd = tds[6];
+          return {
+            textCardLinks,
+            cardNoLink: getTextCardLinks(cardNoTd2)[0] || null,
+            cardNoTd: cardNoTd2,
+            subjectLink: getTextCardLinks(subjectTd)[0] || null,
+            subjectTd
+          };
+        }
+      }
+    }
     if (textCardLinks.length === 0) {
       return {
         textCardLinks,
         cardNoLink: null,
         cardNoTd: null,
-        subjectLink: null
+        subjectLink: null,
+        subjectTd: null
       };
     }
     const cardNoLink = textCardLinks.find(
@@ -4046,9 +4069,15 @@ button.tk-add-btn {
     const cardNoTd = cardNoLink.closest("td");
     const subjectLink = textCardLinks.find((a) => {
       const td = a.closest("td");
-      return td && td !== cardNoTd && !td.querySelector('a[href*="Team.cfm"]');
+      return td && td !== cardNoTd && Boolean(cardNoTd.compareDocumentPosition(td) & 4) && !td.querySelector('a[href*="Team.cfm"]');
     }) || null;
-    return { textCardLinks, cardNoLink, cardNoTd, subjectLink };
+    return {
+      textCardLinks,
+      cardNoLink,
+      cardNoTd,
+      subjectLink,
+      subjectTd: subjectLink ? subjectLink.closest("td") : null
+    };
   }
   function findPlayerTargetCell(row) {
     const personLink = row.querySelector('a[href*="Person.cfm"]');
@@ -4058,15 +4087,15 @@ button.tk-add-btn {
         targetNode: personLink
       };
     }
-    const { textCardLinks, cardNoLink, cardNoTd, subjectLink } = resolveRowCardAnchors(row);
+    const { textCardLinks, cardNoLink, cardNoTd, subjectLink, subjectTd } = resolveRowCardAnchors(row);
+    if (subjectTd) {
+      return {
+        targetCell: subjectTd,
+        targetNode: subjectLink || subjectTd
+      };
+    }
     if (textCardLinks.length === 0) {
       return { targetCell: null, targetNode: null };
-    }
-    if (subjectLink) {
-      return {
-        targetCell: subjectLink.closest("td"),
-        targetNode: subjectLink
-      };
     }
     const nextCell = getNextSubjectCell(cardNoTd);
     if (nextCell && !nextCell.querySelector('a[href*="Team.cfm"]')) {
@@ -4134,7 +4163,8 @@ button.tk-add-btn {
         textCardLinks: cardLinks,
         cardNoLink,
         cardNoTd: resolvedCardNoTd,
-        subjectLink
+        subjectLink,
+        subjectTd: resolvedSubjectTd
       } = resolveRowCardAnchors(row);
       if (cardNoLink) {
         cardNo = cardNoLink.textContent.trim();
@@ -4172,7 +4202,7 @@ button.tk-add-btn {
         });
       }
       const cardNoTd = resolvedCardNoTd || (cardNo ? row.querySelector("td") : null);
-      const subjectTd = personLink ? personLink.closest("td") : subjectLink ? subjectLink.closest("td") : cardNoTd ? getNextSubjectCell(cardNoTd) : null;
+      const subjectTd = personLink ? personLink.closest("td") : resolvedSubjectTd || (cardNoTd ? getNextSubjectCell(cardNoTd) : null);
       if (subjectTd) {
         const rawSubject = getCleanCellText(subjectTd);
         const tokens = rawSubject.split(" ");
