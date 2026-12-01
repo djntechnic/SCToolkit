@@ -3238,8 +3238,14 @@
 .tk-formatter-popover .sctk-btn { height: 20px; padding: 0 6px; }
 
 .tk-player-quick-links-inline { display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; margin-top: 3px; line-height: 1; width: fit-content; }
-.sctk-inline-btn, .sctk-inline-btn:visited { display: inline-flex; align-items: center; justify-content: center; gap: 2px; background: var(--tk-bg-elevated); color: var(--tk-text-muted); border: 1px solid var(--tk-border-strong); border-radius: 2px; padding: 0 2px; height: 12px; min-width: 12px; cursor: pointer; font-family: var(--tk-font-mono); font-size: 8px; font-weight: 600; white-space: nowrap; line-height: 1; box-sizing: border-box; text-decoration: none !important; }
-.sctk-inline-btn:hover:not(:disabled), .sctk-inline-btn:hover:not(:disabled):visited { background: var(--tk-bg-hover); border-color: var(--tk-accent); color: var(--tk-text); text-decoration: none !important; }
+.sctk-inline-btn, .sctk-inline-btn:visited { --tk-inline-accent: var(--tk-accent); display: inline-flex; align-items: center; justify-content: center; gap: 2px; background: color-mix(in srgb, var(--tk-inline-accent) 8%, var(--tk-bg-elevated)); color: color-mix(in srgb, var(--tk-inline-accent) 75%, var(--tk-text-muted)); border: 1px solid color-mix(in srgb, var(--tk-inline-accent) 32%, var(--tk-border-strong)); border-radius: 2px; padding: 0 2px; height: 12px; min-width: 12px; cursor: pointer; font-family: var(--tk-font-mono); font-size: 8px; font-weight: 600; white-space: nowrap; line-height: 1; box-sizing: border-box; text-decoration: none !important; }
+.sctk-inline-btn:hover:not(:disabled), .sctk-inline-btn:hover:not(:disabled):visited { background: color-mix(in srgb, var(--tk-inline-accent) 16%, var(--tk-bg-hover)); border-color: var(--tk-inline-accent); color: var(--tk-inline-accent); text-decoration: none !important; }
+.sctk-inline-btn-copy { --tk-inline-accent: var(--tk-accent); }
+.sctk-inline-btn-tsv { --tk-inline-accent: var(--tk-teal); }
+.sctk-inline-btn-sheets { --tk-inline-accent: var(--tk-green); }
+.sctk-inline-btn-bref { --tk-inline-accent: var(--tk-amber); }
+.sctk-inline-btn-ladder { --tk-inline-accent: var(--tk-indigo); }
+.sctk-inline-btn-google { --tk-inline-accent: var(--tk-red); }
 .sctk-inline-btn svg { width: 8px; height: 8px; flex-shrink: 0; }
 
 /* Quantity Counter Widget */
@@ -4591,7 +4597,7 @@ button.tk-add-btn {
       if (showCopy && formatted) {
         const copyBtn = targetDoc.createElement("button");
         copyBtn.type = "button";
-        copyBtn.className = "sctk-inline-btn";
+        copyBtn.className = "sctk-inline-btn sctk-inline-btn-copy";
         copyBtn.innerHTML = icon("copy");
         copyBtn.title = "Copy formatted text";
         copyBtn.setAttribute("aria-label", "Copy formatted text");
@@ -4616,7 +4622,7 @@ button.tk-add-btn {
       if (showTSV) {
         const tsvBtn = targetDoc.createElement("button");
         tsvBtn.type = "button";
-        tsvBtn.className = "sctk-inline-btn";
+        tsvBtn.className = "sctk-inline-btn sctk-inline-btn-tsv";
         tsvBtn.innerHTML = icon("tsv");
         tsvBtn.title = "Copy tab-separated values (TSV)";
         tsvBtn.setAttribute("aria-label", "Copy tab-separated values (TSV)");
@@ -4643,7 +4649,7 @@ button.tk-add-btn {
       if (showGoogleSheet) {
         const sheetsBtn = targetDoc.createElement("button");
         sheetsBtn.type = "button";
-        sheetsBtn.className = "sctk-inline-btn";
+        sheetsBtn.className = "sctk-inline-btn sctk-inline-btn-sheets";
         sheetsBtn.innerHTML = icon("sheets");
         sheetsBtn.title = "Send to Google Sheet";
         sheetsBtn.setAttribute("aria-label", "Send to Google Sheet");
@@ -4690,7 +4696,7 @@ button.tk-add-btn {
         if (showBRef) {
           const brefBtn = targetDoc.createElement("button");
           brefBtn.type = "button";
-          brefBtn.className = "sctk-inline-btn";
+          brefBtn.className = "sctk-inline-btn sctk-inline-btn-bref";
           brefBtn.innerHTML = icon("bref");
           brefBtn.title = "Search Baseball Reference";
           brefBtn.setAttribute("aria-label", "Search Baseball Reference");
@@ -4705,7 +4711,7 @@ button.tk-add-btn {
         if (showCardLadder) {
           const ladderBtn = targetDoc.createElement("button");
           ladderBtn.type = "button";
-          ladderBtn.className = "sctk-inline-btn";
+          ladderBtn.className = "sctk-inline-btn sctk-inline-btn-ladder";
           ladderBtn.innerHTML = icon("cardladder");
           ladderBtn.title = "Search Card Ladder";
           ladderBtn.setAttribute("aria-label", "Search Card Ladder");
@@ -4720,7 +4726,7 @@ button.tk-add-btn {
         if (showGoogle) {
           const googleBtn = targetDoc.createElement("button");
           googleBtn.type = "button";
-          googleBtn.className = "sctk-inline-btn";
+          googleBtn.className = "sctk-inline-btn sctk-inline-btn-google";
           googleBtn.innerHTML = icon("google");
           googleBtn.title = "Search Google";
           googleBtn.setAttribute("aria-label", "Search Google");

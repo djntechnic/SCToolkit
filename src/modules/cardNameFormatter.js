@@ -965,7 +965,7 @@ export function renderInlineQuickLinks(doc = document) {
     if (showCopy && formatted) {
       const copyBtn = targetDoc.createElement("button");
       copyBtn.type = "button";
-      copyBtn.className = "sctk-inline-btn";
+      copyBtn.className = "sctk-inline-btn sctk-inline-btn-copy";
       copyBtn.innerHTML = icon("copy");
       copyBtn.title = "Copy formatted text";
       copyBtn.setAttribute("aria-label", "Copy formatted text");
@@ -997,7 +997,7 @@ export function renderInlineQuickLinks(doc = document) {
     if (showTSV) {
       const tsvBtn = targetDoc.createElement("button");
       tsvBtn.type = "button";
-      tsvBtn.className = "sctk-inline-btn";
+      tsvBtn.className = "sctk-inline-btn sctk-inline-btn-tsv";
       tsvBtn.innerHTML = icon("tsv");
       tsvBtn.title = "Copy tab-separated values (TSV)";
       tsvBtn.setAttribute("aria-label", "Copy tab-separated values (TSV)");
@@ -1034,7 +1034,7 @@ export function renderInlineQuickLinks(doc = document) {
     if (showGoogleSheet) {
       const sheetsBtn = targetDoc.createElement("button");
       sheetsBtn.type = "button";
-      sheetsBtn.className = "sctk-inline-btn";
+      sheetsBtn.className = "sctk-inline-btn sctk-inline-btn-sheets";
       sheetsBtn.innerHTML = icon("sheets");
       sheetsBtn.title = "Send to Google Sheet";
       sheetsBtn.setAttribute("aria-label", "Send to Google Sheet");
@@ -1089,7 +1089,7 @@ export function renderInlineQuickLinks(doc = document) {
       if (showBRef) {
         const brefBtn = targetDoc.createElement("button");
         brefBtn.type = "button";
-        brefBtn.className = "sctk-inline-btn";
+        brefBtn.className = "sctk-inline-btn sctk-inline-btn-bref";
         brefBtn.innerHTML = icon("bref");
         brefBtn.title = "Search Baseball Reference";
         brefBtn.setAttribute("aria-label", "Search Baseball Reference");
@@ -1107,7 +1107,7 @@ export function renderInlineQuickLinks(doc = document) {
       if (showCardLadder) {
         const ladderBtn = targetDoc.createElement("button");
         ladderBtn.type = "button";
-        ladderBtn.className = "sctk-inline-btn";
+        ladderBtn.className = "sctk-inline-btn sctk-inline-btn-ladder";
         ladderBtn.innerHTML = icon("cardladder");
         ladderBtn.title = "Search Card Ladder";
         ladderBtn.setAttribute("aria-label", "Search Card Ladder");
@@ -1125,7 +1125,7 @@ export function renderInlineQuickLinks(doc = document) {
       if (showGoogle) {
         const googleBtn = targetDoc.createElement("button");
         googleBtn.type = "button";
-        googleBtn.className = "sctk-inline-btn";
+        googleBtn.className = "sctk-inline-btn sctk-inline-btn-google";
         googleBtn.innerHTML = icon("google");
         googleBtn.title = "Search Google";
         googleBtn.setAttribute("aria-label", "Search Google");
