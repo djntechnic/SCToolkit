@@ -30,6 +30,10 @@ safety ceiling and the loop cost nothing, and the site could change.
 | `view-card.html` | `ViewCard.cfm` | a single card page — no rows to parse |
 | `player-collection.html` | `CollectionBrowseP.cfm` | a paginated player collection |
 | `player-wantlist.html` | `ViewCollectionPWantlist.cfm` | a 163-page control |
+| `transaction-overview.html` | `YourTransactions.cfm?MODE=ViewDetails` | the conflict warning banner and both "sending" columns (Countering: no "Mailing Info" link) |
+| `transaction-edit-items.html` | `YourTransactions.cfm?MODE=EditItems1` | the numbered item list |
+| `transaction-remove-items.html` | `YourTransactions.cfm?MODE=RemoveItems` | `data-value="<cardId>_<itemId>"` checkbox rows |
+| `transaction-mailing.html` | `YourTransactions.cfm?MODE=ViewDetails` | a completed trade: both Mailing Info cells (addresses replaced with invented ones), both item columns, status log |
 | `homepage.html` | `/` | negative control: card links present, but no checklist to parse |
 
 ### Adding one

@@ -121,7 +121,7 @@ For local iteration, point Tampermonkey at the local file on disk:
 | [`src/net/`](file:///c:/Dev/SCToolkit/src/net/) | Fetch pacing, retry logic, anti-scraping block detection, print/set export queue orchestration. |
 | [`src/data/`](file:///c:/Dev/SCToolkit/src/data/) | Page parsers (checklist, print collection, collection browse), CSV generator, filename builders. |
 | [`src/ui/`](file:///c:/Dev/SCToolkit/src/ui/) | Design tokens, CSS styles, icon sprite, badges, fixed toolbar, toasts, settings modal. |
-| [`src/modules/`](file:///c:/Dev/SCToolkit/src/modules/) | 12 user-facing feature modules registered and gated by configuration. |
+| [`src/modules/`](file:///c:/Dev/SCToolkit/src/modules/) | 14 user-facing feature modules registered and gated by configuration. |
 | [`test/`](file:///c:/Dev/SCToolkit/test/) | Native `node --test` test suite with HTML page fixtures in `test/fixtures/`. |
 
 ---

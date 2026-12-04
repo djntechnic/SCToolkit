@@ -559,6 +559,14 @@
           liveCounter: true,
           validateInput: true
         }
+      },
+      transactionEnhancer: {
+        enabled: true,
+        urlMatch: [{ pattern: "/yourtransactions\\.cfm", exclude: false }],
+        actions: {
+          packingSlipControl: true,
+          conflictHighlighter: true
+        }
       }
     },
     global: {
@@ -992,14 +1000,14 @@
     getValidInputs: () => []
   };
   var INPUT_SELECTOR = "input[type='text' i], input[type='number' i], input:not([type])";
-  function isEligibleInput(el) {
-    if (!el) return false;
-    const type = el.type ? el.type.toLowerCase() : "text";
+  function isEligibleInput(el2) {
+    if (!el2) return false;
+    const type = el2.type ? el2.type.toLowerCase() : "text";
     if (type !== "text" && type !== "number") return false;
-    if (el.readOnly || el.disabled || el.hidden || el.getAttribute("hidden") !== null) return false;
-    if (el.name && el.name.toLowerCase() === "pageindex") return false;
-    if (el.id && el.id.toLowerCase() === "pageindex") return false;
-    return el.offsetParent !== null || el.value === "0" || el.name === "Quantity" || el.id === "Quantity";
+    if (el2.readOnly || el2.disabled || el2.hidden || el2.getAttribute("hidden") !== null) return false;
+    if (el2.name && el2.name.toLowerCase() === "pageindex") return false;
+    if (el2.id && el2.id.toLowerCase() === "pageindex") return false;
+    return el2.offsetParent !== null || el2.value === "0" || el2.name === "Quantity" || el2.id === "Quantity";
   }
   var cache = { inputs: null };
   function invalidateInputCache() {
@@ -1198,8 +1206,8 @@
   }
   function extractParentSid(doc = document, currentSid = null) {
     if (!doc || typeof doc.querySelector !== "function") return null;
-    const getHref = (el) => (el ? el.getAttribute ? el.getAttribute("href") || el.href : el.href : "") || "";
-    const isToolkitEl = (el) => !!(el && el.closest && el.closest("#sctk-toolbar, [data-sctk], .sctk-element, .tk-dropdown, .tk-pin-item, .tk-injected-badge-group"));
+    const getHref = (el2) => (el2 ? el2.getAttribute ? el2.getAttribute("href") || el2.href : el2.href : "") || "";
+    const isToolkitEl = (el2) => !!(el2 && el2.closest && el2.closest("#sctk-toolbar, [data-sctk], .sctk-element, .tk-dropdown, .tk-pin-item, .tk-injected-badge-group"));
     const candidateAnchors = Array.from(
       doc.querySelectorAll(
         '.menu-linksV a, .menu-listV a, #offcanvas a, #content a[href*="ViewSet.cfm/sid/"], a[href*="ViewSet.cfm/sid/"]'
@@ -1251,7 +1259,20 @@
     "isWantlist",
     "isAddMultiples"
   ];
+  function transactionMode(doc = document) {
+    const params = new URLSearchParams((doc.location?.search || "").toLowerCase());
+    return params.get("mode") || "";
+  }
+  function resolveTransactionId(doc = document) {
+    const params = new URLSearchParams((doc.location?.search || "").toLowerCase());
+    const id = params.get("transactionid") || doc.querySelector('input[name="TransactionID"]')?.value;
+    return /^\d+$/.test(id || "") ? id : null;
+  }
   var Routes = {
+    isTransactions: () => path().includes("/yourtransactions.cfm"),
+    // EditItems1 is the signed-in member's side of a trade, EditItems2 the partner's.
+    isTransactionEditItems: () => Routes.isTransactions() && /^edititems[12]$/.test(transactionMode(window)),
+    isTransactionRemoveItems: () => Routes.isTransactions() && transactionMode(window) === "removeitems",
     isCollection: () => path().includes("collection") && !path().includes("addmultiples") && !path().includes("printyourcollection") && !window.location.search.toLowerCase().includes("mode=print"),
     isCollectionBrowse: () => path().includes("collectionbrowse.cfm") && !path().includes("collectionbrowsep.cfm") && !path().includes("collectionbrowset.cfm"),
     isCollectionBrowseP: () => path().includes("collectionbrowsep.cfm"),
@@ -1729,7 +1750,7 @@
       const figcaptionEl = subjectTd.querySelector("figcaption, .figure-caption");
       if (figcaptionEl) segments = parseCaptionSegments(norm(figcaptionEl));
       const cloneTd = subjectTd.cloneNode(true);
-      cloneTd.querySelectorAll("figcaption, .figure-caption").forEach((el) => el.remove());
+      cloneTd.querySelectorAll("figcaption, .figure-caption").forEach((el2) => el2.remove());
       rawSubject = norm(cloneTd);
     }
     const variations = parseVariationPanel(row);
@@ -1752,9 +1773,9 @@
     const toggle = row.querySelector('a[aria-controls], [data-bs-toggle="collapse"][aria-controls]');
     const panelId = toggle?.getAttribute("aria-controls");
     if (!panelId) return [];
-    const panel = row.ownerDocument.getElementById(panelId);
-    if (!panel) return [];
-    return Array.from(panel.querySelectorAll("tr")).map((tr) => {
+    const panel2 = row.ownerDocument.getElementById(panelId);
+    if (!panel2) return [];
+    return Array.from(panel2.querySelectorAll("tr")).map((tr) => {
       const cells = Array.from(tr.querySelectorAll("td")).map((td) => norm(td)).filter((text) => text !== "" && text !== " ");
       const tags = [];
       const description = [];
@@ -3262,6 +3283,46 @@
    old fixed 38px was wrong the moment the toolbar wrapped to a second row, and
    the toolbar covered the top of the page. */
 body { padding-top: var(--tk-toolbar-height, 38px) !important; }
+/* --- transaction enhancer --------------------------------------------------- */
+#sctk-packing-slip-btn { margin-left: 6px; vertical-align: middle; white-space: nowrap; }
+/* Bootstrap drops pointer events on disabled buttons, which would hide the tooltip explaining why. */
+#sctk-packing-slip-btn:disabled { opacity: 0.65; cursor: not-allowed; pointer-events: auto; }
+.sctk-tx-conflict-row, tr.sctk-tx-conflict-row > td { background: color-mix(in srgb, var(--tk-amber) 18%, transparent) !important; }
+li.sctk-tx-conflict-row, div.sctk-tx-conflict-row, label.sctk-tx-conflict-row, tr.sctk-tx-conflict-row > td:first-child { border-left: 3px solid var(--tk-amber) !important; }
+li.sctk-tx-conflict-row { padding-left: 6px; }
+.sctk-tx-conflict-badge { display: inline-block; margin-left: 6px; padding: 0 4px; border: 1px solid var(--tk-amber); border-radius: var(--tk-radius-sm); background: var(--tk-bg-elevated); color: var(--tk-text); font-family: var(--tk-font-mono); font-size: 10px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
+#sctk-tx-select-conflicts { margin-left: 6px; }
+#sctk-slip-overlay { position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.55); }
+.sctk-slip-dialog { display: flex; flex-direction: column; width: min(850px, 100%); max-height: 92vh; background: var(--tk-bg-elevated); color: var(--tk-text); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); font-family: var(--tk-font-ui); }
+/* The sheet is a preview of paper, so it stays dark-on-white in both themes. */
+.sctk-slip-sheet { --sctk-paper: #ffffff; --sctk-ink: #111111; --sctk-rule: #bbbbbb; --sctk-band: #eeeeee; overflow-y: auto; padding: 24px; background: var(--sctk-paper); color: var(--sctk-ink); text-align: left; font-size: 12px; line-height: 1.4; }
+.sctk-slip-sheet h2, .sctk-slip-sheet h3 { margin: 0; color: inherit; font-family: inherit; }
+.sctk-slip-header { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 10px; border-bottom: 3px solid var(--sctk-ink); }
+.sctk-slip-brand { font-size: 20px; font-weight: 700; }
+.sctk-slip-meta { text-align: right; }
+.sctk-slip-meta h2 { font-size: 22px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.sctk-slip-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 14px 0; }
+.sctk-slip-party { border: 1px solid var(--sctk-rule); padding: 0 10px 8px; font-size: 13px; }
+.sctk-slip-party h3 { margin: 0 -10px 8px; padding: 3px 10px; background: var(--sctk-band); font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.sctk-slip-member { margin-top: 6px; font-size: 11px; }
+.sctk-slip-sheet section { margin-bottom: 14px; }
+.sctk-slip-sheet section h3 { margin-bottom: 4px; font-size: 13px; font-weight: 700; }
+.sctk-slip-sheet table { width: 100%; border-collapse: collapse; color: inherit; font-size: 11px; }
+.sctk-slip-sheet th, .sctk-slip-sheet td { padding: 3px 6px; border: 1px solid var(--sctk-rule); text-align: left; vertical-align: top; }
+.sctk-slip-sheet th { background: var(--sctk-band); }
+.sctk-slip-sheet tr > :nth-child(-n+4) { width: 1%; white-space: nowrap; }
+.sctk-slip-total { margin-top: 4px; text-align: right; font-weight: 700; }
+.sctk-slip-footer { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--sctk-ink); white-space: pre-wrap; }
+.sctk-slip-footer div + div { margin-top: 10px; }
+.sctk-slip-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--tk-border); }
+@media print {
+  body.sctk-slip-open { padding: 0 !important; background: #ffffff !important; }
+  body.sctk-slip-open > *:not(#sctk-slip-overlay), body.sctk-slip-open .sctk-slip-actions { display: none !important; }
+  body.sctk-slip-open #sctk-slip-overlay { position: static; display: block; padding: 0; background: none; }
+  body.sctk-slip-open .sctk-slip-dialog { display: block; width: 100%; max-height: none; border: 0; }
+  body.sctk-slip-open .sctk-slip-sheet { overflow: visible; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sctk-slip-sheet tr, .sctk-slip-party, .sctk-slip-footer { break-inside: avoid; }
+}
 `;
   var SETTINGS_CSS = `
 #tk-settings-overlay { position: fixed; inset: 0; z-index: 200000; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; font-family: var(--tk-font-ui); }
@@ -3501,13 +3562,13 @@ button.tk-add-btn {
 
   // src/ui/dropdown.js
   function closeAllDropdowns(except = null) {
-    document.querySelectorAll(".tk-dropdown.tk-show").forEach((el) => {
-      if (el === except) return;
-      el.classList.remove("tk-show");
-      el.querySelector("[aria-expanded]")?.setAttribute("aria-expanded", "false");
+    document.querySelectorAll(".tk-dropdown.tk-show").forEach((el2) => {
+      if (el2 === except) return;
+      el2.classList.remove("tk-show");
+      el2.querySelector("[aria-expanded]")?.setAttribute("aria-expanded", "false");
     });
   }
-  var itemsOf = (dropdown) => Array.from(dropdown.querySelectorAll('.tk-dropdown-content a, .tk-dropdown-content button, .tk-dropdown-content [role="button"]')).filter((el) => el.offsetParent !== null || el.hidden === false);
+  var itemsOf = (dropdown) => Array.from(dropdown.querySelectorAll('.tk-dropdown-content a, .tk-dropdown-content button, .tk-dropdown-content [role="button"]')).filter((el2) => el2.offsetParent !== null || el2.hidden === false);
   function initDropdown(dropdown, trigger) {
     trigger.setAttribute("aria-expanded", "false");
     trigger.setAttribute("aria-haspopup", "true");
@@ -3778,12 +3839,12 @@ button.tk-add-btn {
         const isViewAllC = hl.action === "viewAllC" || hl.id === "year" || hl.url && hl.url.includes("ViewAllC.cfm");
         const isAction = hl.action || hl.url === "#top" || hl.url === "#bottom" || isViewAllC;
         const targetMode = hl.target || "inline";
-        const el = document.createElement(isAction ? "button" : "a");
-        el.className = "tk-scroll-btn tk-hotlink-btn";
-        el.title = hl.tooltip || hl.text || "";
+        const el2 = document.createElement(isAction ? "button" : "a");
+        el2.className = "tk-scroll-btn tk-hotlink-btn";
+        el2.title = hl.tooltip || hl.text || "";
         if (isAction) {
-          el.type = "button";
-          el.addEventListener("click", (e) => {
+          el2.type = "button";
+          el2.addEventListener("click", (e) => {
             e.preventDefault();
             if (hl.action === "scrollToTop" || hl.url === "#top") {
               window.scrollTo({ top: 0, behavior: "smooth" });
@@ -3812,10 +3873,10 @@ button.tk-add-btn {
             }
           });
         } else {
-          el.href = Utils.toFullUrl(hl.url);
+          el2.href = Utils.toFullUrl(hl.url);
           if (targetMode === "background") {
-            el.target = "_blank";
-            el.addEventListener("click", (e) => {
+            el2.target = "_blank";
+            el2.addEventListener("click", (e) => {
               e.preventDefault();
               Utils.openInTab(hl.url, true);
             });
@@ -3842,9 +3903,14 @@ button.tk-add-btn {
         }
         const iconHtml = renderIcon ? icon(iconName) : "";
         const textHtml = renderText ? `<span>${Utils.escape.html(hl.text || "")}</span>` : "";
-        el.innerHTML = `${iconHtml}${textHtml}`;
-        container.appendChild(el);
+        el2.innerHTML = `${iconHtml}${textHtml}`;
+        container.appendChild(el2);
       });
+      const transactionId = Routes.isTransactions() ? resolveTransactionId(document) : null;
+      if (transactionId) {
+        appendContextLabel(container, `Transaction #${transactionId}`);
+        return;
+      }
       if (Routes.isCardPage()) {
         const titleNode = document.querySelector("#setname-content h1") || document.querySelector("#main-content-area h1");
         const subTitleNode = document.querySelector("#setname-content h3") || document.querySelector("#main-content-area h3");
@@ -3992,7 +4058,7 @@ button.tk-add-btn {
     const clone = cell.cloneNode(true);
     clone.querySelectorAll(
       ".tk-player-quick-links-inline, figcaption, .figure-caption"
-    ).forEach((el) => el.remove());
+    ).forEach((el2) => el2.remove());
     if (doc) {
       clone.querySelectorAll("br").forEach((br) => {
         const space = doc.createTextNode(" ");
@@ -4008,7 +4074,7 @@ button.tk-add-btn {
       if (raw) {
         if (cell.querySelector(".tk-player-quick-links-inline")) {
           const clone = cell.cloneNode(true);
-          clone.querySelectorAll(".tk-player-quick-links-inline").forEach((el) => el.remove());
+          clone.querySelectorAll(".tk-player-quick-links-inline").forEach((el2) => el2.remove());
           if (clone.textContent.replace(/\u00a0/g, "").trim()) {
             return cell;
           }
@@ -4846,24 +4912,24 @@ button.tk-add-btn {
     const href = a?.href || "";
     return href.includes("CollectionAdd") || href.includes("CollectionEdit") || href.includes("CollectionWant") || href.includes("CollectionStatus") || href.includes("CollectionMove") || href.includes("CollectionRemove") || href.includes("SalesLinks") || href.includes("MODE=") || href.includes("Team.cfm") || href.includes("Person.cfm");
   }
-  function extractCardNo(el) {
-    if (!el) return "";
+  function extractCardNo(el2) {
+    if (!el2) return "";
     const cardLinks = Array.from(
-      el.querySelectorAll('a[href*="ViewCard.cfm"], a[href*="/cid/"], a[href*="CollectionCard.cfm"]')
+      el2.querySelectorAll('a[href*="ViewCard.cfm"], a[href*="/cid/"], a[href*="CollectionCard.cfm"]')
     ).filter(
       (a) => !a.querySelector("img") && !a.querySelector("i") && a.textContent.trim().length > 0 && !isActionLink2(a)
     );
     if (cardLinks.length > 0) {
       return cardLinks[0].textContent.trim();
     }
-    const firstTd = el.querySelector("td");
+    const firstTd = el2.querySelector("td");
     if (firstTd) {
       const text = firstTd.textContent.trim();
       if (/^#?[A-Z0-9-]{1,10}$/i.test(text) && !firstTd.querySelector("img")) {
         return text;
       }
     }
-    const textContent = el.textContent.replace(/\s+/g, " ").trim();
+    const textContent = el2.textContent.replace(/\s+/g, " ").trim();
     const match = textContent.match(/\bcard\s*#?\s*([a-z0-9-]+)\b/i) || textContent.match(/#\s*([a-z0-9-]+)\b/i);
     if (match) {
       return match[1];
@@ -4873,16 +4939,16 @@ button.tk-add-btn {
   function buildRowIndex(mainContent) {
     const index = [];
     const elements = mainContent.querySelectorAll(ITEM_ELEMENT_SELECTOR);
-    elements.forEach((el) => {
-      if (el.closest(SIDEBAR_CHROME_SELECTOR)) return;
-      if (el.parentElement && el.parentElement.closest(ITEM_ELEMENT_SELECTOR)) return;
-      if (el.tagName === "TR" && el.querySelector("th")) return;
-      if (!el.querySelector(DATA_ROW_SELECTOR)) return;
-      const cardNo = extractCardNo(el);
+    elements.forEach((el2) => {
+      if (el2.closest(SIDEBAR_CHROME_SELECTOR)) return;
+      if (el2.parentElement && el2.parentElement.closest(ITEM_ELEMENT_SELECTOR)) return;
+      if (el2.tagName === "TR" && el2.querySelector("th")) return;
+      if (!el2.querySelector(DATA_ROW_SELECTOR)) return;
+      const cardNo = extractCardNo(el2);
       const cleanCardNo = cardNo ? cardNo.replace(/^#/, "").trim().toLowerCase() : "";
       index.push({
-        el,
-        haystack: el.textContent.replace(/\s+/g, " ").toLowerCase(),
+        el: el2,
+        haystack: el2.textContent.replace(/\s+/g, " ").toLowerCase(),
         cardNo,
         cleanCardNo
       });
@@ -4894,8 +4960,8 @@ button.tk-add-btn {
     const updates = [];
     const rawTerm = (term || "").trim().toLowerCase();
     const conditions = rawTerm ? rawTerm.split(/[,;|\s.]+/).filter(Boolean) : [];
-    index.forEach(({ el, haystack, cardNo, cleanCardNo }) => {
-      const rowCleanCardNo = cleanCardNo !== void 0 ? cleanCardNo : cardNo ? cardNo.replace(/^#/, "").trim().toLowerCase() : extractCardNo(el)?.replace(/^#/, "").trim().toLowerCase() || "";
+    index.forEach(({ el: el2, haystack, cardNo, cleanCardNo }) => {
+      const rowCleanCardNo = cleanCardNo !== void 0 ? cleanCardNo : cardNo ? cardNo.replace(/^#/, "").trim().toLowerCase() : extractCardNo(el2)?.replace(/^#/, "").trim().toLowerCase() || "";
       const match = conditions.length === 0 || conditions.some((cond) => {
         const cleanCond = cond.replace(/^#/, "").trim().toLowerCase();
         const isNumericCond = /^\d+$/.test(cleanCond);
@@ -4909,12 +4975,12 @@ button.tk-add-btn {
           return haystack.includes(cond);
         }
       });
-      updates.push({ el, match });
+      updates.push({ el: el2, match });
       if (match) visible++;
     });
     const updateVisibility = () => {
-      updates.forEach(({ el, match }) => {
-        el.classList.toggle(HIDDEN_CLASS, !match);
+      updates.forEach(({ el: el2, match }) => {
+        el2.classList.toggle(HIDDEN_CLASS, !match);
       });
     };
     if (typeof requestAnimationFrame === "function") {
@@ -4926,8 +4992,8 @@ button.tk-add-btn {
   }
   function findFilterScope(root = document) {
     for (const selector of FILTER_SCOPES) {
-      const el = root.querySelector(selector);
-      if (el && (el.querySelector("table") || el.querySelector("ul, ol"))) return el;
+      const el2 = root.querySelector(selector);
+      if (el2 && (el2.querySelector("table") || el2.querySelector("ul, ol"))) return el2;
     }
     return null;
   }
@@ -4935,9 +5001,9 @@ button.tk-add-btn {
     const moreDiv = mainContent.querySelector("div.more");
     if (moreDiv && !moreDiv.closest(SIDEBAR_CHROME_SELECTOR)) return moreDiv;
     const targets = mainContent.querySelectorAll("table, ul, ol");
-    for (const el of targets) {
-      if (el.closest(SIDEBAR_CHROME_SELECTOR)) continue;
-      return el;
+    for (const el2 of targets) {
+      if (el2.closest(SIDEBAR_CHROME_SELECTOR)) continue;
+      return el2;
     }
     return null;
   }
@@ -4948,7 +5014,7 @@ button.tk-add-btn {
     const index = buildRowIndex(mainContent);
     Log(`Checklist filter indexed ${index.length} data item(s).`, "info");
     recordContract("checklistEnhancer", `indexed ${index.length} data item(s)`, index.length > 0);
-    const hasCheckboxes = index.some(({ el }) => el.querySelector('input[type="checkbox"]') !== null);
+    const hasCheckboxes = index.some(({ el: el2 }) => el2.querySelector('input[type="checkbox"]') !== null);
     Log(`Checklist filter: hasCheckboxes=${hasCheckboxes}`, "debug");
     const placeholderText = getFilterPlaceholder();
     const showCopyFriendly = Config.modules.cardNameFormatter?.enabled !== false && Config.global.cardFormatterShowCopy !== false;
@@ -5019,9 +5085,9 @@ button.tk-add-btn {
     if (selectAllBtn) {
       selectAllBtn.addEventListener("click", () => {
         let count = 0;
-        index.forEach(({ el }) => {
-          if (!el.classList.contains(HIDDEN_CLASS)) {
-            const cb = el.querySelector('input[type="checkbox"]');
+        index.forEach(({ el: el2 }) => {
+          if (!el2.classList.contains(HIDDEN_CLASS)) {
+            const cb = el2.querySelector('input[type="checkbox"]');
             if (cb && !cb.checked) {
               cb.click();
               count++;
@@ -5033,7 +5099,7 @@ button.tk-add-btn {
     }
     if (copyFriendlyBtn) {
       copyFriendlyBtn.addEventListener("click", () => {
-        const visibleRows = index.filter(({ el }) => !el.classList.contains(HIDDEN_CLASS));
+        const visibleRows = index.filter(({ el: el2 }) => !el2.classList.contains(HIDDEN_CLASS));
         if (visibleRows.length === 0) {
           showToast({ message: "No matching items to copy.", variant: "warning" });
           return;
@@ -5041,12 +5107,12 @@ button.tk-add-btn {
         const doc = mainContent.ownerDocument || document;
         const win = doc.defaultView || window;
         const template = Config.global.cardFormatterTemplate || "{PlayerName} - {Year} {SetName} {Tags} {PR} #{CardNo}";
-        const lines = visibleRows.map(({ el }) => {
-          const tokens = CardMetadataExtractor.extractFromRow(el, doc);
+        const lines = visibleRows.map(({ el: el2 }) => {
+          const tokens = CardMetadataExtractor.extractFromRow(el2, doc);
           if (tokens) {
             return CardMetadataExtractor.compile(template, tokens);
           }
-          return el.textContent.replace(/\s+/g, " ").trim();
+          return el2.textContent.replace(/\s+/g, " ").trim();
         }).filter(Boolean);
         const fullText = lines.join("\n");
         const writePromise = win.navigator?.clipboard?.writeText ? win.navigator.clipboard.writeText(fullText) : Promise.resolve();
@@ -5066,7 +5132,7 @@ button.tk-add-btn {
     }
     if (copyTsvBtn) {
       copyTsvBtn.addEventListener("click", () => {
-        const visibleRows = index.filter(({ el }) => !el.classList.contains(HIDDEN_CLASS));
+        const visibleRows = index.filter(({ el: el2 }) => !el2.classList.contains(HIDDEN_CLASS));
         if (visibleRows.length === 0) {
           showToast({ message: "No matching items to copy.", variant: "warning" });
           return;
@@ -5074,12 +5140,12 @@ button.tk-add-btn {
         const doc = mainContent.ownerDocument || document;
         const win = doc.defaultView || window;
         const tsvTemplate = Config.global.cardFormatterTSVTemplate || "{Year}\\t{SetName}\\t{InsertSetName}\\t{PlayerName}\\t{PlayerTeam}\\t{Tags}\\t{PR}\\t{CardNo}";
-        const lines = visibleRows.map(({ el }) => {
-          const tokens = CardMetadataExtractor.extractFromRow(el, doc);
+        const lines = visibleRows.map(({ el: el2 }) => {
+          const tokens = CardMetadataExtractor.extractFromRow(el2, doc);
           if (tokens) {
             return CardMetadataExtractor.compile(tsvTemplate, tokens);
           }
-          return el.textContent.replace(/\s+/g, " ").trim();
+          return el2.textContent.replace(/\s+/g, " ").trim();
         }).filter(Boolean);
         const fullText = lines.join("\n");
         const writePromise = win.navigator?.clipboard?.writeText ? win.navigator.clipboard.writeText(fullText) : Promise.resolve();
@@ -5269,9 +5335,9 @@ button.tk-add-btn {
     return container;
   }
   function reinjectSetActions() {
-    document.querySelectorAll(".tk-injected-badge-group").forEach((el) => el.remove());
-    document.querySelectorAll("[data-tk-injected]").forEach((el) => {
-      delete el.dataset.tkInjected;
+    document.querySelectorAll(".tk-injected-badge-group").forEach((el2) => el2.remove());
+    document.querySelectorAll("[data-tk-injected]").forEach((el2) => {
+      delete el2.dataset.tkInjected;
     });
     const links = findSetLinks();
     injectSetActions(links);
@@ -5408,16 +5474,16 @@ button.tk-add-btn {
     });
     return changed;
   }
-  function autoScrollIfOutsideMiddle80(el) {
-    if (!el || typeof el.getBoundingClientRect !== "function") return false;
+  function autoScrollIfOutsideMiddle80(el2) {
+    if (!el2 || typeof el2.getBoundingClientRect !== "function") return false;
     const viewportHeight = typeof window !== "undefined" && window.innerHeight || (typeof document !== "undefined" && document.documentElement ? document.documentElement.clientHeight : 0);
     if (!viewportHeight) return false;
-    const rect = el.getBoundingClientRect();
+    const rect = el2.getBoundingClientRect();
     const topThreshold = viewportHeight * 0.1;
     const bottomThreshold = viewportHeight * 0.9;
     if (rect.top < topThreshold || rect.bottom > bottomThreshold) {
-      if (typeof el.scrollIntoView === "function") {
-        el.scrollIntoView({ block: "center", inline: "nearest" });
+      if (typeof el2.scrollIntoView === "function") {
+        el2.scrollIntoView({ block: "center", inline: "nearest" });
       }
       return true;
     }
@@ -5469,8 +5535,8 @@ button.tk-add-btn {
   function getDirtyQuantityInputs(root = document) {
     if (!root || typeof root.querySelectorAll !== "function") return [];
     const inputs = Array.from(root.querySelectorAll('input[name^="Quantity_"]'));
-    return inputs.filter((el) => {
-      const val = (el.value || "").trim();
+    return inputs.filter((el2) => {
+      const val = (el2.value || "").trim();
       if (val === "" || val === "0") return false;
       const num = parseInt(val, 10);
       return !isNaN(num) && num > 0;
@@ -5827,7 +5893,7 @@ button.tk-add-btn {
       const singleQtyInput = root.querySelector ? root.querySelector('input#Quantity, input[name="Quantity"]') : null;
       if (singleQtyInput && isEligibleInput(singleQtyInput)) return singleQtyInput;
       const inputs = InputIndex.getValidInputs();
-      return inputs.find((el) => el.value === "0") || inputs[0] || null;
+      return inputs.find((el2) => el2.value === "0") || inputs[0] || null;
     })();
     if (!target) return;
     let cancelled = false;
@@ -5994,7 +6060,7 @@ button.tk-add-btn {
       });
     }
     const strongHeaders = Array.from(root.querySelectorAll ? root.querySelectorAll("td strong, h3, h4") : []);
-    const headerTexts = strongHeaders.map((el) => el.textContent.trim()).join(" ");
+    const headerTexts = strongHeaders.map((el2) => el2.textContent.trim()).join(" ");
     const scriptsText = Array.from(root.querySelectorAll ? root.querySelectorAll("script") : []).map((s) => s.textContent).join(" ");
     const combined = `${rawText} ${href} ${headerTexts} ${scriptsText}`.toLowerCase();
     if (combined.includes("/col/wantlist") || combined.includes("wantlist6") || combined.includes("status=w") || combined.includes("wantlist") || combined.includes("wants") || combined.includes("filter=w")) {
@@ -6664,7 +6730,7 @@ button.tk-add-btn {
     if (rawTables.length > 0) {
       const tableRows = rawTables.map((tr) => {
         const cloned = tr.cloneNode(true);
-        cloned.querySelectorAll(".dropdown-menu, .btn-group, button, select, form, script, style").forEach((el) => el.remove());
+        cloned.querySelectorAll(".dropdown-menu, .btn-group, button, select, form, script, style").forEach((el2) => el2.remove());
         const cells = Array.from(cloned.querySelectorAll("td, th")).map((c) => c.textContent.replace(/\s+/g, " ").trim()).filter((text) => text.length > 0);
         return cells;
       }).filter((cells) => cells.length > 0);
@@ -6788,13 +6854,13 @@ button.tk-add-btn {
           const baseOrigin = typeof window !== "undefined" ? window.location.href : "http://localhost";
           const targetUrl = new URL(actionAttr, baseOrigin);
           const inputs = form.querySelectorAll("input[name], select[name], textarea[name]");
-          inputs.forEach((el) => {
-            if (el.disabled) return;
-            if ((el.type === "checkbox" || el.type === "radio") && !el.checked) return;
-            if (el.type === "submit" || el.type === "button") return;
-            const val = el.value;
+          inputs.forEach((el2) => {
+            if (el2.disabled) return;
+            if ((el2.type === "checkbox" || el2.type === "radio") && !el2.checked) return;
+            if (el2.type === "submit" || el2.type === "button") return;
+            const val = el2.value;
             if (val !== void 0 && val !== null) {
-              targetUrl.searchParams.set(el.name, String(val).trim());
+              targetUrl.searchParams.set(el2.name, String(val).trim());
             }
           });
           e.preventDefault();
@@ -6859,7 +6925,7 @@ button.tk-add-btn {
             nextUrl.searchParams.set("PageIndex", i);
             urlsToFetch.push({ pageIndex: i, href: nextUrl.href });
           }
-          root.querySelectorAll('ul.pagination, .pagination, [class*="pagination"]').forEach((el) => el.remove());
+          root.querySelectorAll('ul.pagination, .pagination, [class*="pagination"]').forEach((el2) => el2.remove());
           root.querySelectorAll("form").forEach((form) => {
             if (form.querySelector('input[name*="PageIndex" i]')) form.remove();
           });
@@ -7774,9 +7840,9 @@ button.tk-add-btn {
   function countTextareaCards(text = "") {
     const rawLines = text.split(/\r?\n/);
     const nonEmptyLines = [];
-    rawLines.forEach((line) => {
-      if (line.trim() !== "") {
-        nonEmptyLines.push(line);
+    rawLines.forEach((line2) => {
+      if (line2.trim() !== "") {
+        nonEmptyLines.push(line2);
       }
     });
     const totalCount = nonEmptyLines.length;
@@ -7787,22 +7853,22 @@ button.tk-add-btn {
   function validateCardNumbers(text = "") {
     const rawLines = text.split(/\r?\n/);
     const errors = [];
-    rawLines.forEach((line, idx) => {
+    rawLines.forEach((line2, idx) => {
       const lineNum = idx + 1;
-      if (line === "" && idx === rawLines.length - 1) return;
-      if (line !== "") {
-        if (line.trimStart() !== line || line.trimEnd() !== line) {
+      if (line2 === "" && idx === rawLines.length - 1) return;
+      if (line2 !== "") {
+        if (line2.trimStart() !== line2 || line2.trimEnd() !== line2) {
           errors.push({
             lineNum,
-            lineText: line,
-            message: `Line ${lineNum} has leading or trailing whitespace ("${line}")`
+            lineText: line2,
+            message: `Line ${lineNum} has leading or trailing whitespace ("${line2}")`
           });
         }
-        const trimmed = line.trim();
+        const trimmed = line2.trim();
         if (/[^\w\s\-/.#&]/i.test(trimmed)) {
           errors.push({
             lineNum,
-            lineText: line,
+            lineText: line2,
             message: `Line ${lineNum} contains illegal characters ("${trimmed}")`
           });
         }
@@ -7901,6 +7967,350 @@ button.tk-add-btn {
           return false;
         }
       });
+    }
+  }
+
+  // src/modules/transactionEnhancer.js
+  var CONFLICT_TTL_MS = 30 * 60 * 1e3;
+  var KEY_PREFIX = "sctk_tx_conflicts_";
+  var LATEST_KEY = `${KEY_PREFIX}latest`;
+  var WARNING_TEXT = "warning: this transaction contains";
+  var CARD_LINK = 'a[href*="ViewCard.cfm"], a[href*="/cid/"]';
+  var SPORTS = /^(baseball|basketball|football|hockey|soccer|racing|golf|boxing|mma|wrestling|bowling|tennis|multi-sport|non-sport|gaming)\s+-\s+/;
+  var collapse = (text) => String(text || "").replace(/\s+/g, " ").trim();
+  var normalizeCardText = (text) => collapse(text).toLowerCase().replace(/^\d+\.\s*/, "").replace(SPORTS, "").replace(/\s*id:\s*#?\d+$/, "");
+  var cardIdFromHref = (href) => String(href || "").match(/[/?&]cid[/=](\d+)/i)?.[1] ?? null;
+  function cardLabel(anchor) {
+    let text = anchor.textContent;
+    for (let node = anchor.nextSibling; node && node.nodeName !== "A"; node = node.nextSibling) {
+      const part = node.textContent;
+      const cut = part.search(/ID:/);
+      if (cut !== -1) {
+        text += part.slice(0, cut);
+        break;
+      }
+      text += part;
+    }
+    return collapse(text);
+  }
+  function hasMailingInfo(doc) {
+    return !!doc.querySelector('.card-header a[href="#MailingInfo"]');
+  }
+  var PLATFORM_NAME = "Trading Card Database";
+  function signedInUser(doc) {
+    return doc.querySelector("[data-username]")?.getAttribute("data-username") || "";
+  }
+  var panel = (doc, name) => doc.querySelector(`a[name="${name}"]`)?.closest(".accordion-item");
+  function brLines(node) {
+    const lines = [""];
+    node?.childNodes.forEach((child) => {
+      if (child.nodeName === "BR") lines.push("");
+      else lines[lines.length - 1] += child.textContent;
+    });
+    return lines.map(collapse).filter(Boolean);
+  }
+  function readAddresses(doc) {
+    const cells = Array.from(panel(doc, "MailingInfo")?.querySelectorAll(".accordion-body td") || []);
+    const own = cells.find((td) => td.querySelector('a[href*="EditProfile.cfm"]'));
+    const other = cells.find((td) => td !== own);
+    const address = (cell) => brLines(cell?.querySelector("p"));
+    const from = address(own);
+    const to = address(other);
+    return from.length >= 2 && to.length >= 2 ? { from, to } : null;
+  }
+  function readItems(column) {
+    return Array.from(column?.querySelectorAll(CARD_LINK) || []).filter((anchor) => !anchor.closest(".modal")).map((anchor) => {
+      const row = anchor.closest("tr, li");
+      const qty = parseInt(row?.querySelector('[title="Quantity"]')?.textContent, 10);
+      const full = collapse((anchor.closest("td, li") || anchor.parentElement).textContent);
+      const description = collapse(anchor.textContent);
+      const [before, ...after] = full.split(description);
+      return {
+        qty: Number.isFinite(qty) ? qty : 1,
+        sport: collapse(before.replace(/\s*-\s*$/, "")),
+        description,
+        notes: collapse(after.join(description))
+      };
+    });
+  }
+  function collectPackingSlip(doc) {
+    const me = signedInUser(doc).toLowerCase();
+    const sides = Array.from(doc.querySelectorAll("strong")).map((strong) => ({ strong, user: collapse(strong.textContent).match(/^(.+?) sending:$/i)?.[1] })).filter((side) => side.user);
+    const mine = sides.find((side) => side.user.toLowerCase() === me);
+    const theirs = sides.find((side) => side !== mine);
+    const itemsOf2 = (side) => readItems(side?.strong.closest('[class*="col-"]'));
+    const sending = mine ? itemsOf2(mine) : [];
+    if (sending.length === 0) return { missing: "the list of items you are sending" };
+    const addresses = readAddresses(doc);
+    if (!addresses) return { missing: "the mailing addresses" };
+    const idLabel = Array.from(doc.querySelectorAll("strong")).find((s) => collapse(s.textContent) === "ID:");
+    const accepted = Array.from(panel(doc, "Logs")?.querySelectorAll("li") || []).map((li) => collapse(li.textContent).match(/^(.*?) - Accepted \(/)?.[1]).find(Boolean);
+    return {
+      transactionId: resolveTransactionId(doc),
+      type: collapse(idLabel?.nextSibling?.textContent).split(" - ")[1] || "Transaction",
+      accepted: accepted || "",
+      from: { user: mine.user, address: addresses.from },
+      to: { user: theirs?.user || "", address: addresses.to },
+      sending,
+      receiving: itemsOf2(theirs)
+    };
+  }
+  function el(doc, tag, props = {}, children = []) {
+    const node = Object.assign(doc.createElement(tag), props);
+    children.forEach((child) => node.appendChild(child));
+    return node;
+  }
+  var line = (doc, textContent, className = "") => el(doc, "div", { textContent, className });
+  function addressBox(doc, className, title, party) {
+    return el(doc, "div", { className: `sctk-slip-party ${className}` }, [
+      el(doc, "h3", { textContent: title }),
+      ...party.address.map((text) => line(doc, text)),
+      line(doc, `Member: ${party.user}`, "sctk-slip-member")
+    ]);
+  }
+  function itemSection(doc, className, title, items) {
+    const row = (cells, tag = "td") => el(doc, "tr", {}, cells.map((textContent) => el(doc, tag, { textContent })));
+    const total = items.reduce((sum, item) => sum + item.qty, 0);
+    const table = el(doc, "table", {}, [
+      el(doc, "thead", {}, [row(["✓", "#", "Qty", "Sport", "Card", "Notes"], "th")]),
+      el(doc, "tbody", {}, items.map((item, index) => row(["☐", String(index + 1), String(item.qty), item.sport, item.description, item.notes])))
+    ]);
+    return el(doc, "section", { className }, [
+      el(doc, "h3", { textContent: title }),
+      items.length ? table : line(doc, "No cards listed."),
+      line(doc, `Line items: ${items.length} · Total cards: ${total}`, "sctk-slip-total")
+    ]);
+  }
+  function slipSheet(doc, slip) {
+    const meta = [
+      ["Transaction #", slip.transactionId],
+      ["Type", slip.type],
+      ["Accepted", slip.accepted],
+      ["Printed", (/* @__PURE__ */ new Date()).toLocaleDateString()]
+    ].filter(([, value]) => value);
+    return el(doc, "div", { className: "sctk-slip-sheet" }, [
+      el(doc, "header", { className: "sctk-slip-header" }, [
+        el(doc, "div", {}, [
+          line(doc, PLATFORM_NAME, "sctk-slip-brand"),
+          line(doc, "www.tcdb.com")
+        ]),
+        el(doc, "div", { className: "sctk-slip-meta" }, [
+          el(doc, "h2", { id: "sctk-slip-title", textContent: "Packing Slip" }),
+          ...meta.map(([label, value]) => line(doc, `${label}: ${value}`))
+        ])
+      ]),
+      el(doc, "div", { className: "sctk-slip-parties" }, [
+        addressBox(doc, "sctk-slip-from", "Ship From", slip.from),
+        addressBox(doc, "sctk-slip-to", "Ship To", slip.to)
+      ]),
+      itemSection(doc, "sctk-slip-sending", `Enclosed in this package: ${slip.to.user} receives`, slip.sending),
+      itemSection(doc, "sctk-slip-receiving", `In exchange: ${slip.from.user} receives`, slip.receiving),
+      el(doc, "footer", { className: "sctk-slip-footer" }, [
+        line(doc, "Packed by: ______________________     Date shipped: ______________     Tracking #: ______________________"),
+        line(doc, `When the package arrives, please update transaction #${slip.transactionId} on ${PLATFORM_NAME}. Thank you for the trade!`)
+      ])
+    ]);
+  }
+  function openPackingSlip(doc, slip, opener) {
+    doc.getElementById("sctk-slip-overlay")?.remove();
+    const print = el(doc, "button", { type: "button", id: "sctk-slip-print", className: "sctk-btn", textContent: "Print" });
+    const cancel = el(doc, "button", { type: "button", id: "sctk-slip-cancel", className: "sctk-btn", textContent: "Cancel" });
+    const dialog = el(doc, "div", { className: "sctk-slip-dialog" }, [
+      slipSheet(doc, slip),
+      el(doc, "div", { className: "sctk-slip-actions" }, [print, cancel])
+    ]);
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    dialog.setAttribute("aria-labelledby", "sctk-slip-title");
+    const overlay = el(doc, "div", { id: "sctk-slip-overlay" }, [dialog]);
+    const close = () => {
+      overlay.remove();
+      doc.body.classList.remove("sctk-slip-open");
+      doc.removeEventListener("keydown", onKey);
+      opener?.focus();
+    };
+    function onKey(event) {
+      if (event.key === "Escape") close();
+    }
+    print.addEventListener("click", () => doc.defaultView.print());
+    cancel.addEventListener("click", close);
+    overlay.addEventListener("click", (event) => {
+      if (event.target === overlay) close();
+    });
+    doc.addEventListener("keydown", onKey);
+    doc.body.classList.add("sctk-slip-open");
+    doc.body.appendChild(overlay);
+    print.focus();
+  }
+  function cannotGenerate(reason) {
+    Log(`Transaction Enhancer: packing slip not generated — ${reason}`, "warn");
+    showToast({ message: `Cannot generate packing slip: ${reason}`, variant: "error" });
+  }
+  function isOverview(doc) {
+    const mode = transactionMode(doc);
+    if (mode && mode !== "viewdetails" && !doc.querySelector("#accordionPanels")) return false;
+    return !!doc.querySelector('#accordionPanels, a[name="Actions"]');
+  }
+  function headerCell(doc) {
+    const heading = Array.from(doc.querySelectorAll("h1.site")).find((h) => /^transactions/i.test(collapse(h.textContent)));
+    if (!heading) return null;
+    const row = heading.closest("tr");
+    if (!row) return heading.parentElement;
+    if (row.cells.length > 1) return row.cells[row.cells.length - 1];
+    return row.appendChild(el(doc, "td", { align: "right" }));
+  }
+  function evaluatePackingSlipState(doc) {
+    if (!isOverview(doc) || !resolveTransactionId(doc)) return;
+    const cell = headerCell(doc);
+    if (!cell) {
+      Log("Transaction Enhancer: Transactions header line not found.", "warn");
+      return;
+    }
+    let button = doc.getElementById("sctk-packing-slip-btn");
+    if (!button) {
+      button = el(doc, "button", {
+        type: "button",
+        id: "sctk-packing-slip-btn",
+        // The site's own classes, so it matches the neighbouring Options button.
+        className: "btn btn-sm btn-primary",
+        textContent: "Generate Packing Slip"
+      });
+      button.addEventListener("click", () => {
+        const slip = collectPackingSlip(doc);
+        if (slip.missing) {
+          cannotGenerate(`${slip.missing} could not be found on this page.`);
+          return;
+        }
+        openPackingSlip(doc, slip, button);
+      });
+      cell.append(button);
+    }
+    const blocked = !hasMailingInfo(doc);
+    button.disabled = blocked;
+    button.setAttribute("aria-disabled", String(blocked));
+    button.title = blocked ? "The packing slip unlocks when this transaction shows Mailing Info." : "Preview and print a packing slip for the items you are sending";
+  }
+  function sessionStore() {
+    try {
+      return window.sessionStorage;
+    } catch (error) {
+      Log(`Transaction Enhancer: sessionStorage unavailable: ${error.message}`, "warn");
+      return null;
+    }
+  }
+  function readRecord(storage, key) {
+    try {
+      const record = JSON.parse(storage.getItem(key));
+      return record && Array.isArray(record.cardIds) && Array.isArray(record.cardLabels) ? record : null;
+    } catch {
+      return null;
+    }
+  }
+  function loadConflicts(txId, storage = sessionStore(), now = Date.now()) {
+    if (!storage) return null;
+    if (txId) return readRecord(storage, KEY_PREFIX + txId);
+    const latest = readRecord(storage, LATEST_KEY);
+    return latest && now - latest.timestamp <= CONFLICT_TTL_MS ? latest : null;
+  }
+  function captureTransactionWarnings(doc, txId, storage = sessionStore(), now = Date.now()) {
+    if (!storage || !txId || !isOverview(doc)) return null;
+    const anchors = Array.from(doc.querySelectorAll(".alert.alert-warning")).filter((alert) => collapse(alert.textContent).toLowerCase().includes(WARNING_TEXT)).flatMap((alert) => Array.from(alert.querySelectorAll(CARD_LINK))).filter((a) => !a.closest(".modal"));
+    try {
+      if (anchors.length === 0) {
+        storage.removeItem(KEY_PREFIX + txId);
+        if (readRecord(storage, LATEST_KEY)?.transactionId === txId) storage.removeItem(LATEST_KEY);
+        return null;
+      }
+      const record = {
+        transactionId: txId,
+        timestamp: now,
+        cardIds: [...new Set(anchors.map((a) => cardIdFromHref(a.getAttribute("href"))).filter(Boolean))],
+        cardLabels: [...new Set(anchors.map(cardLabel).filter(Boolean))]
+      };
+      storage.setItem(KEY_PREFIX + txId, JSON.stringify(record));
+      storage.setItem(LATEST_KEY, JSON.stringify(record));
+      return record;
+    } catch (error) {
+      Log(`Transaction Enhancer: could not store conflicts: ${error.message}`, "warn");
+      return null;
+    }
+  }
+  function matcher(record) {
+    const ids = new Set(record.cardIds);
+    const labels = new Set(record.cardLabels.map(normalizeCardText));
+    return (cardId, text) => cardId ? ids.has(cardId) : labels.has(normalizeCardText(text));
+  }
+  function flagRow(doc, row, badgeText, host = row) {
+    if (row.classList.contains("sctk-tx-conflict-row")) return;
+    row.classList.add("sctk-tx-conflict-row");
+    host.appendChild(el(doc, "span", { className: "sctk-tx-conflict-badge", textContent: badgeText }));
+  }
+  function highlightEditItems(doc, txId, storage = sessionStore(), now = Date.now()) {
+    const record = loadConflicts(txId, storage, now);
+    if (!record) return 0;
+    const matches = matcher(record);
+    const rows = new Set(doc.querySelectorAll("ol > li"));
+    doc.querySelectorAll(CARD_LINK).forEach((a) => {
+      if (a.closest(".alert, .modal, #sctk-toolbar")) return;
+      const row = a.closest("li, tr");
+      if (row) rows.add(row);
+    });
+    let count = 0;
+    rows.forEach((row) => {
+      const anchor = row.querySelector(CARD_LINK);
+      const cardId = anchor ? cardIdFromHref(anchor.getAttribute("href")) : null;
+      const text = anchor ? cardLabel(anchor) : row.textContent.replace(/\[In Other Trade\]$/, "");
+      if (!matches(cardId, text)) return;
+      flagRow(doc, row, "[In Other Trade]", anchor?.closest("td") || row);
+      count++;
+    });
+    return count;
+  }
+  function addSelectAllButton(doc, form, rows) {
+    if (doc.getElementById("sctk-tx-select-conflicts")) return;
+    const button = el(doc, "button", {
+      type: "button",
+      id: "sctk-tx-select-conflicts",
+      className: "sctk-btn",
+      textContent: `Select All Conflicted (${rows.length})`
+    });
+    button.addEventListener("click", () => {
+      rows.forEach(({ box }) => {
+        if (!box.checked) box.click();
+      });
+    });
+    const prompt = Array.from(doc.querySelectorAll("strong")).find((s) => /^select the item\(s\) you'd like to remove/i.test(collapse(s.textContent)));
+    if (prompt) prompt.after(" ", button);
+    else form.before(button);
+  }
+  function highlightRemoveItems(doc, storage = sessionStore(), now = Date.now()) {
+    const record = loadConflicts(resolveTransactionId(doc), storage, now);
+    if (!record) return 0;
+    const matches = matcher(record);
+    const flagged = [];
+    doc.querySelectorAll('form[name="form1"] input[type="checkbox"]').forEach((box) => {
+      const row = box.closest(".selectable-item, label, li, tr") || box.parentElement;
+      const anchor = row.querySelector(CARD_LINK);
+      const cardId = row.getAttribute("data-value")?.match(/^(\d+)/)?.[1] || anchor && cardIdFromHref(anchor.getAttribute("href")) || box.getAttribute("value")?.match(/^(\d+)/)?.[1] || null;
+      const textNode = row.querySelector(".item-text") || anchor || row;
+      const text = textNode.textContent.replace(/\[Conflict\]$/, "");
+      if (!matches(cardId, text)) return;
+      flagRow(doc, row, "[Conflict]");
+      flagged.push({ row, box });
+    });
+    if (flagged.length > 0) addSelectAllButton(doc, flagged[0].box.closest("form"), flagged);
+    return flagged.length;
+  }
+  function initTransactionEnhancer() {
+    const actions = Config.modules.transactionEnhancer?.actions || {};
+    const txId = resolveTransactionId(document);
+    if (Routes.isTransactionEditItems()) {
+      if (actions.conflictHighlighter) highlightEditItems(document, txId);
+    } else if (Routes.isTransactionRemoveItems()) {
+      if (actions.conflictHighlighter) highlightRemoveItems(document);
+    } else {
+      if (actions.conflictHighlighter) captureTransactionWarnings(document, txId);
+      if (actions.packingSlipControl) evaluatePackingSlipState(document);
     }
   }
 
@@ -8007,6 +8417,17 @@ button.tk-add-btn {
         collectionWarning: "Preferred Collection Mismatch Warning",
         liveCounter: "Live Card Counter",
         validateInput: "Input Validation on Submit"
+      }
+    },
+    {
+      id: "transactionEnhancer",
+      name: "Transaction Enhancer",
+      description: "Packing slip (enabled once Mailing Info appears) on transaction pages, and highlighting of cards already requested in another trade on the Edit Items and Remove Items steps.",
+      init: initTransactionEnhancer,
+      isAsync: false,
+      actionLabels: {
+        packingSlipControl: "Generate Packing Slip Button",
+        conflictHighlighter: "Highlight Conflicting Trade Items"
       }
     }
   ];
@@ -8183,18 +8604,18 @@ button.tk-add-btn {
       }
       const overlay = document.createElement("div");
       overlay.id = SettingsUI.overlayId;
-      const panel = document.createElement("div");
-      panel.id = "tk-settings-panel";
-      panel.setAttribute("role", "dialog");
-      panel.setAttribute("aria-modal", "true");
-      panel.setAttribute("aria-label", "SCToolkit Settings");
-      panel.appendChild(SettingsUI._buildHeader());
-      panel.appendChild(SettingsUI._buildTabbedBody());
-      overlay.appendChild(panel);
+      const panel2 = document.createElement("div");
+      panel2.id = "tk-settings-panel";
+      panel2.setAttribute("role", "dialog");
+      panel2.setAttribute("aria-modal", "true");
+      panel2.setAttribute("aria-label", "SCToolkit Settings");
+      panel2.appendChild(SettingsUI._buildHeader());
+      panel2.appendChild(SettingsUI._buildTabbedBody());
+      overlay.appendChild(panel2);
       document.body.appendChild(overlay);
       SettingsUI._returnFocusTo = document.activeElement;
-      SettingsUI._trapFocus(panel);
-      panel.querySelector("button, input, select")?.focus();
+      SettingsUI._trapFocus(panel2);
+      panel2.querySelector("button, input, select")?.focus();
     },
     /**
      * Keep Tab inside the dialog and close on Escape.
@@ -8205,20 +8626,20 @@ button.tk-add-btn {
      *
      * @param {HTMLElement} panel
      */
-    _trapFocus: (panel) => {
-      panel.addEventListener("keydown", (e) => {
+    _trapFocus: (panel2) => {
+      panel2.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
           e.stopPropagation();
           SettingsUI.close();
           return;
         }
         if (e.key !== "Tab") return;
-        const isVisible = (el) => typeof el.checkVisibility === "function" ? el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) : el.offsetWidth > 0 || el.offsetHeight > 0 || el.style.display !== "none";
+        const isVisible = (el2) => typeof el2.checkVisibility === "function" ? el2.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) : el2.offsetWidth > 0 || el2.offsetHeight > 0 || el2.style.display !== "none";
         const focusable = Array.from(
-          panel.querySelectorAll(
+          panel2.querySelectorAll(
             'button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])'
           )
-        ).filter((el) => !el.disabled && isVisible(el));
+        ).filter((el2) => !el2.disabled && isVisible(el2));
         if (focusable.length === 0) return;
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
@@ -8873,8 +9294,8 @@ button.tk-add-btn {
         body.appendChild(desc);
       }
       if (Array.isArray(contentElements)) {
-        contentElements.forEach((el) => {
-          if (el) body.appendChild(el);
+        contentElements.forEach((el2) => {
+          if (el2) body.appendChild(el2);
         });
       } else if (contentElements) {
         body.appendChild(contentElements);
@@ -10621,11 +11042,11 @@ button.tk-add-btn {
     overlay.addEventListener("click", (e) => {
       if (e.target === overlay) closePalette();
     });
-    const panel = document.createElement("div");
-    panel.id = "tk-palette-panel";
-    panel.setAttribute("role", "dialog");
-    panel.setAttribute("aria-modal", "true");
-    panel.setAttribute("aria-label", "SCToolkit command palette");
+    const panel2 = document.createElement("div");
+    panel2.id = "tk-palette-panel";
+    panel2.setAttribute("role", "dialog");
+    panel2.setAttribute("aria-modal", "true");
+    panel2.setAttribute("aria-label", "SCToolkit command palette");
     const input = document.createElement("input");
     input.type = "text";
     input.id = "tk-palette-input";
@@ -10685,8 +11106,8 @@ button.tk-add-btn {
       render();
       list.children[active]?.scrollIntoView({ block: "nearest" });
     });
-    panel.append(input, list);
-    overlay.appendChild(panel);
+    panel2.append(input, list);
+    overlay.appendChild(panel2);
     document.body.appendChild(overlay);
     render();
     input.focus();
@@ -10695,9 +11116,9 @@ button.tk-add-btn {
     document.addEventListener("keydown", (e) => {
       if (e.key !== "k" && e.key !== "K") return;
       if (!e.ctrlKey && !e.metaKey) return;
-      const el = document.activeElement;
-      const typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
-      if (typing && el.id !== "tk-palette-input") return;
+      const el2 = document.activeElement;
+      const typing = el2 && (el2.tagName === "INPUT" || el2.tagName === "TEXTAREA" || el2.isContentEditable);
+      if (typing && el2.id !== "tk-palette-input") return;
       e.preventDefault();
       if (isOpen()) closePalette();
       else openPalette(deps);

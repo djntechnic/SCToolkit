@@ -22,6 +22,7 @@ import { initCollectionDefaulter } from '../modules/collectionDefaulter.js';
 import { initSetDropdownSearchEnhancer } from '../modules/setDropdownSearchEnhancer.js';
 import { initQuickAddGridEnhancer } from '../modules/quickAddGridEnhancer.js';
 import { initCollectionAddCardNumberEnhancer } from '../modules/collectionAddCardNumberEnhancer.js';
+import { initTransactionEnhancer } from '../modules/transactionEnhancer.js';
 
 /**
  * @typedef {object} ModuleDefinition
@@ -138,6 +139,17 @@ export const ModuleRegistry = [
       collectionWarning: 'Preferred Collection Mismatch Warning',
       liveCounter: 'Live Card Counter',
       validateInput: 'Input Validation on Submit'
+    }
+  },
+  {
+    id: 'transactionEnhancer',
+    name: 'Transaction Enhancer',
+    description: 'Packing slip (enabled once Mailing Info appears) on transaction pages, and highlighting of cards already requested in another trade on the Edit Items and Remove Items steps.',
+    init: initTransactionEnhancer,
+    isAsync: false,
+    actionLabels: {
+      packingSlipControl: 'Generate Packing Slip Button',
+      conflictHighlighter: 'Highlight Conflicting Trade Items'
     }
   }
 ];

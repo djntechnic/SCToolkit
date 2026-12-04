@@ -151,6 +151,14 @@ export const DEFAULT_CONFIG = {
         validateInput: true,
       },
     },
+    transactionEnhancer: {
+      enabled: true,
+      urlMatch: [{ pattern: "/yourtransactions\\.cfm", exclude: false }],
+      actions: {
+        packingSlipControl: true,
+        conflictHighlighter: true,
+      },
+    },
   },
   global: {
     exportBaseDelayMs: EXPORT_CONFIG.baseDelayMs,
