@@ -1,0 +1,303 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { JSDOM } from 'jsdom';
+
+import {
+  CONFLICT_TTL_MS,
+  captureTransactionWarnings,
+  collectPackingSlip,
+  evaluatePackingSlipState,
+  highlightEditItems,
+  highlightRemoveItems,
+  hasMailingInfo,
+  loadConflicts,
+  resolveTransactionId
+} from '../src/modules/transactionEnhancer.js';
+import { resolveModules } from '../src/core/registry.js';
+import { Routes } from '../src/core/routes.js';
+
+const BASE = 'https://www.tcdb.com/YourTransactions.cfm';
+const OVERVIEW_URL = `${BASE}?MODE=ViewDetails&TransactionID=1144353`;
+
+const real = (name) =>
+  readFileSync(fileURLToPath(new URL(`./fixtures/real/transaction-${name}.html`, import.meta.url)), 'utf8');
+
+function page(html, url = OVERVIEW_URL) {
+  const { window } = new JSDOM(html, { url });
+  global.window = window;
+  global.document = window.document;
+  return window.document;
+}
+
+function memoryStorage() {
+  const map = new Map();
+  return {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k)
+  };
+}
+
+/** A completed trade, which shows the Mailing Info section. */
+const overviewWithMailingInfo = () =>
+  page(real('mailing'), `${BASE}?MODE=ViewDetails&TransactionID=1143344`);
+
+const slipButton = (doc) => doc.getElementById('sctk-packing-slip-btn');
+const overlay = (doc) => doc.getElementById('sctk-slip-overlay');
+
+test.afterEach(() => {
+  delete global.window;
+  delete global.document;
+});
+
+// --- routing ----------------------------------------------------------------
+
+test('transaction routes and module resolution', () => {
+  page('', `${BASE}?MODE=EditItems1&TransactionID=1`);
+  assert.equal(Routes.isTransactions(), true);
+  assert.equal(Routes.isTransactionEditItems(), true);
+  assert.equal(Routes.isTransactionRemoveItems(), false);
+
+  page('', `${BASE}?MODE=EditItems2&TransactionID=1`);
+  assert.equal(Routes.isTransactionEditItems(), true, 'the partner side lists requested cards');
+
+  page('', `${BASE}?MODE=RemoveItems`);
+  assert.equal(Routes.isTransactionRemoveItems(), true);
+
+  page('', 'https://www.tcdb.com/Checklist.cfm?MODE=RemoveItems');
+  assert.equal(Routes.isTransactions(), false);
+  assert.equal(Routes.isTransactionRemoveItems(), false);
+
+  assert.ok(resolveModules(OVERVIEW_URL).some((m) => m.id === 'transactionEnhancer'));
+});
+
+test('resolveTransactionId: query string, then hidden input', () => {
+  assert.equal(resolveTransactionId(page('', OVERVIEW_URL)), '1144353');
+  assert.equal(resolveTransactionId(page(real('remove-items'), `${BASE}?MODE=RemoveItems`)), '1144353');
+  assert.equal(resolveTransactionId(page('', BASE)), null);
+});
+
+// --- gating -----------------------------------------------------------------
+
+test('hasMailingInfo: only a Mailing Info link inside a card header counts', () => {
+  assert.equal(hasMailingInfo(overviewWithMailingInfo()), true);
+  const doc = page(real('overview'));
+  assert.equal(hasMailingInfo(doc), false);
+  doc.body.insertAdjacentHTML('beforeend', '<p><a href="#MailingInfo">Mailing Info</a></p>');
+  assert.equal(hasMailingInfo(doc), false);
+});
+
+test('packing slip button sits once on the Transactions header line', () => {
+  const doc = overviewWithMailingInfo();
+  evaluatePackingSlipState(doc);
+  evaluatePackingSlipState(doc);
+  assert.equal(doc.querySelectorAll('#sctk-packing-slip-btn').length, 1);
+  assert.ok(doc.querySelector('h1.site').closest('tr').contains(slipButton(doc)));
+});
+
+test('the button is styled like Options and sits to its right', () => {
+  const doc = overviewWithMailingInfo();
+  evaluatePackingSlipState(doc);
+  const btn = slipButton(doc);
+  assert.deepEqual([...btn.classList], ['btn', 'btn-sm', 'btn-primary']);
+  assert.ok(btn.previousElementSibling.matches('.btn-group'));
+  assert.match(btn.previousElementSibling.textContent, /Options/);
+});
+
+test('no button on a page that is not a transaction overview', () => {
+  const doc = page(real('edit-items'), `${BASE}?MODE=EditItems1&TransactionID=1144353`);
+  evaluatePackingSlipState(doc);
+  assert.equal(slipButton(doc), null);
+});
+
+test('Mailing Info in the card header enables the button', () => {
+  const doc = overviewWithMailingInfo();
+  evaluatePackingSlipState(doc);
+  assert.equal(slipButton(doc).disabled, false);
+  assert.equal(slipButton(doc).getAttribute('aria-disabled'), 'false');
+});
+
+test('without Mailing Info the button is disabled and explains why', () => {
+  const doc = page(real('overview'));
+  evaluatePackingSlipState(doc);
+  const btn = slipButton(doc);
+  assert.equal(btn.disabled, true);
+  assert.equal(btn.getAttribute('aria-disabled'), 'true');
+  assert.match(btn.title, /Mailing Info/);
+  btn.click();
+  assert.equal(overlay(doc), null);
+});
+
+test('collectPackingSlip reads both addresses and both sides of the trade', () => {
+  const slip = collectPackingSlip(overviewWithMailingInfo());
+  assert.equal(slip.transactionId, '1143344');
+  assert.equal(slip.type, 'Trade');
+  assert.equal(slip.accepted, 'Sat, 11/28/2026 9:26 AM');
+  assert.deepEqual(slip.from, { user: 'example_user', address: ['Alex Example', '456 Example Ave', 'Sampleton, TX 00002'] });
+  assert.deepEqual(slip.to, { user: 'partner_user', address: ['Pat Partner', '123 Sample St', 'Testville, NE 00001-0000'] });
+  assert.deepEqual(slip.sending[1], {
+    qty: 1, sport: 'Baseball', description: '2022 Donruss - Liberty #251 Bryce Harper', notes: 'R88'
+  });
+  assert.equal(slip.sending.length, 2);
+  assert.equal(slip.receiving.length, 2);
+  assert.match(slip.receiving[0].description, /Rob Refsnyder/);
+});
+
+test('the slip is laid out as a company packing slip', () => {
+  const doc = overviewWithMailingInfo();
+  evaluatePackingSlipState(doc);
+  slipButton(doc).click();
+  const text = (selector) => doc.querySelector(selector).textContent;
+  assert.match(text('.sctk-slip-brand'), /Trading Card Database/);
+  assert.match(text('.sctk-slip-meta'), /1143344/);
+  assert.match(text('.sctk-slip-from'), /Ship From.*Alex Example.*456 Example Ave/);
+  assert.match(text('.sctk-slip-to'), /Ship To.*Pat Partner.*123 Sample St/);
+  assert.match(text('.sctk-slip-sending'), /Enclosed.*partner_user receives.*Bryce Harper/);
+  assert.match(text('.sctk-slip-sending'), /Total cards: 2/);
+  assert.match(text('.sctk-slip-receiving'), /example_user receives.*Alex Faedo/);
+  assert.doesNotMatch(text('.sctk-slip-sending'), /Alex Faedo/);
+});
+
+test('the modal prints and cancels', () => {
+  const doc = overviewWithMailingInfo();
+  let printed = 0;
+  doc.defaultView.print = () => { printed++; };
+  evaluatePackingSlipState(doc);
+  slipButton(doc).click();
+  doc.getElementById('sctk-slip-print').click();
+  assert.equal(printed, 1);
+  doc.getElementById('sctk-slip-cancel').click();
+  assert.equal(overlay(doc), null);
+  assert.equal(doc.body.classList.contains('sctk-slip-open'), false);
+});
+
+test('missing addresses report that it cannot generate', () => {
+  const doc = overviewWithMailingInfo();
+  doc.querySelector('a[name="MailingInfo"]').closest('.accordion-item').querySelector('.accordion-body').remove();
+  evaluatePackingSlipState(doc);
+  slipButton(doc).click();
+  assert.equal(overlay(doc), null);
+  assert.match(doc.querySelector('.tk-toast-message').textContent, /Cannot generate.*mailing addresses/);
+});
+
+test('Escape closes the modal', () => {
+  const doc = overviewWithMailingInfo();
+  evaluatePackingSlipState(doc);
+  slipButton(doc).click();
+  doc.dispatchEvent(new doc.defaultView.KeyboardEvent('keydown', { key: 'Escape' }));
+  assert.equal(overlay(doc), null);
+});
+
+test('enabled button with no readable items reports it cannot generate', () => {
+  const doc = overviewWithMailingInfo();
+  doc.querySelector('a[name="Items"]').closest('.accordion-item').remove();
+  evaluatePackingSlipState(doc);
+  slipButton(doc).click();
+  assert.equal(overlay(doc), null);
+  assert.match(doc.querySelector('.tk-toast-message').textContent, /Cannot generate/);
+});
+
+// --- conflict memory --------------------------------------------------------
+
+test('captureTransactionWarnings stores card ids and labels from the real warning', () => {
+  const storage = memoryStorage();
+  const record = captureTransactionWarnings(page(real('overview')), '1144353', storage, 1000);
+  assert.ok(record.cardIds.includes('19440119'));
+  assert.ok(record.cardLabels.includes('2022 Topps Chrome - 1987 Topps Baseball 35th Anniversary #87BC-1 Mike Trout'));
+  assert.equal(record.cardLabels.some((l) => /ID:/.test(l)), false);
+  assert.equal(record.cardIds.includes('1922136'), false, 'ordinary trade items are not conflicts');
+  assert.deepEqual(loadConflicts('1144353', storage, 1000), record);
+});
+
+test('an overview without a warning clears the stored record', () => {
+  const storage = memoryStorage();
+  captureTransactionWarnings(page(real('overview')), '1144353', storage);
+  const doc = page(real('overview'));
+  doc.querySelector('.alert-warning').remove();
+  captureTransactionWarnings(doc, '1144353', storage);
+  assert.equal(loadConflicts('1144353', storage), null);
+  assert.equal(loadConflicts(null, storage), null);
+});
+
+test('a page that is not the overview leaves the record alone', () => {
+  const storage = memoryStorage();
+  captureTransactionWarnings(page(real('overview')), '1144353', storage);
+  captureTransactionWarnings(page(real('edit-items')), '1144353', storage);
+  assert.ok(loadConflicts('1144353', storage));
+});
+
+test('the latest fallback expires; the keyed record does not', () => {
+  const storage = memoryStorage();
+  captureTransactionWarnings(page(real('overview')), '1144353', storage, 0);
+  assert.ok(loadConflicts(null, storage, CONFLICT_TTL_MS));
+  assert.equal(loadConflicts(null, storage, CONFLICT_TTL_MS + 1), null);
+  assert.ok(loadConflicts('1144353', storage, CONFLICT_TTL_MS + 1));
+  assert.equal(loadConflicts('999', storage, 0), null, 'never borrows another transaction');
+});
+
+test('corrupt storage is ignored', () => {
+  const storage = memoryStorage();
+  storage.setItem('sctk_tx_conflicts_1', '{nope');
+  assert.equal(loadConflicts('1', storage), null);
+});
+
+// --- cross-page highlighting ------------------------------------------------
+
+function seeded(cardIds, cardLabels = []) {
+  const storage = memoryStorage();
+  storage.setItem('sctk_tx_conflicts_1144353', JSON.stringify({
+    transactionId: '1144353', timestamp: Date.now(), cardIds, cardLabels
+  }));
+  return storage;
+}
+
+test('highlightEditItems marks matching rows once, by card id', () => {
+  const doc = page(real('edit-items'), `${BASE}?MODE=EditItems1&TransactionID=1144353`);
+  const storage = seeded(['1922136', '1953533']);
+  assert.equal(highlightEditItems(doc, '1144353', storage), 2);
+  highlightEditItems(doc, '1144353', storage);
+  const rows = doc.querySelectorAll('.sctk-tx-conflict-row');
+  assert.equal(rows.length, 2);
+  assert.match(rows[0].textContent, /Brad Radke/);
+  assert.equal(doc.querySelectorAll('.sctk-tx-conflict-badge').length, 2);
+  assert.match(rows[0].querySelector('.sctk-tx-conflict-badge').textContent, /In Other Trade/);
+});
+
+test('highlightRemoveItems matches data-value card ids and selects them all', () => {
+  const doc = page(real('remove-items'), `${BASE}?MODE=RemoveItems`);
+  assert.equal(highlightRemoveItems(doc, seeded(['1922136', '1953533'])), 2);
+  const rows = doc.querySelectorAll('.selectable-item.sctk-tx-conflict-row');
+  assert.equal(rows.length, 2);
+  assert.match(rows[0].textContent, /\[Conflict\]/);
+
+  const all = doc.getElementById('sctk-tx-select-conflicts');
+  assert.equal(all.textContent, 'Select All Conflicted (2)');
+  assert.equal(all.type, 'button', 'must not submit the removal form');
+  rows[0].querySelector('input').checked = true;
+  let clicks = 0;
+  rows.forEach((r) => r.addEventListener('click', () => clicks++));
+  all.click();
+  assert.equal(doc.querySelectorAll('input.item-checkbox:checked').length, 2);
+  assert.equal(clicks, 1, 'already-checked rows are not toggled off');
+});
+
+test('highlightRemoveItems falls back to normalized text when a row has no card id', () => {
+  const doc = page(
+    '<form name="form1"><div><input type="checkbox" value="x"><span class="item-text">  1998 Pacific  Revolution #85 Brad Radke SN99 </span></div>'
+    + '<div><input type="checkbox" value="y"><span class="item-text">1998 Pacific Revolution #8 Brad Radke</span></div></form>',
+    `${BASE}?MODE=RemoveItems`
+  );
+  const storage = memoryStorage();
+  storage.setItem('sctk_tx_conflicts_latest', JSON.stringify({
+    transactionId: '1', timestamp: Date.now(), cardIds: [], cardLabels: ['1998 pacific revolution #85 brad radke sn99']
+  }));
+  assert.equal(highlightRemoveItems(doc, storage), 1);
+});
+
+test('no stored record means no changes', () => {
+  const doc = page(real('remove-items'), `${BASE}?MODE=RemoveItems`);
+  assert.equal(highlightRemoveItems(doc, memoryStorage()), 0);
+  assert.equal(doc.getElementById('sctk-tx-select-conflicts'), null);
+});

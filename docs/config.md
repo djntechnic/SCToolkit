@@ -149,6 +149,7 @@ Each user-facing feature module in `src/modules/` has an entry under `Config.mod
 | `setHierarchyExport`        | `/viewall.cfm`, `/viewallc.cfm`                                                                                                                                                           | N/A                        | Recursively discovers sub-sets/parallels and exports structured parent set hierarchy trees.                       |
 | `collectionDefaulter`       | `/viewcollection.cfm`                                                                                                                                                                     | N/A                        | Automatically selects preferred default Collection ID on collection selection forms.                              |
 | `quickAddGridEnhancer`      | `/viewcollection.cfm`, `/viewcollectionwantlist.cfm`, `/viewcollectionforsaletrade.cfm`                                                                                                   | N/A                        | Injects inline quantity increment/decrement controls directly into card listing rows.                             |
+| `transactionEnhancer`       | `/yourtransactions.cfm` | `packingSlipControl: true`, `conflictHighlighter: true` | Mailing-Info-gated packing slip and cross-step highlighting of cards requested in another trade. |
 
 ---
 

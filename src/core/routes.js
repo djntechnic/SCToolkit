@@ -22,7 +22,30 @@ const SET_PAGE_PREDICATES = [
   'isAddMultiples'
 ];
 
+/** Lower-cased `MODE` query value of a transaction page, or ''. */
+export function transactionMode(doc = document) {
+  const params = new URLSearchParams((doc.location?.search || '').toLowerCase());
+  return params.get('mode') || '';
+}
+
+/**
+ * The transaction a page is about: the query string first, then the hidden form
+ * field, because `MODE=RemoveItems` is posted to without an id in the URL.
+ *
+ * @param {Document} [doc]
+ * @returns {string|null}
+ */
+export function resolveTransactionId(doc = document) {
+  const params = new URLSearchParams((doc.location?.search || '').toLowerCase());
+  const id = params.get('transactionid') || doc.querySelector('input[name="TransactionID"]')?.value;
+  return /^\d+$/.test(id || '') ? id : null;
+}
+
 export const Routes = {
+  isTransactions: () => path().includes('/yourtransactions.cfm'),
+  // EditItems1 is the signed-in member's side of a trade, EditItems2 the partner's.
+  isTransactionEditItems: () => Routes.isTransactions() && /^edititems[12]$/.test(transactionMode(window)),
+  isTransactionRemoveItems: () => Routes.isTransactions() && transactionMode(window) === 'removeitems',
   isCollection: () =>
     path().includes('collection') &&
     !path().includes('addmultiples') &&

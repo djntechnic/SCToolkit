@@ -4,7 +4,7 @@
  */
 
 import { Config } from '../core/config.js';
-import { Routes } from '../core/routes.js';
+import { Routes, resolveTransactionId } from '../core/routes.js';
 import { extractSid, extractParentSid } from '../core/sid.js';
 import { Log } from '../core/log.js';
 import { Pins, SET_YEAR_REGEX } from '../core/storage.js';
@@ -389,6 +389,12 @@ export const Toolbar = {
         el.innerHTML = `${iconHtml}${textHtml}`;
         container.appendChild(el);
       });
+
+    const transactionId = Routes.isTransactions() ? resolveTransactionId(document) : null;
+    if (transactionId) {
+      appendContextLabel(container, `Transaction #${transactionId}`);
+      return;
+    }
 
     if (Routes.isCardPage()) {
       const titleNode = document.querySelector('#setname-content h1') || document.querySelector('#main-content-area h1');

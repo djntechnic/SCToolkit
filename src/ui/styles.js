@@ -286,6 +286,46 @@ export const TOOLBAR_CSS = `
    old fixed 38px was wrong the moment the toolbar wrapped to a second row, and
    the toolbar covered the top of the page. */
 body { padding-top: var(--tk-toolbar-height, 38px) !important; }
+/* --- transaction enhancer --------------------------------------------------- */
+#sctk-packing-slip-btn { margin-left: 6px; vertical-align: middle; white-space: nowrap; }
+/* Bootstrap drops pointer events on disabled buttons, which would hide the tooltip explaining why. */
+#sctk-packing-slip-btn:disabled { opacity: 0.65; cursor: not-allowed; pointer-events: auto; }
+.sctk-tx-conflict-row, tr.sctk-tx-conflict-row > td { background: color-mix(in srgb, var(--tk-amber) 18%, transparent) !important; }
+li.sctk-tx-conflict-row, div.sctk-tx-conflict-row, label.sctk-tx-conflict-row, tr.sctk-tx-conflict-row > td:first-child { border-left: 3px solid var(--tk-amber) !important; }
+li.sctk-tx-conflict-row { padding-left: 6px; }
+.sctk-tx-conflict-badge { display: inline-block; margin-left: 6px; padding: 0 4px; border: 1px solid var(--tk-amber); border-radius: var(--tk-radius-sm); background: var(--tk-bg-elevated); color: var(--tk-text); font-family: var(--tk-font-mono); font-size: 10px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
+#sctk-tx-select-conflicts { margin-left: 6px; }
+#sctk-slip-overlay { position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.55); }
+.sctk-slip-dialog { display: flex; flex-direction: column; width: min(850px, 100%); max-height: 92vh; background: var(--tk-bg-elevated); color: var(--tk-text); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); font-family: var(--tk-font-ui); }
+/* The sheet is a preview of paper, so it stays dark-on-white in both themes. */
+.sctk-slip-sheet { --sctk-paper: #ffffff; --sctk-ink: #111111; --sctk-rule: #bbbbbb; --sctk-band: #eeeeee; overflow-y: auto; padding: 24px; background: var(--sctk-paper); color: var(--sctk-ink); text-align: left; font-size: 12px; line-height: 1.4; }
+.sctk-slip-sheet h2, .sctk-slip-sheet h3 { margin: 0; color: inherit; font-family: inherit; }
+.sctk-slip-header { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 10px; border-bottom: 3px solid var(--sctk-ink); }
+.sctk-slip-brand { font-size: 20px; font-weight: 700; }
+.sctk-slip-meta { text-align: right; }
+.sctk-slip-meta h2 { font-size: 22px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.sctk-slip-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 14px 0; }
+.sctk-slip-party { border: 1px solid var(--sctk-rule); padding: 0 10px 8px; font-size: 13px; }
+.sctk-slip-party h3 { margin: 0 -10px 8px; padding: 3px 10px; background: var(--sctk-band); font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.sctk-slip-member { margin-top: 6px; font-size: 11px; }
+.sctk-slip-sheet section { margin-bottom: 14px; }
+.sctk-slip-sheet section h3 { margin-bottom: 4px; font-size: 13px; font-weight: 700; }
+.sctk-slip-sheet table { width: 100%; border-collapse: collapse; color: inherit; font-size: 11px; }
+.sctk-slip-sheet th, .sctk-slip-sheet td { padding: 3px 6px; border: 1px solid var(--sctk-rule); text-align: left; vertical-align: top; }
+.sctk-slip-sheet th { background: var(--sctk-band); }
+.sctk-slip-sheet tr > :nth-child(-n+4) { width: 1%; white-space: nowrap; }
+.sctk-slip-total { margin-top: 4px; text-align: right; font-weight: 700; }
+.sctk-slip-footer { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--sctk-ink); white-space: pre-wrap; }
+.sctk-slip-footer div + div { margin-top: 10px; }
+.sctk-slip-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--tk-border); }
+@media print {
+  body.sctk-slip-open { padding: 0 !important; background: #ffffff !important; }
+  body.sctk-slip-open > *:not(#sctk-slip-overlay), body.sctk-slip-open .sctk-slip-actions { display: none !important; }
+  body.sctk-slip-open #sctk-slip-overlay { position: static; display: block; padding: 0; background: none; }
+  body.sctk-slip-open .sctk-slip-dialog { display: block; width: 100%; max-height: none; border: 0; }
+  body.sctk-slip-open .sctk-slip-sheet { overflow: visible; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sctk-slip-sheet tr, .sctk-slip-party, .sctk-slip-footer { break-inside: avoid; }
+}
 `;
 
 /** Settings modal styling. */

@@ -42,7 +42,9 @@ const ALL = [
   'checklist', 'checklist-variations', 'checklist-non-sport', 'view-all',
   'inserts', 'inserts-basketball', 'view-card', 'for-sale-trade', 'wantlist',
   'checklist-var-err-uer-cor', 'add-multiples-text', 'collection-browse', 'collection-mode',
-  'player-collection', 'player-wantlist', 'print-collection', 'homepage'
+  'player-collection', 'player-wantlist', 'print-collection', 'homepage',
+  'transaction-overview', 'transaction-edit-items', 'transaction-remove-items',
+  'transaction-mailing'
 ];
 
 // --- the captures themselves ------------------------------------------------
