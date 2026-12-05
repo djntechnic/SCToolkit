@@ -206,3 +206,33 @@ test('the open section is remembered for the session', async () => {
   await closeDialog(dom);
   assert.equal(stored, 'modules');
 });
+
+test('a pending change is written at once when the dialog closes and on pagehide', async () => {
+  const { dom, doc } = openDialog();
+  SettingsUI.init();
+  const realSave = SettingsStore.save;
+  let saves = 0;
+  SettingsStore.save = () => { saves += 1; };
+  // Long enough that only a flush can write within this test.
+  Config.global.settingsSaveDebounceMs = 60000;
+  SettingsUI._rebuildPersist();
+  try {
+    doc.querySelector('#tk-settings-section-general .tk-segment[data-value="dark"]').click();
+    assert.equal(saves, 0, 'still waiting on the debounce');
+    SettingsUI.close();
+    assert.equal(saves, 1, 'close wrote the change');
+
+    SettingsUI.open();
+    doc.querySelector('#tk-settings-section-general .tk-segment[data-value="light"]').click();
+    dom.window.dispatchEvent(new dom.window.Event('pagehide'));
+    assert.equal(saves, 2, 'pagehide wrote the change');
+
+    SettingsUI.close();
+    assert.equal(saves, 2, 'nothing pending, nothing written');
+  } finally {
+    SettingsStore.save = realSave;
+    Config.global.settingsSaveDebounceMs = 10;
+    SettingsUI._rebuildPersist();
+  }
+  await closeDialog(dom);
+});

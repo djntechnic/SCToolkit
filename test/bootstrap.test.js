@@ -31,7 +31,7 @@ const PAGE = `<!doctype html>
 /**
  * @returns {{dom: JSDOM, errors: string[]}}
  */
-function bootBundle(url) {
+function bootBundle(url, { copies = 1, page = PAGE } = {}) {
   const errors = [];
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', (e) => errors.push(e.message));
@@ -39,7 +39,7 @@ function bootBundle(url) {
   // EventEmitter with no 'error' listener throws on emit.
   ['log', 'info', 'warn', 'error', 'debug'].forEach((level) => virtualConsole.on(level, () => {}));
 
-  const dom = new JSDOM(PAGE, { url, runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole });
+  const dom = new JSDOM(page, { url, runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole });
   const { window } = dom;
 
   // jsdom implements no layout, so it has no innerText. For an unrendered
@@ -58,7 +58,8 @@ function bootBundle(url) {
   window.GM_info = { script: { version: '0.1-beta-test' } };
   window.scrollTo = () => {};
 
-  window.eval(readFileSync(BUNDLE, 'utf8'));
+  const bundle = readFileSync(BUNDLE, 'utf8');
+  for (let i = 0; i < copies; i += 1) window.eval(bundle);
   return { dom, errors };
 }
 
@@ -69,8 +70,8 @@ function bootBundle(url) {
  *
  * @returns {Promise<{dom: JSDOM, errors: string[]}>}
  */
-async function bootAndSettle(url) {
-  const booted = bootBundle(url);
+async function bootAndSettle(url, options) {
+  const booted = bootBundle(url, options);
   const { window } = booted.dom;
   if (window.document.readyState === 'loading') {
     await new Promise((resolve) => window.addEventListener('DOMContentLoaded', resolve));
@@ -272,5 +273,27 @@ test('dropdowns no longer open on hover alone', async () => {
 
   assert.equal(/\.tk-dropdown:hover\s+\.tk-dropdown-content/.test(css), false);
   assert.ok(/\.tk-dropdown\.tk-show\s+\.tk-dropdown-content/.test(css));
+  dom.window.close();
+});
+
+test('a second installed copy does not start: one toolbar, one settings trigger', async () => {
+  const { dom, errors } = await bootAndSettle('https://example.test/Checklist.cfm/sid/4001/', { copies: 2 });
+  assert.deepEqual(errors, []);
+  const doc = dom.window.document;
+  assert.equal(doc.querySelectorAll('#sctk-toolbar').length, 1);
+  assert.equal(doc.querySelectorAll('#tk-settings-trigger').length, 1);
+  assert.equal(doc.querySelectorAll('#tk-checklist-filter').length, 1);
+  assert.ok(doc.documentElement.getAttribute('data-sctk-booted'), 'the first copy claimed the page');
+  dom.window.close();
+});
+
+test('an earlier release already on the page (its toolbar, no claim) keeps this copy from starting', async () => {
+  const page = PAGE.replace('<body>', '<body><div id="sctk-toolbar"></div>');
+  const { dom, errors } = await bootAndSettle('https://example.test/Checklist.cfm/sid/4001/', { page });
+  assert.deepEqual(errors, []);
+  const doc = dom.window.document;
+  assert.equal(doc.querySelectorAll('#sctk-toolbar').length, 1);
+  assert.equal(doc.getElementById('tk-settings-trigger'), null);
+  assert.equal(doc.documentElement.hasAttribute('data-sctk-booted'), false);
   dom.window.close();
 });

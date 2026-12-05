@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0-beta] — 2026-12-05
+
 ### Changed
 - **Toolbar refresh**: The top toolbar uses design tokens for type, spacing, control size and z-index; controls share one 28px height and 16px icons; badges are neutral with a colored icon and a tinted hover; hotlinks, the Pins button and the settings gear share one neutral style. The center row scrolls horizontally instead of wrapping and keeps the set label readable.
 - **Icons**: New icons for Checklist (`listCheck`), Year (`calYear`), Multi (`listPlus`), CSV (`fileCsv`), Hierarchy (`sitemap`), Pins (`bookmarks`) and the Top/Bottom hotlinks (`toTop`, `toBottom`); `bolt` and `gem` redrawn. Icon stroke width now follows `--tk-icon-stroke`.
@@ -15,6 +17,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Settings dialog**: Tabs replaced by a sidebar of sections in two groups, Toolkit and Developer (collapsed by default), with search across every section (`/` to focus). The open section is remembered for the session. Controls are switches, segmented buttons and slider-plus-number fields; all colours come from design tokens.
 - **Settings save feedback**: The per-save toast is gone. The footer shows *Saved* for changes that apply at once and *Saved · reload the page to apply* with a Reload button for the rest.
 - **Toast duration** is chosen from 2, 3, 4, 6, 8 or 10 s (a saved value off that list is kept).
+- **Version** raised to 0.3.0-beta so userscript managers deliver the toolbar refresh and the settings redesign.
 
 ### Added
 - **Status pill**: `#tk-status` shows a state (`ready`, `working`, `warn`, `blocked`, `error`) with a dot or spinner. The state is inferred from the status text by anchored rules in `STATUS_RULES`, or passed as a new optional fourth argument to `setStatus`. The spinner respects reduced motion.
@@ -26,6 +29,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Modules filter** (All, On this page, Off) and an *Active on this page* marker; the sidebar shows how many modules are on.
 - **Badge rows** can be reordered from the keyboard (Alt+Up/Down on the grip) as well as by dragging.
 - **Diagnostics › Copy report** copies page facts, self-tests and contract checks (no settings values).
+- **Single copy per page**: The script claims the page (`data-sctk-booted` on `<html>`) before it builds anything. A second installed copy, including a v0.1 or v0.2 install that sets no claim but has mounted `#sctk-toolbar`, logs a console warning and does not start, so the toolbar is never stacked twice.
 
 ### Fixed
 - **Contrast**: Dark-theme blue and borders, and the light-theme accent text, now meet WCAG AA against their backgrounds.
@@ -34,6 +38,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Migration** no longer throws when `hotlinks` or `toolbarBadges` were imported from XML as strings.
 - **XML backup round trip**: Exported lists (`hotlinks`, `toolbarBadges`, `setLinkBadges`, `pins`) were written as `[object Object],…` and could not be restored. They are now written as JSON with `type="json"`, and strings that look like numbers or booleans or carry spaces (such as a one-space tag separator) are marked `type="string"`. On import, a list setting that is not a list keeps its default with a warning.
 - **Settings dialog**: Undefined colour tokens left some surfaces unstyled; settings that apply live no longer say a reload is needed.
+- **Settings save on exit**: A change made within the save delay (400 ms by default) before closing the dialog, pressing *Reload page* or leaving the page was lost. Closing, Reload and `pagehide` now write it at once. `debounce()` gains `flush()` and `cancel()`.
 - **Quick Add grid** styles are injected with the toolbar instead of with the settings dialog, so the grid is styled before the dialog is first opened.
 
 ## [0.2.0-beta] — 2026-12-05

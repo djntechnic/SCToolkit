@@ -140,6 +140,9 @@ function appendContextLabel(container, text) {
   return label;
 }
 
+/** Id of the toolbar root; every release since v0.1 uses it. */
+export const TOOLBAR_ID = 'sctk-toolbar';
+
 export const Toolbar = {
   init: () => {
     injectStyle(TOOLBAR_CSS);
@@ -148,7 +151,7 @@ export const Toolbar = {
     installIconSprite();
 
     const bar = document.createElement('div');
-    bar.id = 'sctk-toolbar';
+    bar.id = TOOLBAR_ID;
     bar.innerHTML = `
       <div class="tk-wordmark"><span class="tk-wordmark-title">SC</span><span class="tk-wordmark-sub">Toolkit</span></div>
       <div id="tk-actions" class="toolbar-group"></div>

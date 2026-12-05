@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SCToolkit
 // @namespace    https://github.com/djntechnic/SCToolkit
-// @version      0.2.0-beta
+// @version      0.3.0-beta
 // @description  Userscript toolkit for sports card database browsing: filtering, shortcuts, and polite CSV export.
 // @author       djntechnic
 // @license      MIT
@@ -19,6 +19,20 @@
 // ==/UserScript==
 
 (() => {
+  // src/core/bootGuard.js
+  var BOOT_MARKER_ATTR = "data-sctk-booted";
+  function claimPage(doc, version, foreignIds = []) {
+    const root = doc.documentElement;
+    if (root.hasAttribute(BOOT_MARKER_ATTR)) {
+      return { claimed: false, runningVersion: root.getAttribute(BOOT_MARKER_ATTR) || null };
+    }
+    if (foreignIds.some((id) => doc.getElementById(id))) {
+      return { claimed: false, runningVersion: null };
+    }
+    root.setAttribute(BOOT_MARKER_ATTR, version);
+    return { claimed: true };
+  }
+
   // src/core/log.js
   var LOG_LEVELS = ["debug", "info", "warn", "error"];
   var RuntimeSettings = {
@@ -1071,10 +1085,31 @@
   }
   function debounce(fn, waitMs) {
     let timer = null;
-    return (...args) => {
+    let pendingArgs = null;
+    const debounced = (...args) => {
       clearTimeout(timer);
-      timer = setTimeout(() => fn(...args), waitMs);
+      pendingArgs = args;
+      timer = setTimeout(() => {
+        const callArgs = pendingArgs;
+        timer = null;
+        pendingArgs = null;
+        fn(...callArgs);
+      }, waitMs);
     };
+    debounced.flush = () => {
+      if (timer === null) return;
+      clearTimeout(timer);
+      const callArgs = pendingArgs;
+      timer = null;
+      pendingArgs = null;
+      fn(...callArgs);
+    };
+    debounced.cancel = () => {
+      clearTimeout(timer);
+      timer = null;
+      pendingArgs = null;
+    };
+    return debounced;
   }
 
   // src/modules/inputOptimization.js
@@ -4147,12 +4182,13 @@ button.tk-add-btn {
     container.appendChild(label);
     return label;
   }
+  var TOOLBAR_ID = "sctk-toolbar";
   var Toolbar = {
     init: () => {
       injectStyle(TOOLBAR_CSS);
       installIconSprite();
       const bar = document.createElement("div");
-      bar.id = "sctk-toolbar";
+      bar.id = TOOLBAR_ID;
       bar.innerHTML = `
       <div class="tk-wordmark"><span class="tk-wordmark-title">SC</span><span class="tk-wordmark-sub">Toolkit</span></div>
       <div id="tk-actions" class="toolbar-group"></div>
@@ -8954,7 +8990,7 @@ button.tk-add-btn {
   }
 
   // src/core/version.js
-  var APP_VERSION = "0.2.0-beta";
+  var APP_VERSION = "0.3.0-beta";
   function getAppVersion() {
     return APP_VERSION;
   }
@@ -9333,6 +9369,7 @@ button.tk-add-btn {
     _pacingRefresh: null,
     init: () => {
       SettingsUI._rebuildPersist();
+      window.addEventListener("pagehide", () => SettingsUI.flushSave());
       const trigger = document.createElement("button");
       trigger.id = "tk-settings-trigger";
       trigger.type = "button";
@@ -9354,6 +9391,7 @@ button.tk-add-btn {
      * toast; a failed write still toasts.
      */
     _rebuildPersist: () => {
+      SettingsUI._persist?.flush?.();
       SettingsUI._persist = debounce(() => {
         try {
           SettingsStore.save(Config);
@@ -9370,6 +9408,10 @@ button.tk-add-btn {
         }
         SettingsUI._renderSaveState();
       }, Config.global.settingsSaveDebounceMs);
+    },
+    /** Write any pending change now instead of waiting out the debounce. */
+    flushSave: () => {
+      SettingsUI._persist?.flush?.();
     },
     /**
      * Record a change and schedule the save.
@@ -9482,6 +9524,7 @@ button.tk-add-btn {
       });
     },
     close: () => {
+      SettingsUI.flushSave();
       const overlay = document.getElementById(SettingsUI.overlayId);
       if (overlay) overlay.remove();
       SettingsUI._pacingRefresh = null;
@@ -9797,7 +9840,10 @@ button.tk-add-btn {
       reloadBtn.type = "button";
       reloadBtn.id = "tk-settings-reload";
       reloadBtn.hidden = true;
-      reloadBtn.addEventListener("click", () => window.location.reload());
+      reloadBtn.addEventListener("click", () => {
+        SettingsUI.flushSave();
+        window.location.reload();
+      });
       resetBtn.addEventListener("click", () => {
         const id = SettingsUI._activeSection;
         const count = SettingsUI._resetCount(id);
@@ -12298,6 +12344,14 @@ button.tk-add-btn {
 
   // src/main.js
   async function boot() {
+    const claim = claimPage(document, getAppVersion(), [TOOLBAR_ID]);
+    if (!claim.claimed) {
+      const other = claim.runningVersion ? `v${claim.runningVersion}` : "an earlier release";
+      console.warn(
+        `[SCToolkit] ${other} is already running on this page, so v${getAppVersion()} did not start. Disable the extra copy in your userscript manager.`
+      );
+      return;
+    }
     initConfig();
     initTheme();
     Log("Starting core execution sequence");

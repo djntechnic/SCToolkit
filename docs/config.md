@@ -10,7 +10,7 @@ SCToolkit manages settings through a live singleton object (`Config`) backed by 
 
 Key architectural principles of SCToolkit configuration:
 
-1. **Live Mutability**: The Settings dialog mutates `Config` in place and saves after a short debounce. Some settings apply at once (theme, button display, badges, hotlinks, toasts, logging); the rest are read when a module starts and apply on the next page load. The dialog footer says which: *Saved*, or *Saved · reload the page to apply* with a Reload button. See [§5](#5-settings-dialog).
+1. **Live Mutability**: The Settings dialog mutates `Config` in place and saves after a short debounce (`settingsSaveDebounceMs`); closing the dialog, pressing *Reload page* or leaving the page writes a pending change at once. Some settings apply at once (theme, button display, badges, hotlinks, toasts, logging); the rest are read when a module starts and apply on the next page load. The dialog footer says which: *Saved*, or *Saved · reload the page to apply* with a Reload button. See [§5](#5-settings-dialog).
 2. **Schema Versioning & Automatic Migration**: Saved settings include a `schemaVersion` identifier. When updating SCToolkit versions, `SettingsStore.migrate()` automatically upgrades older schemas (merging user preferences onto new defaults) while pruning obsolete parameters.
 3. **Module Route Decoupling**: Modules do not hardcode route checks inside their execution loops. Instead, module execution is gated strictly by `Config.modules[moduleId].urlMatch` regex rules, allowing users to re-route or disable features directly from the Settings UI.
 

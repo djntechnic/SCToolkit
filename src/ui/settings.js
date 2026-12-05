@@ -178,6 +178,9 @@ export const SettingsUI = {
 
   init: () => {
     SettingsUI._rebuildPersist();
+    // A change made just before the page goes away would otherwise wait out
+    // the debounce and never be written.
+    window.addEventListener("pagehide", () => SettingsUI.flushSave());
 
     const trigger = document.createElement("button");
     trigger.id = "tk-settings-trigger";
@@ -202,6 +205,7 @@ export const SettingsUI = {
    * toast; a failed write still toasts.
    */
   _rebuildPersist: () => {
+    SettingsUI._persist?.flush?.();
     SettingsUI._persist = debounce(() => {
       try {
         SettingsStore.save(Config);
@@ -218,6 +222,11 @@ export const SettingsUI = {
       }
       SettingsUI._renderSaveState();
     }, Config.global.settingsSaveDebounceMs);
+  },
+
+  /** Write any pending change now instead of waiting out the debounce. */
+  flushSave: () => {
+    SettingsUI._persist?.flush?.();
   },
 
   /**
@@ -358,6 +367,7 @@ export const SettingsUI = {
   },
 
   close: () => {
+    SettingsUI.flushSave();
     const overlay = document.getElementById(SettingsUI.overlayId);
     if (overlay) overlay.remove();
     SettingsUI._pacingRefresh = null;
@@ -718,7 +728,10 @@ export const SettingsUI = {
     reloadBtn.type = "button";
     reloadBtn.id = "tk-settings-reload";
     reloadBtn.hidden = true;
-    reloadBtn.addEventListener("click", () => window.location.reload());
+    reloadBtn.addEventListener("click", () => {
+      SettingsUI.flushSave();
+      window.location.reload();
+    });
 
     resetBtn.addEventListener("click", () => {
       const id = SettingsUI._activeSection;
