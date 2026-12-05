@@ -20,8 +20,8 @@ command that proves `dist/` matches `src/`.
 
 ## PR Workflow
 
-Feature branch, never commit to `main`. **This repo uses `main`**.
-Open the PR as a draft against `main`. Use the `finalize` skill as the framework for PR draft, merge, and closeout.
+Feature branch, never commit to `master`. **This repo uses `master`**.
+Open the PR as a draft against `master`. Use the `finalize` skill as the framework for PR draft, merge, and closeout.
 
 ## Codebase Architecture
 

@@ -1,5 +1,5 @@
 <!--
-  SCToolkit PR — target branch is always `main`.
+  SCToolkit PR — target branch is always `master`.
   Fill every section. A PR that leaves boxes unaddressed does not meet the merge bar.
 -->
 
@@ -24,6 +24,6 @@
 
 ## Checklist
 
-- [ ] PR targets `main`
+- [ ] PR targets `master`
 - [ ] No regression in selector stability or scrapers
 - [ ] Built bundle in `dist/` is up-to-date
