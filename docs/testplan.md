@@ -94,5 +94,5 @@ testable yet.
 
 ## Migration check
 
-Install v0.1-beta over an existing profile: pins survive, stored config
+Install v0.2.0-beta over an existing profile: pins survive, stored config
 migrates without reset, Settings reflects prior values.

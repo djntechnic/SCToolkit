@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0-beta] — 2026-12-05
+
 ### Added
 - **Transaction Enhancer Module**: New `transactionEnhancer` module for `YourTransactions.cfm`. Adds a **Generate Packing Slip** button to the Transactions header line (enabled when the transaction shows a **Mailing Info** link; opens a printable packing slip with Ship From / Ship To addresses, the cards enclosed, the cards received in exchange, and sign-off lines), remembers the "already requesting in another proposal" warning for the session, and highlights those cards on Edit Items and Remove Items with a **Select All Conflicted** button. The toolbar shows `Transaction #<id>`.
 - **Card Name Formatter Google Sheets Integration**: Added a dedicated "Send To" action button in floating popovers and inline quick links to append TSV-formatted card data directly to user-specified Google Sheets and worksheet tabs via Google Apps Script Web Apps. Includes smart Google Sheet ID sanitation, full column type/alignment formatting (Columns A-I), and configurable Sheet ID, Worksheet Name, and Web App URL settings.

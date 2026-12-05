@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SCToolkit
 // @namespace    https://github.com/djntechnic/SCToolkit
-// @version      0.1-beta
+// @version      0.2.0-beta
 // @description  Userscript toolkit for sports card database browsing: filtering, shortcuts, and polite CSV export.
 // @author       djntechnic
 // @license      MIT
@@ -8445,7 +8445,7 @@ button.tk-add-btn {
   }
 
   // src/core/version.js
-  var APP_VERSION = "0.1-beta";
+  var APP_VERSION = "0.2.0-beta";
   function getAppVersion() {
     return APP_VERSION;
   }
