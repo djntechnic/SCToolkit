@@ -457,3 +457,81 @@ test('Toolbar.renderCenterContext: hotlinks respect launch target mode', async (
 
 
 
+
+// --- toolbar refresh --------------------------------------------------------
+
+function toolbarDom() {
+  const dom = new JSDOM('<!DOCTYPE html><html><body><div id="sctk-toolbar"><div id="tk-center-context"></div></div></body></html>');
+  globalThis.document = dom.window.document;
+  globalThis.window = dom.window;
+  return dom;
+}
+
+test('Toolbar: a hotlink with no stored icon gets the default for its id', async () => {
+  const dom = toolbarDom();
+  const { Config } = await import('../src/core/config.js');
+  const { Toolbar, HOTLINK_ICON_DEFAULTS } = await import('../src/ui/toolbar.js');
+
+  Config.global.toolbarButtonDisplay = 'both';
+  Config.global.hotlinks = [
+    { id: 'top', url: '#top', text: 'Top', enabled: true },
+    { id: 'custom', url: '#x', text: 'Custom', enabled: true }
+  ];
+  Toolbar.renderCenterContext();
+
+  const [top, custom] = dom.window.document.querySelectorAll('.tk-hotlink-btn');
+  assert.ok(top.querySelector(`use[href="#tk-i-${HOTLINK_ICON_DEFAULTS.top}"]`), 'top falls back to its default icon');
+  assert.equal(custom.querySelector('svg'), null, 'an unknown id gets no icon');
+});
+
+test('Toolbar: icon-only hotlinks carry an accessible name', async () => {
+  const dom = toolbarDom();
+  const { Config } = await import('../src/core/config.js');
+  const { Toolbar } = await import('../src/ui/toolbar.js');
+
+  Config.global.hotlinks = [
+    { id: 'top', url: '#top', text: 'Top', tooltip: 'Back to top', enabled: true, icon: 'toTop' }
+  ];
+  Config.global.toolbarButtonDisplay = 'icon';
+  Toolbar.renderCenterContext();
+  let btn = dom.window.document.querySelector('.tk-hotlink-btn');
+  assert.equal(btn.getAttribute('aria-label'), 'Back to top');
+  assert.equal(btn.dataset.cluster, 'hotlinks');
+
+  Config.global.toolbarButtonDisplay = 'both';
+  Toolbar.renderCenterContext();
+  btn = dom.window.document.querySelector('.tk-hotlink-btn');
+  assert.equal(btn.hasAttribute('aria-label'), false, 'visible text is the name');
+});
+
+test('markClusterStarts: marks the first item of each new cluster, never the first child', async () => {
+  const dom = toolbarDom();
+  const { markClusterStarts } = await import('../src/ui/toolbar.js');
+  const container = dom.window.document.getElementById('tk-center-context');
+  container.innerHTML = ['label', 'nav', 'nav', 'collect', 'action', 'action', 'hotlinks']
+    .map((c) => `<a data-cluster="${c}"></a>`).join('');
+
+  markClusterStarts(container);
+  const marked = [...container.children].map((el) => el.classList.contains('tk-cluster-start'));
+  assert.deepEqual(marked, [false, true, false, true, true, false, true]);
+
+  // Re-running after a reorder clears stale marks.
+  container.prepend(container.lastElementChild);
+  markClusterStarts(container);
+  assert.equal(container.firstElementChild.classList.contains('tk-cluster-start'), false);
+});
+
+test('Toolbar.applyDisplayMode mirrors the setting onto the bar', async () => {
+  const dom = toolbarDom();
+  const { Config } = await import('../src/core/config.js');
+  const { Toolbar } = await import('../src/ui/toolbar.js');
+  const bar = dom.window.document.getElementById('sctk-toolbar');
+
+  Config.global.toolbarButtonDisplay = 'icon';
+  Toolbar.applyDisplayMode();
+  assert.equal(bar.dataset.display, 'icon');
+
+  Config.global.toolbarButtonDisplay = 'both';
+  Toolbar.applyDisplayMode();
+  assert.equal(bar.dataset.display, 'both');
+});

@@ -72,3 +72,26 @@ test('the sprite is hidden and not exposed to assistive technology', () => {
   assert.equal(sprite.getAttribute('aria-hidden'), 'true');
   assert.match(sprite.getAttribute('style'), /width:0/);
 });
+
+test('every symbol reads its stroke width from --tk-icon-stroke, falling back to its own', () => {
+  // The toolbar sets the variable to draw thinner strokes; with no variable
+  // set, the fallback is exactly the attribute, so other icons do not change.
+  const doc = new JSDOM(`<body>${buildSprite()}</body>`).window.document;
+  doc.querySelectorAll('symbol').forEach((sym) => {
+    const width = sym.getAttribute('stroke-width');
+    assert.equal(sym.getAttribute('style'), `stroke-width: var(--tk-icon-stroke, ${width})`, sym.id);
+  });
+});
+
+test('icon() adds a per-name class and stays aria-hidden', () => {
+  const markup = icon('loader');
+  assert.match(markup, /class="tk-icon tk-icon-loader"/);
+  assert.match(markup, /aria-hidden="true"/);
+});
+
+test('the toolbar refresh icons exist alongside the ones they replace', () => {
+  ['toTop', 'toBottom', 'calYear', 'listCheck', 'listPlus', 'fileCsv', 'sitemap', 'bookmarks', 'loader',
+    'chevronUp', 'chevronDown', 'calendar', 'list', 'layers', 'download', 'downloadHierarchy'].forEach((name) => {
+    assert.ok(ICONS[name], `missing icon '${name}'`);
+  });
+});

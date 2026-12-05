@@ -159,18 +159,20 @@ Each user-facing feature module in `src/modules/` has an entry under `Config.mod
 
 SCToolkit features 10 standardized shortcut badges available in both the persistent top toolbar (`toolbarBadges`) and inline set links (`setLinkBadges`):
 
-| Badge Key   | Default Label | Icon       | Action / Target URL                                   |
-| ----------- | ------------- | ---------- | ----------------------------------------------------- |
-| `CHECKLIST` | Checklist     | `list`     | Direct link to base set `Checklist.cfm`               |
-| `PIN`       | Pin           | `pin`      | Pin/unpin set in persistent Toolbar Pins menu         |
-| `YEAR`      | Year          | `calendar` | View all sets for year in collection (`ViewAllC.cfm`) |
-| `INSERTS`   | Inserts       | `layers`   | View set inserts (`Inserts.cfm`)                      |
-| `PARALLELS` | Parallels     | `copy`     | View set parallels                                    |
-| `FOR_SALE`  | For Sale      | `tag`      | View items for sale/trade in collection               |
-| `MULTI`     | Multi         | `plus`     | Bulk add cards (`CollectionAddMultiples.cfm`)         |
-| `WANTLIST`  | Wantlist      | `heart`    | View items on wantlist                                |
-| `CSV`       | CSV           | `download` | Trigger Paced CSV Export                              |
-| `HIERARCHY` | Hierarchy     | `folder`   | Trigger Set Hierarchy Tree Export                     |
+| Badge Key   | Default Label | Icon        | Cluster   | Action / Target URL                                   |
+| ----------- | ------------- | ----------- | --------- | ----------------------------------------------------- |
+| `CHECKLIST` | Checklist     | `listCheck` | `nav`     | Direct link to base set `Checklist.cfm`               |
+| `YEAR`      | Year          | `calYear`   | `nav`     | View all sets for year in collection (`ViewAllC.cfm`) |
+| `INSERTS`   | Inserts       | `bolt`      | `nav`     | View set inserts (`Inserts.cfm`)                      |
+| `PARALLELS` | Parallels     | `gem`       | `nav`     | View set parallels                                    |
+| `FOR_SALE`  | For Sale      | `tag`       | `collect` | View items for sale/trade in collection               |
+| `MULTI`     | Multi         | `listPlus`  | `collect` | Bulk add cards (`CollectionAddMultiples.cfm`)         |
+| `WANTLIST`  | Wantlist      | `star`      | `collect` | View items on wantlist                                |
+| `PIN`       | Pin           | `pin`       | `action`  | Pin/unpin set in persistent Toolbar Pins menu         |
+| `CSV`       | CSV           | `fileCsv`   | `action`  | Trigger Paced CSV Export                              |
+| `HIERARCHY` | Hierarchy     | `sitemap`   | `action`  | Trigger Set Hierarchy Tree Export                     |
+
+Rows are in the default `toolbarBadges` order. In the top toolbar a divider marks the start of each cluster (`nav`, `collect`, `action`, then hotlinks); dividers are computed from adjacent items, so a custom order still gets correct separators. In icon-only mode every badge and hotlink carries an `aria-label` and shows its name in a tooltip on hover and keyboard focus.
 
 ---
 
@@ -190,6 +192,8 @@ Hotlinks provide quick navigation buttons embedded in the center section of the 
   "target": "inline"
 }
 ```
+
+- Default icons by id: `top` → `toTop`, `bottom` → `toBottom`, `search` → `search`, `year` → `calYear`. A hotlink with no `icon` falls back to the default for its id (`HOTLINK_ICON_DEFAULTS` in `src/ui/toolbar.js`); a custom id with no `icon` renders text only.
 
 - Supported Built-in Actions (`action` field):
   - `"scrollToTop"`: Smoothly scroll page to top.
@@ -221,9 +225,10 @@ SCToolkit persists configuration under Tampermonkey storage key `tk_config_v1`.
 
 ### Migration Process (`SettingsStore.migrate`)
 
-1. **Schema Check**: Validates `stored.schemaVersion` against current `DEFAULT_CONFIG.schemaVersion` (`v3`).
-2. **Backward Compatibility Merge**: Older config schemas (`v1`, `v2`) undergo zero-data-loss upgrades by calling `mergeWithDefaults(stored)`:
+1. **Schema Check**: Validates `stored.schemaVersion` against current `DEFAULT_CONFIG.schemaVersion` (`v4`).
+2. **Backward Compatibility Merge**: Older config schemas (`v1`–`v3`) undergo zero-data-loss upgrades by calling `mergeWithDefaults(stored)`:
    - Preserves user custom regex patterns, pins, display preferences, and template choices.
    - Automatically populates new build default parameters.
    - Prunes deprecated keys from storage to prevent orphaned settings.
+   - **v3 → v4** (`migrateToV4`): hotlinks still on the old default icons (`chevronUp`, `chevronDown`, `calendar`) move to `toTop`, `toBottom`, `calYear`; custom icons are kept. A `toolbarBadges` order still at the v3 default (allowing for `PIN`/`YEAR` appended at the end by later merges) moves `PIN` before `CSV`; any other custom order is kept and an info line is logged. Values that are not arrays (for example from an XML import) are skipped without error.
 3. **Reset Safety Guard**: If stored data is corrupt or from an incompatible future schema, settings gracefully reset to defaults.

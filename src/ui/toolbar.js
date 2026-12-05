@@ -17,6 +17,32 @@ import { icon, installIconSprite } from './icons.js';
 import { TOOLBAR_CSS } from './styles.js';
 import { initDropdown, initDropdownDismissal } from './dropdown.js';
 import { showToast } from './toast.js';
+import { Tooltip } from './tooltip.js';
+
+/** Icon used for a built-in hotlink whose stored entry names none. */
+export const HOTLINK_ICON_DEFAULTS = Object.freeze({
+  top: 'toTop',
+  bottom: 'toBottom',
+  search: 'search',
+  year: 'calYear'
+});
+
+/**
+ * Mark the first control of each toolbar cluster (hotlinks, label, nav,
+ * collect, action) so CSS can draw a divider before it. Runs after render, so
+ * the dividers follow whatever badge order the user configured. The first
+ * child never gets one.
+ *
+ * @param {HTMLElement} container
+ */
+export function markClusterStarts(container) {
+  let previous = null;
+  Array.from(container.children).forEach((child, index) => {
+    const cluster = child.dataset.cluster || null;
+    child.classList.toggle('tk-cluster-start', index > 0 && cluster !== previous);
+    previous = cluster;
+  });
+}
 
 /**
  * Append the shortcut links plus a CSV action for a set.
@@ -109,6 +135,7 @@ function appendContextLabel(container, text) {
   label.className = 'context-label';
   label.textContent = text;
   label.title = text;
+  label.dataset.cluster = 'label';
   container.appendChild(label);
   return label;
 }
@@ -128,17 +155,20 @@ export const Toolbar = {
       <div id="tk-pinned" class="toolbar-group"></div>
       <div id="tk-center-context"></div>
       <div id="tk-status-wrap" class="tk-dropdown">
-        <button id="tk-status" type="button" class="tk-status-btn" aria-haspopup="true" aria-expanded="false">Initializing...</button>
+        <span id="tk-status-live" class="tk-sr-only" role="status" aria-live="polite"></span>
+        <button id="tk-status" type="button" class="tk-status-btn" data-state="working" aria-haspopup="true" aria-expanded="false">${icon('loader')}<span class="tk-status-text">Initializing...</span></button>
         <div id="tk-status-dropdown" class="tk-dropdown-content" style="right: 0; left: auto; padding: 8px 12px; min-width: 220px; text-align: left;">
-          <div id="tk-status-popover-title" style="font-weight: 700; font-family: var(--tk-font-mono); font-size: 11px; color: var(--tk-accent); border-bottom: 1px solid var(--tk-border); padding-bottom: 4px; margin-bottom: 6px;">
+          <div id="tk-status-popover-title" style="font-weight: 700; font-family: var(--tk-font-mono); font-size: var(--tk-text-xs); color: var(--tk-accent-text); border-bottom: 1px solid var(--tk-border); padding-bottom: 4px; margin-bottom: 6px;">
             Active Modules
           </div>
-          <ul id="tk-status-popover-list" style="margin: 0; padding-left: 16px; font-family: var(--tk-font-mono); font-size: 10.5px; color: var(--tk-text); line-height: 1.5;">
+          <ul id="tk-status-popover-list" style="margin: 0; padding-left: 16px; font-family: var(--tk-font-mono); font-size: var(--tk-text-sm); color: var(--tk-text); line-height: 1.5;">
           </ul>
         </div>
       </div>
     `;
     document.body.prepend(bar);
+    Toolbar.applyDisplayMode();
+    Tooltip.attach(bar);
 
     const wrap = bar.querySelector('#tk-status-wrap');
     const statusBtn = bar.querySelector('#tk-status');
@@ -152,6 +182,18 @@ export const Toolbar = {
     Toolbar.renderPins();
     Toolbar.renderCenterContext();
     Toolbar.installCancelControl();
+  },
+
+  /**
+   * Mirror the Toolbar Button Display setting onto the bar, so CSS (icon-only
+   * Settings trigger) and the tooltip can follow it. Called at init and
+   * whenever the setting changes.
+   */
+  applyDisplayMode: () => {
+    const bar = document.getElementById('sctk-toolbar');
+    if (!bar) return;
+    bar.dataset.display = Config.global?.toolbarButtonDisplay || 'both';
+    Tooltip.hide();
   },
 
   /**
@@ -251,8 +293,14 @@ export const Toolbar = {
       const dropBtn = document.createElement('button');
       dropBtn.type = 'button';
       dropBtn.className = 'tk-dropbtn';
-      dropBtn.textContent = `${year} ▾`;
+      const pinsDisplay = Config.global?.toolbarButtonDisplay || 'both';
+      if (pinsDisplay === 'text') {
+        dropBtn.textContent = `${year} ▾`;
+      } else {
+        dropBtn.innerHTML = `${icon('bookmarks')}<span>${Utils.escape.html(year)}</span>${icon('chevronDown')}`;
+      }
       dropBtn.title = `View pinned sets for ${year}`;
+      dropBtn.setAttribute('aria-label', dropBtn.title);
       dropDiv.appendChild(dropBtn);
       initDropdown(dropDiv, dropBtn);
 
@@ -297,185 +345,205 @@ export const Toolbar = {
     });
   },
 
-  /** Fill the centre of the toolbar with a label describing the current page. */
+  /**
+   * Fill the centre of the toolbar with hotlinks, a label describing the
+   * current page, and that page's set badges; then mark cluster dividers.
+   */
   renderCenterContext: () => {
     const container = document.getElementById('tk-center-context');
     if (!container) return;
     container.innerHTML = '';
+    fillCenterContext(container);
+    markClusterStarts(container);
+  }
+};
 
-    const currentSid = extractSid(window.location.href);
+/**
+ * The body of `Toolbar.renderCenterContext`, which has several early returns;
+ * kept separate so cluster marking runs once after whichever branch renders.
+ *
+ * @param {HTMLElement} container an emptied `#tk-center-context`
+ */
+function fillCenterContext(container) {
+  const currentSid = extractSid(window.location.href);
 
-    const displayMode = Config.global?.toolbarButtonDisplay || 'both';
+  const displayMode = Config.global?.toolbarButtonDisplay || 'both';
 
-    const rawHotlinks = Config.global?.hotlinks || [];
-    const hotlinks = Array.isArray(rawHotlinks) ? [...rawHotlinks] : [];
-    hotlinks
-      .filter((hl) => hl.enabled !== false)
-      .sort((a, b) => Number(a.placement || 0) - Number(b.placement || 0))
-      .forEach((hl) => {
-        const isViewAllC = hl.action === 'viewAllC' || hl.id === 'year' || (hl.url && hl.url.includes('ViewAllC.cfm'));
-        const isAction = hl.action || hl.url === '#top' || hl.url === '#bottom' || isViewAllC;
-        const targetMode = hl.target || 'inline';
-        const el = document.createElement(isAction ? 'button' : 'a');
-        el.className = 'tk-scroll-btn tk-hotlink-btn';
-        el.title = hl.tooltip || hl.text || '';
+  const rawHotlinks = Config.global?.hotlinks || [];
+  const hotlinks = Array.isArray(rawHotlinks) ? [...rawHotlinks] : [];
+  hotlinks
+    .filter((hl) => hl.enabled !== false)
+    .sort((a, b) => Number(a.placement || 0) - Number(b.placement || 0))
+    .forEach((hl) => {
+      const isViewAllC = hl.action === 'viewAllC' || hl.id === 'year' || (hl.url && hl.url.includes('ViewAllC.cfm'));
+      const isAction = hl.action || hl.url === '#top' || hl.url === '#bottom' || isViewAllC;
+      const targetMode = hl.target || 'inline';
+      const el = document.createElement(isAction ? 'button' : 'a');
+      el.className = 'tk-scroll-btn tk-hotlink-btn';
+      el.title = hl.tooltip || hl.text || '';
+      el.dataset.cluster = 'hotlinks';
 
-        if (isAction) {
-          el.type = 'button';
+      if (isAction) {
+        el.type = 'button';
+        el.addEventListener('click', (e) => {
+          e.preventDefault();
+          if (hl.action === 'scrollToTop' || hl.url === '#top') {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          } else if (hl.action === 'scrollToBottom' || hl.url === '#bottom') {
+            const footer = document.querySelector('#bottomnav, footer, #footer, .footer');
+            if (footer) {
+              footer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } else {
+              window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+            }
+          } else if (isViewAllC) {
+            const sport = resolveSportFromDocument(document);
+            const year = resolveYearFromDocument('', document);
+            const targetUrl = `/ViewAllC.cfm/sp/${encodeURIComponent(sport)}/year/${encodeURIComponent(year)}`;
+            if (targetMode === 'background') {
+              Utils.openInTab(targetUrl, true);
+            } else {
+              window.location.href = Utils.toFullUrl(targetUrl);
+            }
+          } else if (hl.url) {
+            if (targetMode === 'background') {
+              Utils.openInTab(hl.url, true);
+            } else {
+              window.location.href = Utils.toFullUrl(hl.url);
+            }
+          }
+        });
+      } else {
+        el.href = Utils.toFullUrl(hl.url);
+        if (targetMode === 'background') {
+          el.target = '_blank';
           el.addEventListener('click', (e) => {
             e.preventDefault();
-            if (hl.action === 'scrollToTop' || hl.url === '#top') {
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            } else if (hl.action === 'scrollToBottom' || hl.url === '#bottom') {
-              const footer = document.querySelector('#bottomnav, footer, #footer, .footer');
-              if (footer) {
-                footer.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              } else {
-                window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
-              }
-            } else if (isViewAllC) {
-              const sport = resolveSportFromDocument(document);
-              const year = resolveYearFromDocument('', document);
-              const targetUrl = `/ViewAllC.cfm/sp/${encodeURIComponent(sport)}/year/${encodeURIComponent(year)}`;
-              if (targetMode === 'background') {
-                Utils.openInTab(targetUrl, true);
-              } else {
-                window.location.href = Utils.toFullUrl(targetUrl);
-              }
-            } else if (hl.url) {
-              if (targetMode === 'background') {
-                Utils.openInTab(hl.url, true);
-              } else {
-                window.location.href = Utils.toFullUrl(hl.url);
-              }
-            }
+            Utils.openInTab(hl.url, true);
           });
-        } else {
-          el.href = Utils.toFullUrl(hl.url);
-          if (targetMode === 'background') {
-            el.target = '_blank';
-            el.addEventListener('click', (e) => {
-              e.preventDefault();
-              Utils.openInTab(hl.url, true);
-            });
-          }
-        }
-
-        const iconName = hl.icon || (hl.id === 'top' ? 'chevronUp' : hl.id === 'bottom' ? 'chevronDown' : hl.id === 'search' ? 'search' : hl.id === 'year' ? 'calendar' : null);
-        const hasIcon = Boolean(iconName);
-        const hasText = Boolean(hl.text && hl.text.trim());
-
-        let renderIcon = false;
-        let renderText = false;
-
-        if (displayMode === 'both') {
-          renderIcon = hasIcon;
-          renderText = hasText;
-        } else if (displayMode === 'icon') {
-          renderIcon = hasIcon;
-          renderText = !hasIcon && hasText;
-        } else if (displayMode === 'text') {
-          renderText = hasText;
-          renderIcon = !hasText && hasIcon;
-        }
-
-        if (!renderIcon && !renderText) {
-          renderIcon = hasIcon;
-          renderText = hasText;
-        }
-
-        const iconHtml = renderIcon ? icon(iconName) : '';
-        const textHtml = renderText ? `<span>${Utils.escape.html(hl.text || '')}</span>` : '';
-        el.innerHTML = `${iconHtml}${textHtml}`;
-        container.appendChild(el);
-      });
-
-    const transactionId = Routes.isTransactions() ? resolveTransactionId(document) : null;
-    if (transactionId) {
-      appendContextLabel(container, `Transaction #${transactionId}`);
-      return;
-    }
-
-    if (Routes.isCardPage()) {
-      const titleNode = document.querySelector('#setname-content h1') || document.querySelector('#main-content-area h1');
-      const subTitleNode = document.querySelector('#setname-content h3') || document.querySelector('#main-content-area h3');
-      const playerNode = document.querySelector('#main-content-area h2');
-
-      const yearSet = titleNode ? titleNode.innerText.replace(/\s*-\s*Cards$/i, '').trim() : '';
-      const cardNo = subTitleNode ? subTitleNode.innerText.trim() : '';
-      const player = playerNode ? playerNode.innerText.trim() : '';
-
-      const cardSummary = `${player ? player + ' - ' : ''}${yearSet}${cardNo ? ' ' + cardNo : ''}`.trim();
-      appendContextLabel(container, cardSummary || cleanDocTitle() || 'Card View');
-
-      if (currentSid) {
-        const parentSid = extractParentSid(document, currentSid);
-        if (parentSid) {
-          Log(`Determined parent set ID ${parentSid} for set ID ${currentSid}`, 'debug');
-        } else {
-          Log(`No parent set ID found for set ID ${currentSid}`, 'debug');
-        }
-        appendShortcutBadges(container, currentSid, cardSummary || 'Set', Config.global?.toolbarButtonDisplay || 'both', parentSid);
-      }
-      return;
-    }
-
-    if (currentSid && Routes.isSetPage()) {
-      let setName = cleanDocTitle();
-
-      const genericLabels = [
-        'change log', 'forum', 'change log prices', 'recently added',
-        'inaccuracy reports', 'sctoolkit active', 'set view'
-      ];
-
-      if (!setName || genericLabels.includes(setName.toLowerCase())) {
-        const setHeader = document.querySelector('#setname-content h1')
-          || document.querySelector('#main-content-area h2')
-          || document.querySelector('#main-content-area h1')
-          || document.querySelector('h1.site');
-        const subHeader = document.querySelector('#setname-content h3') || document.querySelector('#main-content-area h3');
-
-        if (setHeader && !setHeader.innerText.toLowerCase().includes('set links') && !setHeader.innerText.toLowerCase().includes('change log')) {
-          setName = setHeader.innerText.replace(/\s*-\s*Cards$/i, '').trim();
-        }
-
-        if (!setName || genericLabels.includes(setName.toLowerCase())) {
-          const viewSetLink = document.querySelector(`a[href*="ViewSet.cfm/sid/${currentSid}"], a[href*="ViewSet.cfm?sid=${currentSid}"], a[href*="/sid/${currentSid}/"]`);
-          if (viewSetLink) {
-            const titleAttr = viewSetLink.getAttribute('title');
-            if (titleAttr && titleAttr.toLowerCase().startsWith('navigate to ')) {
-              setName = titleAttr.replace(/^navigate to /i, '').trim();
-            } else {
-              const linkText = viewSetLink.innerText.trim();
-              if (linkText && !genericLabels.includes(linkText.toLowerCase()) && linkText !== 'View') {
-                setName = cleanDocTitle(linkText);
-              }
-            }
-          }
-        }
-
-        if (subHeader && setName && !setName.includes(subHeader.innerText.trim())) {
-          setName += (setName ? ' - ' : '') + subHeader.innerText.trim();
         }
       }
 
+      const iconName = hl.icon || HOTLINK_ICON_DEFAULTS[hl.id] || null;
+      const hasIcon = Boolean(iconName);
+      const hasText = Boolean(hl.text && hl.text.trim());
+
+      let renderIcon = false;
+      let renderText = false;
+
+      if (displayMode === 'both') {
+        renderIcon = hasIcon;
+        renderText = hasText;
+      } else if (displayMode === 'icon') {
+        renderIcon = hasIcon;
+        renderText = !hasIcon && hasText;
+      } else if (displayMode === 'text') {
+        renderText = hasText;
+        renderIcon = !hasText && hasIcon;
+      }
+
+      if (!renderIcon && !renderText) {
+        renderIcon = hasIcon;
+        renderText = hasText;
+      }
+
+      const iconHtml = renderIcon ? icon(iconName) : '';
+      const textHtml = renderText ? `<span>${Utils.escape.html(hl.text || '')}</span>` : '';
+      el.innerHTML = `${iconHtml}${textHtml}`;
+      // With no visible text the icon (aria-hidden) leaves no name; the
+      // tooltip may also move `title` aside in icon-only mode.
+      if (!renderText) {
+        const name = hl.tooltip || hl.text || '';
+        if (name) el.setAttribute('aria-label', name);
+      }
+      container.appendChild(el);
+    });
+
+  const transactionId = Routes.isTransactions() ? resolveTransactionId(document) : null;
+  if (transactionId) {
+    appendContextLabel(container, `Transaction #${transactionId}`);
+    return;
+  }
+
+  if (Routes.isCardPage()) {
+    const titleNode = document.querySelector('#setname-content h1') || document.querySelector('#main-content-area h1');
+    const subTitleNode = document.querySelector('#setname-content h3') || document.querySelector('#main-content-area h3');
+    const playerNode = document.querySelector('#main-content-area h2');
+
+    const yearSet = titleNode ? titleNode.innerText.replace(/\s*-\s*Cards$/i, '').trim() : '';
+    const cardNo = subTitleNode ? subTitleNode.innerText.trim() : '';
+    const player = playerNode ? playerNode.innerText.trim() : '';
+
+    const cardSummary = `${player ? player + ' - ' : ''}${yearSet}${cardNo ? ' ' + cardNo : ''}`.trim();
+    appendContextLabel(container, cardSummary || cleanDocTitle() || 'Card View');
+
+    if (currentSid) {
       const parentSid = extractParentSid(document, currentSid);
       if (parentSid) {
         Log(`Determined parent set ID ${parentSid} for set ID ${currentSid}`, 'debug');
       } else {
         Log(`No parent set ID found for set ID ${currentSid}`, 'debug');
       }
-      appendContextLabel(container, setName || 'Set View');
-      appendShortcutBadges(container, currentSid, setName || 'Set', Config.global?.toolbarButtonDisplay || 'both', parentSid);
-      return;
+      appendShortcutBadges(container, currentSid, cardSummary || 'Set', Config.global?.toolbarButtonDisplay || 'both', parentSid);
     }
-
-    if (Routes.isPlayerPage()) {
-      const playerHeader = document.querySelector('#main-content-area h1') || document.querySelector('h1');
-      appendContextLabel(container, playerHeader ? playerHeader.innerText.trim() : 'Player Profile');
-      return;
-    }
-
-    appendContextLabel(container, cleanDocTitle() || 'SCToolkit Active');
+    return;
   }
-};
+
+  if (currentSid && Routes.isSetPage()) {
+    let setName = cleanDocTitle();
+
+    const genericLabels = [
+      'change log', 'forum', 'change log prices', 'recently added',
+      'inaccuracy reports', 'sctoolkit active', 'set view'
+    ];
+
+    if (!setName || genericLabels.includes(setName.toLowerCase())) {
+      const setHeader = document.querySelector('#setname-content h1')
+        || document.querySelector('#main-content-area h2')
+        || document.querySelector('#main-content-area h1')
+        || document.querySelector('h1.site');
+      const subHeader = document.querySelector('#setname-content h3') || document.querySelector('#main-content-area h3');
+
+      if (setHeader && !setHeader.innerText.toLowerCase().includes('set links') && !setHeader.innerText.toLowerCase().includes('change log')) {
+        setName = setHeader.innerText.replace(/\s*-\s*Cards$/i, '').trim();
+      }
+
+      if (!setName || genericLabels.includes(setName.toLowerCase())) {
+        const viewSetLink = document.querySelector(`a[href*="ViewSet.cfm/sid/${currentSid}"], a[href*="ViewSet.cfm?sid=${currentSid}"], a[href*="/sid/${currentSid}/"]`);
+        if (viewSetLink) {
+          const titleAttr = viewSetLink.getAttribute('title');
+          if (titleAttr && titleAttr.toLowerCase().startsWith('navigate to ')) {
+            setName = titleAttr.replace(/^navigate to /i, '').trim();
+          } else {
+            const linkText = viewSetLink.innerText.trim();
+            if (linkText && !genericLabels.includes(linkText.toLowerCase()) && linkText !== 'View') {
+              setName = cleanDocTitle(linkText);
+            }
+          }
+        }
+      }
+
+      if (subHeader && setName && !setName.includes(subHeader.innerText.trim())) {
+        setName += (setName ? ' - ' : '') + subHeader.innerText.trim();
+      }
+    }
+
+    const parentSid = extractParentSid(document, currentSid);
+    if (parentSid) {
+      Log(`Determined parent set ID ${parentSid} for set ID ${currentSid}`, 'debug');
+    } else {
+      Log(`No parent set ID found for set ID ${currentSid}`, 'debug');
+    }
+    appendContextLabel(container, setName || 'Set View');
+    appendShortcutBadges(container, currentSid, setName || 'Set', Config.global?.toolbarButtonDisplay || 'both', parentSid);
+    return;
+  }
+
+  if (Routes.isPlayerPage()) {
+    const playerHeader = document.querySelector('#main-content-area h1') || document.querySelector('h1');
+    appendContextLabel(container, playerHeader ? playerHeader.innerText.trim() : 'Player Profile');
+    return;
+  }
+
+  appendContextLabel(container, cleanDocTitle() || 'SCToolkit Active');
+}

@@ -437,7 +437,7 @@
     hierarchyMaxDelayMs: 15e3
   };
   var DEFAULT_CONFIG = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     modules: {
       inputOptimization: { enabled: true, urlMatch: [], actions: {} },
       checklistEnhancer: {
@@ -627,13 +627,13 @@
       defaultCollectionId: 6,
       toolbarBadges: [
         { key: "CHECKLIST", enabled: true },
-        { key: "PIN", enabled: true },
         { key: "YEAR", enabled: true },
         { key: "INSERTS", enabled: true },
         { key: "PARALLELS", enabled: true },
         { key: "FOR_SALE", enabled: true },
         { key: "MULTI", enabled: true },
         { key: "WANTLIST", enabled: true },
+        { key: "PIN", enabled: true },
         { key: "CSV", enabled: true },
         { key: "HIERARCHY", enabled: true }
       ],
@@ -657,7 +657,7 @@
           tooltip: "Scroll to top of page",
           placement: 1,
           enabled: true,
-          icon: "chevronUp",
+          icon: "toTop",
           action: "scrollToTop",
           target: "inline"
         },
@@ -668,7 +668,7 @@
           tooltip: "Scroll to bottom of page",
           placement: 2,
           enabled: true,
-          icon: "chevronDown",
+          icon: "toBottom",
           action: "scrollToBottom",
           target: "inline"
         },
@@ -689,13 +689,61 @@
           tooltip: "View All Sets for Year in Collection",
           placement: 4,
           enabled: true,
-          icon: "calendar",
+          icon: "calYear",
           action: "viewAllC",
           target: "inline"
         }
       ]
     }
   };
+  var V4_HOTLINK_ICONS = Object.freeze({
+    top: ["chevronUp", "toTop"],
+    bottom: ["chevronDown", "toBottom"],
+    year: ["calendar", "calYear"]
+  });
+  var V3_DEFAULT_BADGE_ORDER = Object.freeze([
+    "CHECKLIST",
+    "PIN",
+    "YEAR",
+    "INSERTS",
+    "PARALLELS",
+    "FOR_SALE",
+    "MULTI",
+    "WANTLIST",
+    "CSV",
+    "HIERARCHY"
+  ]);
+  var HEALABLE_BADGE_KEYS = Object.freeze(["PIN", "YEAR"]);
+  var badgeKey = (b) => typeof b === "string" ? b : b?.key;
+  function isUntouchedDefaultOrder(keys) {
+    const cut = keys.indexOf("HIERARCHY") + 1;
+    if (cut === 0) return false;
+    const tail = keys.slice(cut);
+    if (!tail.every((k) => HEALABLE_BADGE_KEYS.includes(k))) return false;
+    if (new Set(tail).size !== tail.length) return false;
+    const expectedHead = V3_DEFAULT_BADGE_ORDER.filter((k) => !tail.includes(k));
+    return keys.slice(0, cut).join() === expectedHead.join();
+  }
+  function migrateToV4(global) {
+    if (!global || typeof global !== "object") return global;
+    if (Array.isArray(global.hotlinks)) {
+      global.hotlinks = global.hotlinks.map((hl) => {
+        const rule = hl && V4_HOTLINK_ICONS[hl.id];
+        return rule && hl.icon === rule[0] ? { ...hl, icon: rule[1] } : hl;
+      });
+    }
+    const list = global.toolbarBadges;
+    if (!Array.isArray(list)) return global;
+    const keys = list.map(badgeKey);
+    const v4Order = DEFAULT_CONFIG.global.toolbarBadges.map(badgeKey);
+    if (isUntouchedDefaultOrder(keys)) {
+      const byKey = new Map(list.map((b) => [badgeKey(b), b]));
+      global.toolbarBadges = v4Order.map((k) => byKey.get(k));
+    } else if (keys.join() !== v4Order.join()) {
+      Log("Custom toolbar badge order kept; PIN not moved.", "info");
+    }
+    return global;
+  }
   var SettingsStore = {
     STORAGE_KEY: "tk_config_v1",
     cloneDefaults: () => JSON.parse(JSON.stringify(DEFAULT_CONFIG)),
@@ -722,20 +770,22 @@
      * @returns {object} a config conforming to the current schema
      */
     migrate: (stored) => {
-      const current = DEFAULT_CONFIG.schemaVersion;
+      const current2 = DEFAULT_CONFIG.schemaVersion;
       const version = stored?.schemaVersion;
-      if (version === current) {
+      if (version === current2) {
         return SettingsStore.mergeWithDefaults(stored);
       }
-      if (Number.isInteger(version) && version >= 1 && version < current) {
+      if (Number.isInteger(version) && version >= 1 && version < current2) {
         Log(
-          `Migrating stored config from schema v${version} to v${current}.`,
+          `Migrating stored config from schema v${version} to v${current2}.`,
           "info"
         );
-        return SettingsStore.mergeWithDefaults(stored);
+        const merged = SettingsStore.mergeWithDefaults(stored);
+        if (version < 4) migrateToV4(merged.global);
+        return merged;
       }
       Log(
-        `Stored config schema v${version} has no migration path to v${current}. Resetting to defaults.`,
+        `Stored config schema v${version} has no migration path to v${current2}. Resetting to defaults.`,
         "warn"
       );
       return SettingsStore.cloneDefaults();
@@ -1068,12 +1118,12 @@
     bolt: {
       size: 12,
       strokeWidth: 2,
-      body: '<path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"/>'
+      body: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'
     },
     gem: {
       size: 12,
       strokeWidth: 2,
-      body: '<path d="M10.5 3 8 9l4 13 4-13-2.5-6"/><path d="M17 3a2 2 0 0 1 1.6.8l3 4a2 2 0 0 1 .013 2.382l-7.99 10.986a2 2 0 0 1-3.247 0l-7.99-10.986A2 2 0 0 1 2.4 7.8l2.998-3.997A2 2 0 0 1 7 3z"/><path d="M2 9h20"/>'
+      body: '<path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M2 9h20"/><path d="m10 3-2 6 4 13 4-13-2-6"/>'
     },
     tag: {
       size: 12,
@@ -1174,13 +1224,60 @@
       size: 12,
       strokeWidth: 2,
       body: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>'
+    },
+    // Toolbar refresh (schema v4). Older names stay: other modules and stored
+    // configs may still reference them.
+    toTop: {
+      size: 12,
+      strokeWidth: 2,
+      body: '<path d="M5 4h14"/><path d="m7 14 5-5 5 5"/><path d="M12 9v11"/>'
+    },
+    toBottom: {
+      size: 12,
+      strokeWidth: 2,
+      body: '<path d="M5 20h14"/><path d="m7 10 5 5 5-5"/><path d="M12 15V4"/>'
+    },
+    calYear: {
+      size: 12,
+      strokeWidth: 2,
+      body: '<rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/>'
+    },
+    listCheck: {
+      size: 12,
+      strokeWidth: 2,
+      body: '<path d="M11 6h10"/><path d="M11 12h10"/><path d="M11 18h10"/><path d="m3 6 1.5 1.5L7 5"/><path d="m3 12 1.5 1.5L7 11"/><path d="m3 18 1.5 1.5L7 17"/>'
+    },
+    listPlus: {
+      size: 12,
+      strokeWidth: 2,
+      body: '<path d="M11 12H3"/><path d="M16 6H3"/><path d="M16 18H3"/><path d="M18 9v6"/><path d="M21 12h-6"/>'
+    },
+    fileCsv: {
+      size: 12,
+      strokeWidth: 2,
+      body: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 12v6"/><path d="m9 15 3 3 3-3"/>'
+    },
+    sitemap: {
+      size: 12,
+      strokeWidth: 2,
+      body: '<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="9" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v10"/><path d="M5 17v-3h14v3"/>'
+    },
+    bookmarks: {
+      size: 12,
+      strokeWidth: 2,
+      body: '<path d="M15 4H6a2 2 0 0 0-2 2v15l5.5-3.5L15 21V6"/><path d="M9 2h9a2 2 0 0 1 2 2v14"/>'
+    },
+    loader: {
+      size: 12,
+      strokeWidth: 2,
+      body: '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>'
     }
   };
   var SPRITE_ID = "sctk-icon-sprite";
   var symbolId = (name) => `tk-i-${name}`;
   function buildSprite() {
     const symbols = Object.entries(ICONS).map(
-      ([name, { strokeWidth, body }]) => `<symbol id="${symbolId(name)}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round">${body}</symbol>`
+      ([name, { strokeWidth, body }]) => `<symbol id="${symbolId(name)}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" style="stroke-width: var(--tk-icon-stroke, ${strokeWidth})" stroke-linecap="round" stroke-linejoin="round">${body}</symbol>`
     ).join("");
     return `<svg id="${SPRITE_ID}" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">${symbols}</svg>`;
   }
@@ -1194,7 +1291,7 @@
   function icon(name) {
     const def = ICONS[name];
     if (!def) return "";
-    return `<svg class="tk-icon" width="${def.size}" height="${def.size}" aria-hidden="true"><use href="#${symbolId(name)}"/></svg>`;
+    return `<svg class="tk-icon tk-icon-${name}" width="${def.size}" height="${def.size}" aria-hidden="true"><use href="#${symbolId(name)}"/></svg>`;
   }
 
   // src/core/sid.js
@@ -1858,11 +1955,32 @@
   }
 
   // src/ui/status.js
-  function setStatus(text, tooltipText = "", modulesList = []) {
+  var STATUS_STATES = Object.freeze(["ready", "working", "warn", "blocked", "error"]);
+  var STATUS_RULES = Object.freeze([
+    { state: "blocked", pattern: /^Export blocked\b/i },
+    { state: "error", pattern: /^Export (failed|timed out)\b/i },
+    { state: "warn", pattern: /^(Pausing|Throttled|Export capped)\b/i },
+    { state: "working", pattern: /^(Initializing|Exporting|Loading|Calculating|Assessing|Parsing|Processing|Fetching)\b/i }
+  ]);
+  function resolveStatusState(text) {
+    const value = String(text ?? "");
+    const rule = STATUS_RULES.find(({ pattern }) => pattern.test(value));
+    return rule ? rule.state : "ready";
+  }
+  function setStatus(text, tooltipText = "", modulesList = [], state = null) {
     const status = document.getElementById("tk-status");
     if (!status) return;
-    status.textContent = text;
+    if (state !== null && state !== void 0 && !STATUS_STATES.includes(state)) {
+      Log(`setStatus: unknown state '${state}' ignored; inferring from text.`, "debug");
+    }
+    const resolved = STATUS_STATES.includes(state) ? state : resolveStatusState(text);
+    const previous = status.dataset.state;
+    status.dataset.state = resolved;
+    const glyph = resolved === "working" ? icon("loader") : '<span class="tk-status-dot" aria-hidden="true"></span>';
+    status.innerHTML = `${glyph}<span class="tk-status-text">${Utils.escape.html(text)}</span>`;
     if (tooltipText) status.title = tooltipText;
+    const live = document.getElementById("tk-status-live");
+    if (live && resolved !== previous) live.textContent = text;
     const titleEl = document.getElementById("tk-status-popover-title");
     const listEl = document.getElementById("tk-status-popover-list");
     if (titleEl && listEl) {
@@ -1966,14 +2084,14 @@
     const mid = Math.floor(sorted.length / 2);
     return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
   }
-  function nextPenalty(current, signal) {
+  function nextPenalty(current2, signal) {
     const step = Config.global?.pacingPenaltyStepMs ?? PENALTY_STEP_MS;
     const cap = Config.global?.pacingPenaltyCapMs ?? PENALTY_CAP_MS;
     const relief = Config.global?.pacingReliefStepMs ?? RELIEF_STEP_MS;
     if (signal === "throttled" || signal === "slow") {
-      return Math.min(current + step, cap);
+      return Math.min(current2 + step, cap);
     }
-    return Math.max(current - relief, 0);
+    return Math.max(current2 - relief, 0);
   }
   var Pacing = {
     penaltyMs: 0,
@@ -2035,8 +2153,8 @@
     } = deps;
     let waited = 0;
     for (; ; ) {
-      const current = now();
-      const wait = computeSlotWait(read2(), intervalMs, current);
+      const current2 = now();
+      const wait = computeSlotWait(read2(), intervalMs, current2);
       if (wait === 0) {
         const offset = jitter();
         if (offset > 0) {
@@ -2845,14 +2963,16 @@
   // src/ui/badges.js
   var BADGES = {
     CHECKLIST: {
-      icon: "list",
+      icon: "listCheck",
+      cluster: "nav",
       text: "CHK",
       cssClass: "tk-badge-link-c",
       title: "View Set Checklist",
       getUrl: (sid) => `/Checklist.cfm/sid/${sid}`
     },
     YEAR: {
-      icon: "calendar",
+      icon: "calYear",
+      cluster: "nav",
       text: "YEAR",
       cssClass: "tk-badge-link-y",
       title: "View All Sets for Year in Collection",
@@ -2864,6 +2984,7 @@
     },
     INSERTS: {
       icon: "bolt",
+      cluster: "nav",
       text: "INS",
       cssClass: "tk-badge-link-i",
       title: "View Insert Sets",
@@ -2871,6 +2992,7 @@
     },
     PARALLELS: {
       icon: "gem",
+      cluster: "nav",
       text: "PAR",
       cssClass: "tk-badge-link-p",
       title: "View Parallel Sets",
@@ -2878,13 +3000,15 @@
     },
     FOR_SALE: {
       icon: "tag",
+      cluster: "collect",
       text: "FS",
       cssClass: "tk-badge-link-fs",
       title: "Add For Sale / For Trade Items",
       getUrl: (sid) => `/ViewCollectionForSaleTrade.cfm/sid/${sid}`
     },
     MULTI: {
-      icon: "layers",
+      icon: "listPlus",
+      cluster: "collect",
       text: "MULTI",
       cssClass: "tk-badge-link-fsm",
       title: "Add For Sale / For Trade Items",
@@ -2892,19 +3016,22 @@
     },
     WANTLIST: {
       icon: "star",
+      cluster: "collect",
       text: "WANT",
       cssClass: "tk-badge-link-w",
       title: "View Collection Wantlist",
       getUrl: (sid) => `/ViewCollectionWantlist.cfm/sid/${sid}`
     },
     CSV: {
-      icon: "download",
+      icon: "fileCsv",
+      cluster: "action",
       text: "CSV",
       cssClass: "tk-badge-action",
       title: "Export Set Checklist to CSV"
     },
     PIN: {
       icon: "pin",
+      cluster: "action",
       text: "PIN",
       cssClass: "tk-badge-action",
       title: "Pin this set to the Global Toolbar"
@@ -2916,14 +3043,15 @@
       title: "Remove Pin"
     },
     HIERARCHY: {
-      icon: "downloadHierarchy",
+      icon: "sitemap",
+      cluster: "action",
       text: "HIERARCHY",
       cssClass: "tk-badge-action-h",
       title: "Export Set Hierarchy"
     }
   };
   var SHORTCUT_KEYS = ["CHECKLIST", "YEAR", "INSERTS", "PARALLELS", "FOR_SALE", "MULTI", "WANTLIST"];
-  var TOOLBAR_BADGES = ["CHECKLIST", "PIN", "YEAR", "INSERTS", "PARALLELS", "FOR_SALE", "MULTI", "WANTLIST", "CSV", "HIERARCHY"];
+  var TOOLBAR_BADGES = ["CHECKLIST", "YEAR", "INSERTS", "PARALLELS", "FOR_SALE", "MULTI", "WANTLIST", "PIN", "CSV", "HIERARCHY"];
   var SET_LINK_BADGES = ["CHECKLIST", "PIN", "CSV", "HIERARCHY", "YEAR", "INSERTS", "PARALLELS", "FOR_SALE", "MULTI", "WANTLIST"];
   function getToolbarBadges() {
     const cfg = Config.global?.toolbarBadges;
@@ -2935,8 +3063,8 @@
     if (!Array.isArray(cfg) || cfg.length === 0) return SET_LINK_BADGES;
     return cfg.filter((b) => b.enabled !== false);
   }
-  function createBadge(badgeKey, sid = null, onClickOverride = null, displayMode = "both", parentSid = null, overrides = {}) {
-    const config = BADGES[badgeKey];
+  function createBadge(badgeKey2, sid = null, onClickOverride = null, displayMode = "both", parentSid = null, overrides = {}) {
+    const config = BADGES[badgeKey2];
     if (!config) return null;
     const textLabel = overrides.text !== void 0 && overrides.text !== null && overrides.text !== "" ? overrides.text : config.text;
     const badgeTitle = overrides.tooltip || overrides.title || config.title;
@@ -2953,6 +3081,7 @@
       link.innerHTML = inner;
       link.className = `sctk-badge ${config.cssClass}`;
       link.title = badgeTitle;
+      if (!showText) link.setAttribute("aria-label", badgeTitle);
       if (targetMode === "background") {
         link.target = "_blank";
         link.addEventListener("click", (e) => {
@@ -2997,7 +3126,9 @@
       if (isAction && !handlers[key]) return;
       const overrides = typeof item === "object" ? item : {};
       const badge = createBadge(key, sid, isAction ? handlers[key] : null, displayMode, parentSid, overrides);
-      if (badge) container.appendChild(badge);
+      if (!badge) return;
+      if (BADGES[key].cluster) badge.dataset.cluster = BADGES[key].cluster;
+      container.appendChild(badge);
     });
     return container;
   }
@@ -3021,14 +3152,14 @@
 
     /* Accents & Signals (Palette: #0466c8, #0353a4, #023e7d) */
     --tk-accent: #0466c8;
-    --tk-teal: #0891b2;
+    --tk-teal: #0e7490;
     --tk-blue: #0353a4;
-    --tk-violet: #7c3aed;
+    --tk-violet: #6d28d9;
     --tk-indigo: #6366f1;
-    --tk-magenta: #db2777;
-    --tk-amber: #d97706;
-    --tk-green: #059669;
-    --tk-red: #dc2626;
+    --tk-magenta: #be185d;
+    --tk-amber: #b45309;
+    --tk-green: #047857;
+    --tk-red: #b91c1c;
 
     /* Typography & Elevation */
     --tk-font-ui: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -3036,6 +3167,31 @@
     --tk-radius-sm: 4px;
     --tk-radius-md: 6px;
     --tk-shadow-elevated: 0 10px 25px -5px rgba(2, 62, 125, 0.15), 0 8px 10px -6px rgba(2, 62, 125, 0.08);
+
+    /* Text roles. --tk-accent is for fills, borders and the focus ring;
+       --tk-accent-text is the accent when it is the text color. */
+    --tk-accent-text: #0353a4;
+    --tk-border-subtle: #dbe1ea; /* dividers, resting borders: decorative */
+    --tk-tint: 10%;              /* hover tint strength, used in color-mix() */
+
+    /* Type, spacing and control sizes */
+    --tk-text-xs: 11px;  --tk-text-sm: 12px;  --tk-text-md: 13px;
+    --tk-text-lg: 15px;  --tk-text-xl: 18px;
+    --tk-space-1: 4px;   --tk-space-2: 8px;   --tk-space-3: 12px;
+    --tk-space-4: 16px;  --tk-space-5: 24px;
+    --tk-control-h: 28px;    /* toolbar buttons */
+    --tk-control-h-lg: 32px; /* dialogs */
+    --tk-hit-min: 24px;      /* WCAG 2.2 target size */
+    --tk-icon: 12px;         /* default, unchanged elsewhere */
+    --tk-icon-toolbar: 16px;
+    --tk-icon-stroke-toolbar: 1.75; /* applied via --tk-icon-stroke in the toolbar scope only */
+    --tk-toolbar-h: 44px;
+
+    /* Layers */
+    --tk-z-toolbar: 99999;   /* the bar */
+    --tk-z-overlay: 100000;  /* dropdown menus, toasts, slip overlay */
+    --tk-z-modal: 200000;    /* formatter popover, settings overlay */
+    --tk-z-top: 200001;      /* command palette, tooltip */
 }
 
 /* Icons are <use> references into the injected sprite. */
@@ -3051,7 +3207,7 @@
     --tk-bg-base: #001233;
     --tk-bg-elevated: #001845;
     --tk-bg-hover: #002855;
-    --tk-border: #002855;
+    --tk-border: #5470a0;
     --tk-border-strong: #33415c;
     --tk-text: #f1f5f9;
     --tk-text-muted: #979dac;
@@ -3059,7 +3215,7 @@
     /* Accents & Signals */
     --tk-accent: #0466c8;
     --tk-teal: #2dd4bf;
-    --tk-blue: #0353a4;
+    --tk-blue: #5aa9ff;
     --tk-violet: #c084fc;
     --tk-indigo: #818cf8;
     --tk-magenta: #f472b6;
@@ -3068,18 +3224,18 @@
     --tk-red: #f87171;
 
     --tk-shadow-elevated: 0 20px 25px -5px rgba(0, 18, 51, 0.7), 0 8px 10px -6px rgba(0, 18, 51, 0.5);
+
+    --tk-accent-text: #5aa9ff;
+    --tk-border-subtle: #33415c;
+    --tk-tint: 16%;
 }
 
-/* Solid-fill badges need dark text against the brighter dark-mode accents. */
-:root[data-sctk-theme="dark"] .tk-badge-link-fs,
-:root[data-sctk-theme="dark"] .tk-badge-link-w,
-:root[data-sctk-theme="dark"] .tk-badge-link-y:hover { color: #16181b; }
-:root[data-sctk-theme="dark"] .sctk-btn:hover:not(:disabled),
-:root[data-sctk-theme="dark"] #tk-center-context .tk-scroll-btn:hover { color: #ffffff; }
+:root[data-sctk-theme="dark"] .sctk-btn:hover:not(:disabled) { color: #ffffff; }
 
-#sctk-toolbar { position: fixed; top: 0; left: 0; width: 100%; z-index: 99999; background: linear-gradient(180deg, #e4eef8 0%, #d1e2f3 100%); color: var(--tk-text); display: flex; align-items: center; min-height: 34px; padding: 2px 8px; font-family: var(--tk-font-ui); font-size: 11px; border-bottom: 2px solid var(--tk-accent); box-shadow: 0 3px 10px rgba(4, 102, 200, 0.18); box-sizing: border-box; flex-wrap: nowrap; }
+/* Visually hidden, still announced. */
+.tk-sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
-:root[data-sctk-theme="dark"] #sctk-toolbar { background: linear-gradient(180deg, #001845 0%, #001233 100%); border-bottom: 2px solid var(--tk-accent); box-shadow: 0 4px 14px rgba(0, 18, 51, 0.6); }
+#sctk-toolbar { position: fixed; top: 0; left: 0; width: 100%; z-index: var(--tk-z-toolbar); background: var(--tk-bg-elevated); color: var(--tk-text); display: flex; align-items: center; min-height: var(--tk-toolbar-h); padding: 0 var(--tk-space-3); gap: var(--tk-space-1); font-family: var(--tk-font-ui); font-size: var(--tk-text-sm); border-bottom: 2px solid var(--tk-accent); box-shadow: 0 3px 10px rgba(4, 102, 200, 0.18); box-sizing: border-box; flex-wrap: nowrap; }
 
 /* Wordmark */
 #sctk-toolbar .tk-wordmark { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 2px 6px; margin-right: 8px; flex-shrink: 0; background: var(--tk-bg-elevated); border: 1px solid var(--tk-border-strong); border-top: 2px solid var(--tk-accent); border-radius: 0 0 3px 3px; line-height: 1.1; }
@@ -3089,21 +3245,60 @@
 #sctk-toolbar .toolbar-group { display: flex; gap: 4px; margin-right: 8px; border-right: 1px solid var(--tk-border); padding-right: 8px; flex-shrink: 0; align-items: center; }
 
 /* Responsive Center Context Bar */
-#tk-center-context { flex-grow: 1; flex-shrink: 1; display: flex; align-items: center; justify-content: center; gap: 4px; overflow: hidden; min-width: 120px; padding: 0 4px; }
-#tk-center-context .tk-scroll-btn, #tk-center-context .tk-scroll-btn:visited { background: var(--tk-bg-elevated); color: var(--tk-blue); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); padding: 1px 6px 0 6px; height: 20px; cursor: pointer; font-family: var(--tk-font-mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.02em; flex-shrink: 0; user-select: none; display: inline-flex; align-items: center; justify-content: center; gap: 3px; line-height: 1; box-sizing: border-box; text-decoration: none !important; }
-#tk-center-context .tk-scroll-btn:hover, #tk-center-context .tk-scroll-btn:hover:visited { background: var(--tk-bg-hover); border-color: var(--tk-accent); color: #000000; text-decoration: none !important; }
-#tk-center-context .context-label { display: inline-flex; align-items: center; height: 20px; font-family: var(--tk-font-mono); font-weight: 600; color: var(--tk-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 1; margin: 0; padding-top: 1px; box-sizing: border-box; }
+/* Width: nothing wraps. The label gives way first (down to 6ch), then the
+   centre scrolls sideways; status and settings sit outside it and stay put.
+   "safe center" keeps the first control reachable when the row overflows. */
+#tk-center-context { flex-grow: 1; flex-shrink: 1; display: flex; align-items: center; justify-content: center; justify-content: safe center; gap: var(--tk-space-1); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; min-width: 120px; padding: 0 var(--tk-space-1); }
+#tk-center-context > :not(.context-label) { flex-shrink: 0; }
+#tk-center-context .context-label { display: block; flex: 0 1 auto; min-width: 6ch; height: auto; font: 700 var(--tk-text-md) var(--tk-font-mono); color: var(--tk-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: var(--tk-control-h); margin: 0; padding: 0 var(--tk-space-1); box-sizing: border-box; }
+
+/* Shared neutral look: hotlinks, pins button, settings trigger. */
+#tk-center-context > .tk-hotlink-btn, #tk-center-context > .tk-hotlink-btn:visited,
+#tk-pinned .tk-dropbtn,
+#tk-settings-trigger { display: inline-flex; align-items: center; justify-content: center; gap: var(--tk-space-1); margin: 0; box-sizing: border-box; flex-shrink: 0; cursor: pointer; user-select: none; line-height: 1; white-space: nowrap; text-decoration: none !important; font-family: var(--tk-font-mono); font-weight: 700; letter-spacing: 0.02em; background: var(--tk-bg-elevated); color: var(--tk-text); border: 1px solid var(--tk-border-subtle); }
+#tk-center-context > .tk-hotlink-btn .tk-icon,
+#tk-pinned .tk-dropbtn .tk-icon,
+#tk-settings-trigger .tk-icon { color: var(--tk-text-muted); }
+#tk-center-context > .tk-hotlink-btn:hover, #tk-center-context > .tk-hotlink-btn:focus-visible,
+#tk-pinned .tk-dropbtn:hover, #tk-pinned .tk-dropbtn:focus-visible,
+#tk-settings-trigger:hover, #tk-settings-trigger:focus-visible { background: var(--tk-bg-hover); border-color: var(--tk-accent); color: var(--tk-text); }
+
+/* Size: toolbar controls only. Pin menus and set-link badges keep 20 px. */
+#tk-center-context > :is(.sctk-badge, .tk-hotlink-btn), #tk-pinned .tk-dropbtn, #tk-settings-trigger { height: var(--tk-control-h); min-width: var(--tk-control-h); padding: 0 var(--tk-space-2); font-size: var(--tk-text-sm); border-radius: var(--tk-radius-md); }
+
+/* Icons: 16 px at 1.75 stroke on toolbar controls only. Dropdown menus also sit
+   inside #sctk-toolbar, so a plain "#sctk-toolbar .tk-icon" would resize them. */
+#tk-center-context > :is(.sctk-badge, .tk-hotlink-btn) .tk-icon,
+#tk-pinned .tk-dropbtn .tk-icon,
+#tk-status .tk-icon,
+#tk-settings-trigger .tk-icon { width: var(--tk-icon-toolbar); height: var(--tk-icon-toolbar); --tk-icon-stroke: var(--tk-icon-stroke-toolbar); }
+
+/* Dividers between clusters (hotlinks | label | nav | collect | action). */
+#tk-center-context > .tk-cluster-start { margin-left: var(--tk-space-2); position: relative; }
+#tk-center-context > .tk-cluster-start::before { content: ""; position: absolute; left: calc(-1 * var(--tk-space-2) / 2 - 3px); top: 4px; bottom: 4px; width: 1px; background: var(--tk-border-subtle); }
+
+/* Icon-only display: Settings drops its word (it keeps its aria-label). */
+#tk-settings-trigger { order: 2; }
+#sctk-toolbar[data-display="icon"] #tk-settings-trigger > span { display: none; }
 
 /* Right-Aligned Status Bar */
-#tk-status-wrap { position: relative; display: inline-flex; flex-shrink: 0; align-items: center; }
-#tk-status { flex-shrink: 0; background: transparent; border: none; margin: 0; font-family: var(--tk-font-mono); font-weight: 700; font-size: 10px; letter-spacing: 0.02em; color: var(--tk-accent); cursor: pointer; text-align: right; justify-content: flex-end; padding: 1px 4px 0 4px; white-space: nowrap; display: inline-flex; align-items: center; height: 20px; box-sizing: border-box; }
-#tk-status:hover { color: var(--tk-blue); text-decoration: underline; }
-:root[data-sctk-theme="dark"] #tk-status:hover { color: var(--tk-teal); }
+#tk-status-wrap { position: relative; display: inline-flex; flex-shrink: 0; align-items: center; gap: var(--tk-space-1); }
 
-#tk-settings-trigger.tk-scroll-btn { background: var(--tk-bg-elevated); color: #000000; border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); padding: 1px 7px 0 7px; height: 20px; margin-left: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-family: var(--tk-font-mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.02em; flex-shrink: 0; cursor: pointer; box-sizing: border-box; }
-#tk-settings-trigger.tk-scroll-btn:hover { background: var(--tk-bg-hover); border-color: var(--tk-accent); color: #000000; }
-:root[data-sctk-theme="dark"] #tk-settings-trigger.tk-scroll-btn { background: var(--tk-bg-elevated); color: #ffffff; border-color: var(--tk-border-strong); }
-:root[data-sctk-theme="dark"] #tk-settings-trigger.tk-scroll-btn:hover { background: var(--tk-bg-hover); border-color: var(--tk-accent); color: #ffffff; }
+/* Status pill: state comes from data-state (status.js). */
+#tk-status { --tk-status-hue: var(--tk-green); flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: var(--tk-control-h); padding: 0 var(--tk-space-3); margin: 0; border-radius: 14px; border: 1px solid var(--tk-border-subtle); background: var(--tk-bg-elevated); color: var(--tk-text); font: 500 var(--tk-text-sm) var(--tk-font-ui); white-space: nowrap; cursor: pointer; box-sizing: border-box; }
+#tk-status:hover { background: var(--tk-bg-hover); }
+#tk-status .tk-status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tk-status-hue); flex-shrink: 0; }
+#tk-status[data-state="working"] { border-color: var(--tk-border-subtle); background: color-mix(in srgb, var(--tk-accent) var(--tk-tint), var(--tk-bg-elevated)); color: var(--tk-accent-text); }
+#tk-status[data-state="warn"] { --tk-status-hue: var(--tk-amber); border-color: var(--tk-amber); background: color-mix(in srgb, var(--tk-amber) var(--tk-tint), var(--tk-bg-elevated)); color: var(--tk-amber); }
+#tk-status[data-state="blocked"], #tk-status[data-state="error"] { --tk-status-hue: var(--tk-red); border-color: var(--tk-red); background: color-mix(in srgb, var(--tk-red) var(--tk-tint), var(--tk-bg-elevated)); color: var(--tk-red); }
+@media (prefers-reduced-motion: no-preference) {
+    #tk-status .tk-icon-loader { animation: tk-spin 0.9s linear infinite; }
+}
+@keyframes tk-spin { to { transform: rotate(360deg); } }
+
+/* Custom tooltip (tooltip.js), icon-only mode only. */
+#tk-tooltip { position: fixed; z-index: var(--tk-z-top); pointer-events: none; max-width: 280px; padding: 4px 8px; border-radius: var(--tk-radius-md); background: var(--tk-text); color: var(--tk-bg-base); font: 500 var(--tk-text-sm) var(--tk-font-ui); line-height: 1.3; white-space: nowrap; box-shadow: var(--tk-shadow-elevated); }
+#tk-tooltip[hidden] { display: none; }
 
 .sctk-btn, .sctk-btn:visited { display: inline-flex; align-items: center; justify-content: center; gap: 4px; background: var(--tk-bg-elevated); color: var(--tk-text); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); padding: 1px 7px 0 7px; height: 22px; cursor: pointer; font-family: var(--tk-font-ui); font-size: 10.5px; font-weight: 600; white-space: nowrap; line-height: 1; box-sizing: border-box; text-decoration: none !important; }
 .sctk-btn svg { flex-shrink: 0; }
@@ -3124,14 +3319,14 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    #tk-center-context .tk-scroll-btn, .sctk-btn, .sctk-badge, .tk-dropbtn, .tk-pin-remove {
+    .tk-hotlink-btn, #tk-settings-trigger, #tk-status, .sctk-btn, .sctk-badge, .tk-dropbtn, .tk-pin-remove {
         transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
     }
 }
 
 /* Dropdown Styling for Pins */
 .tk-dropdown { position: relative; display: inline-block; }
-.tk-dropdown-content { display: none; position: absolute; left: 0; top: 100%; margin-top: 2px; background-color: var(--tk-bg-elevated); min-width: 460px; max-width: 640px; box-shadow: var(--tk-shadow-elevated); z-index: 100000; border-radius: var(--tk-radius-md); border: 1px solid var(--tk-border-strong); max-height: 450px; overflow-y: auto; text-align: left; }
+.tk-dropdown-content { display: none; position: absolute; left: 0; top: 100%; margin-top: 2px; background-color: var(--tk-bg-elevated); min-width: 460px; max-width: 640px; box-shadow: var(--tk-shadow-elevated); z-index: var(--tk-z-overlay); border-radius: var(--tk-radius-md); border: 1px solid var(--tk-border-strong); max-height: 450px; overflow-y: auto; text-align: left; }
 /* Click-only. Hover-open cannot be dismissed on a touch device and fires by
    accident on the way to something else on desktop. */
 .tk-dropdown.tk-show .tk-dropdown-content { display: block; }
@@ -3164,35 +3359,34 @@
 #tk-overflow .tk-dropdown-content .sctk-btn { width: 100%; justify-content: flex-start; margin: 2px 0; }
 
 /* Compact Badge Styles */
-.sctk-badge, .sctk-badge:visited { display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-family: var(--tk-font-mono); padding: 1px 5px 0 5px; height: 20px; margin: 0; text-decoration: none !important; font-size: 9.5px; font-weight: 700; letter-spacing: 0.01em; border-radius: var(--tk-radius-sm); line-height: 1; box-sizing: border-box; cursor: pointer; white-space: nowrap; background: var(--tk-bg-elevated); border: 1px solid var(--tk-border-strong); color: var(--tk-text); }
-.sctk-badge:hover, .sctk-badge:hover:visited { background: var(--tk-bg-hover); border-color: var(--tk-accent); color: var(--tk-accent); text-decoration: none !important; }
+/* Hue lives on the icon at rest; each badge class sets only --tk-badge-hue.
+   Applies everywhere (toolbar, pin menus, set-link badges); size is unchanged
+   here and only grows for toolbar controls (see the size rule above). */
+.sctk-badge, .sctk-badge:visited { display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-family: var(--tk-font-mono); padding: 1px 5px 0 5px; height: 20px; margin: 0; text-decoration: none !important; font-size: 9.5px; font-weight: 700; letter-spacing: 0.01em; border-radius: var(--tk-radius-sm); line-height: 1; box-sizing: border-box; cursor: pointer; white-space: nowrap; background: var(--tk-bg-elevated); border: 1px solid var(--tk-border-subtle); color: var(--tk-text); }
+.sctk-badge .tk-icon { color: var(--tk-badge-hue); }
+.sctk-badge:hover, .sctk-badge:hover:visited, .sctk-badge:focus-visible { background: color-mix(in srgb, var(--tk-badge-hue) var(--tk-tint), var(--tk-bg-elevated)); border-color: var(--tk-badge-hue); color: var(--tk-text); text-decoration: none !important; }
 
-.tk-badge-action, .tk-badge-action:visited { background: var(--tk-bg-elevated); border-color: var(--tk-blue); color: var(--tk-blue); }
-.tk-badge-action:hover, .tk-badge-action:hover:visited { background: var(--tk-blue); color: #ffffff; }
+/* Custom properties are ignored inside :visited, so the hue is set on plain selectors. */
+.sctk-badge { --tk-badge-hue: var(--tk-accent-text); }
+.tk-badge-link-c { --tk-badge-hue: var(--tk-blue); }
+.tk-badge-link-y { --tk-badge-hue: var(--tk-amber); }
+.tk-badge-link-i { --tk-badge-hue: var(--tk-violet); }
+.tk-badge-link-p { --tk-badge-hue: var(--tk-magenta); }
+.tk-badge-link-fs { --tk-badge-hue: var(--tk-green); }
+.tk-badge-link-fsm { --tk-badge-hue: var(--tk-green); }
+.tk-badge-link-w { --tk-badge-hue: var(--tk-red); }
+.tk-badge-action { --tk-badge-hue: var(--tk-blue); }
+.tk-badge-action-h { --tk-badge-hue: var(--tk-teal); }
+.sctk-badge.tk-pin-remove { --tk-badge-hue: var(--tk-red); }
 
-.tk-badge-action-h, .tk-badge-action-h:visited { background: var(--tk-bg-elevated); border-color: var(--tk-teal); color: var(--tk-teal); }
-.tk-badge-action-h:hover, .tk-badge-action-h:hover:visited { background: var(--tk-teal); color: #ffffff; }
 
-.tk-badge-link-c, .tk-badge-link-c:visited { background: var(--tk-bg-elevated); border-color: var(--tk-blue); color: var(--tk-blue); }
-.tk-badge-link-c:hover, .tk-badge-link-c:hover:visited { background: var(--tk-blue); color: #ffffff; }
 
-.tk-badge-link-y, .tk-badge-link-y:visited { background: var(--tk-bg-elevated); border-color: var(--tk-amber); color: var(--tk-amber); }
-.tk-badge-link-y:hover, .tk-badge-link-y:hover:visited { background: var(--tk-amber); color: #ffffff; }
 
-.tk-badge-link-i, .tk-badge-link-i:visited { background: var(--tk-bg-elevated); border-color: var(--tk-violet); color: var(--tk-violet); }
-.tk-badge-link-i:hover, .tk-badge-link-i:hover:visited { background: var(--tk-violet); color: #ffffff; }
 
-.tk-badge-link-p, .tk-badge-link-p:visited { background: var(--tk-bg-elevated); border-color: var(--tk-magenta); color: var(--tk-magenta); }
-.tk-badge-link-p:hover, .tk-badge-link-p:hover:visited { background: var(--tk-magenta); color: #ffffff; }
 
-.tk-badge-link-fs, .tk-badge-link-fs:visited { background: var(--tk-green); border-color: var(--tk-green); color: #ffffff; }
-.tk-badge-link-fs:hover, .tk-badge-link-fs:hover:visited { background: #146c43; border-color: #146c43; color: #ffffff; }
 
-.tk-badge-link-fsm, .tk-badge-link-fsm:visited { background: var(--tk-bg-elevated); border-color: var(--tk-green); color: var(--tk-green); }
-.tk-badge-link-fsm:hover, .tk-badge-link-fsm:hover:visited { background: var(--tk-green); color: #ffffff; }
 
-.tk-badge-link-w, .tk-badge-link-w:visited { background: var(--tk-red); border-color: var(--tk-red); color: #ffffff; }
-.tk-badge-link-w:hover, .tk-badge-link-w:hover:visited { background: #b02a37; border-color: #b02a37; color: #ffffff; }
+
 
 /* Filter Bar CSS */
 #tk-checklist-filter-wrap { margin: 8px 0; display: flex; align-items: center; gap: 6px; background: var(--tk-bg-elevated); border: 1px solid var(--tk-border-strong); border-left: 3px solid var(--tk-accent); padding: 6px 10px; border-radius: 4px; font-family: var(--tk-font-ui); color: var(--tk-text); font-size: 11.5px; }
@@ -3219,7 +3413,7 @@
 }
 
 /* Command palette */
-#tk-palette-overlay { position: fixed; inset: 0; z-index: 200001; background: rgba(0,0,0,0.45); display: flex; align-items: flex-start; justify-content: center; padding-top: 12vh; font-family: var(--tk-font-ui); }
+#tk-palette-overlay { position: fixed; inset: 0; z-index: var(--tk-z-top); background: rgba(0,0,0,0.45); display: flex; align-items: flex-start; justify-content: center; padding-top: 12vh; font-family: var(--tk-font-ui); }
 #tk-palette-panel { background: var(--tk-bg-elevated); color: var(--tk-text); width: min(560px, 92vw); border-radius: var(--tk-radius-md); border: 1px solid var(--tk-border-strong); box-shadow: var(--tk-shadow-elevated); overflow: hidden; }
 #tk-palette-input { width: 100%; box-sizing: border-box; padding: 10px 12px; border: none; border-bottom: 1px solid var(--tk-border); background: var(--tk-bg-elevated); color: var(--tk-text); font-family: var(--tk-font-ui); font-size: 13px; }
 #tk-palette-input:focus { outline: none; }
@@ -3232,7 +3426,7 @@
 .tk-palette-empty { padding: 12px; color: var(--tk-text-muted); font-size: 11.5px; }
 
 /* Toast System */
-.tk-toast-container { position: fixed; z-index: 100000; display: flex; flex-direction: column; gap: 6px; pointer-events: none; font-family: var(--tk-font-ui); }
+.tk-toast-container { position: fixed; z-index: var(--tk-z-overlay); display: flex; flex-direction: column; gap: 6px; pointer-events: none; font-family: var(--tk-font-ui); }
 .tk-toast-bottom-right { bottom: 16px; right: 16px; align-items: flex-end; }
 .tk-toast-bottom-left { bottom: 16px; left: 16px; align-items: flex-start; }
 .tk-toast-top-right { top: 44px; right: 16px; align-items: flex-end; }
@@ -3254,7 +3448,7 @@
 .tk-toast-message li { text-align: left; margin-bottom: 2px; }
 
 /* Player Quick Links / Card Name Formatter */
-.tk-formatter-popover { position: absolute; z-index: 200000; background: var(--tk-bg-elevated); color: var(--tk-text); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); padding: 4px 8px; box-shadow: var(--tk-shadow-elevated); font-family: var(--tk-font-ui); font-size: 11px; display: flex; align-items: center; gap: 8px; }
+.tk-formatter-popover { position: absolute; z-index: var(--tk-z-modal); background: var(--tk-bg-elevated); color: var(--tk-text); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); padding: 4px 8px; box-shadow: var(--tk-shadow-elevated); font-family: var(--tk-font-ui); font-size: 11px; display: flex; align-items: center; gap: 8px; }
 .tk-popover-label { font-family: var(--tk-font-mono); white-space: nowrap; max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
 .tk-formatter-popover .sctk-btn { height: 20px; padding: 0 6px; }
 
@@ -3292,7 +3486,7 @@ li.sctk-tx-conflict-row, div.sctk-tx-conflict-row, label.sctk-tx-conflict-row, t
 li.sctk-tx-conflict-row { padding-left: 6px; }
 .sctk-tx-conflict-badge { display: inline-block; margin-left: 6px; padding: 0 4px; border: 1px solid var(--tk-amber); border-radius: var(--tk-radius-sm); background: var(--tk-bg-elevated); color: var(--tk-text); font-family: var(--tk-font-mono); font-size: 10px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
 #sctk-tx-select-conflicts { margin-left: 6px; }
-#sctk-slip-overlay { position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.55); }
+#sctk-slip-overlay { position: fixed; inset: 0; z-index: var(--tk-z-overlay); display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.55); }
 .sctk-slip-dialog { display: flex; flex-direction: column; width: min(850px, 100%); max-height: 92vh; background: var(--tk-bg-elevated); color: var(--tk-text); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); font-family: var(--tk-font-ui); }
 /* The sheet is a preview of paper, so it stays dark-on-white in both themes. */
 .sctk-slip-sheet { --sctk-paper: #ffffff; --sctk-ink: #111111; --sctk-rule: #bbbbbb; --sctk-band: #eeeeee; overflow-y: auto; padding: 24px; background: var(--sctk-paper); color: var(--sctk-ink); text-align: left; font-size: 12px; line-height: 1.4; }
@@ -3325,7 +3519,7 @@ li.sctk-tx-conflict-row { padding-left: 6px; }
 }
 `;
   var SETTINGS_CSS = `
-#tk-settings-overlay { position: fixed; inset: 0; z-index: 200000; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; font-family: var(--tk-font-ui); }
+#tk-settings-overlay { position: fixed; inset: 0; z-index: var(--tk-z-modal); background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; font-family: var(--tk-font-ui); }
 #tk-settings-panel { background: var(--tk-bg-elevated); color: var(--tk-text); width: min(580px, 92vw); height: min(580px, 85vh); min-height: 480px; border-radius: var(--tk-radius-md); border: 1px solid var(--tk-border-strong); box-shadow: var(--tk-shadow-elevated); display: flex; flex-direction: column; overflow: hidden; text-align: left; }
 #tk-settings-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--tk-border); flex-shrink: 0; background: var(--tk-bg-base); text-align: left; }
 #tk-settings-header h2 { margin: 0; font-family: var(--tk-font-mono); font-size: 12px; font-weight: 700; letter-spacing: 0.02em; color: var(--tk-accent); text-align: left; }
@@ -3593,10 +3787,10 @@ button.tk-add-btn {
       const items = itemsOf(dropdown);
       if (items.length === 0) return;
       e.preventDefault();
-      const current = items.indexOf(document.activeElement);
+      const current2 = items.indexOf(document.activeElement);
       const next = {
-        ArrowDown: current < 0 ? 0 : (current + 1) % items.length,
-        ArrowUp: current < 0 ? items.length - 1 : (current - 1 + items.length) % items.length,
+        ArrowDown: current2 < 0 ? 0 : (current2 + 1) % items.length,
+        ArrowUp: current2 < 0 ? items.length - 1 : (current2 - 1 + items.length) % items.length,
         Home: 0,
         End: items.length - 1
       }[e.key];
@@ -3612,7 +3806,126 @@ button.tk-add-btn {
     });
   }
 
+  // src/ui/tooltip.js
+  var TOOLTIP_ID = "tk-tooltip";
+  var TARGET_SELECTOR = [
+    "#tk-center-context > .sctk-badge",
+    "#tk-center-context > .tk-hotlink-btn",
+    "#tk-pinned .tk-dropbtn",
+    "#tk-settings-trigger"
+  ].join(", ");
+  var GAP = 6;
+  var EDGE = 4;
+  var attachedRoots = /* @__PURE__ */ new WeakSet();
+  var current = null;
+  function tooltipElement() {
+    let el2 = document.getElementById(TOOLTIP_ID);
+    if (!el2) {
+      el2 = document.createElement("div");
+      el2.id = TOOLTIP_ID;
+      el2.setAttribute("role", "tooltip");
+      el2.hidden = true;
+      document.body.appendChild(el2);
+    }
+    return el2;
+  }
+  function findTarget(root, node) {
+    if (!node || typeof node.closest !== "function") return null;
+    const target = node.closest(TARGET_SELECTOR);
+    if (!target || !root.contains(target) || target.closest(".tk-dropdown-content")) return null;
+    return target;
+  }
+  var isIconMode = (root) => root.dataset.display === "icon";
+  function restoreTitle(target) {
+    if (target.dataset.tkTip && !target.getAttribute("title")) {
+      target.setAttribute("title", target.dataset.tkTip);
+    }
+  }
+  function place(target, el2) {
+    const anchor = target.getBoundingClientRect();
+    const tip = el2.getBoundingClientRect();
+    const viewportW = document.documentElement.clientWidth || window.innerWidth || 0;
+    const viewportH = window.innerHeight || 0;
+    let left = anchor.left + anchor.width / 2 - tip.width / 2;
+    left = Math.max(EDGE, Math.min(left, viewportW - tip.width - EDGE));
+    let top = anchor.bottom + GAP;
+    if (viewportH && top + tip.height > viewportH - EDGE) top = anchor.top - GAP - tip.height;
+    el2.style.left = `${Math.round(left)}px`;
+    el2.style.top = `${Math.round(Math.max(EDGE, top))}px`;
+  }
+  function show(root, target) {
+    if (!isIconMode(root)) {
+      restoreTitle(target);
+      return;
+    }
+    const title = target.getAttribute("title");
+    if (title) {
+      target.dataset.tkTip = title;
+      target.removeAttribute("title");
+    }
+    const text = target.dataset.tkTip;
+    if (!text) return;
+    if (current && current !== target) current.removeAttribute("aria-describedby");
+    const el2 = tooltipElement();
+    el2.textContent = text;
+    el2.hidden = false;
+    current = target;
+    target.setAttribute("aria-describedby", TOOLTIP_ID);
+    place(target, el2);
+  }
+  function hide() {
+    const el2 = document.getElementById(TOOLTIP_ID);
+    if (el2) el2.hidden = true;
+    if (current) current.removeAttribute("aria-describedby");
+    current = null;
+  }
+  var Tooltip = {
+    /**
+     * Wire delegated listeners on `root`. Safe to call more than once.
+     *
+     * @param {HTMLElement} root the toolbar
+     */
+    attach(root) {
+      if (!root || attachedRoots.has(root)) return;
+      attachedRoots.add(root);
+      const onEnter = (e) => {
+        const target = findTarget(root, e.target);
+        if (target) show(root, target);
+      };
+      const onLeave = (e) => {
+        if (!current) return;
+        const next = e.relatedTarget;
+        if (next && typeof next.closest === "function" && current.contains(next)) return;
+        hide();
+      };
+      root.addEventListener("pointerover", onEnter);
+      root.addEventListener("focusin", onEnter);
+      root.addEventListener("pointerout", onLeave);
+      root.addEventListener("focusout", onLeave);
+      root.addEventListener("click", hide);
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") hide();
+      });
+      window.addEventListener("scroll", hide, { passive: true, capture: true });
+    },
+    hide
+  };
+
   // src/ui/toolbar.js
+  var HOTLINK_ICON_DEFAULTS = Object.freeze({
+    top: "toTop",
+    bottom: "toBottom",
+    search: "search",
+    year: "calYear"
+  });
+  function markClusterStarts(container) {
+    let previous = null;
+    Array.from(container.children).forEach((child, index) => {
+      const cluster = child.dataset.cluster || null;
+      child.classList.toggle("tk-cluster-start", index > 0 && cluster !== previous);
+      previous = cluster;
+    });
+  }
   function appendShortcutBadges(container, sid, label = "Set", displayMode = Config.global?.toolbarButtonDisplay || "both", parentSid = null) {
     renderBadgeSet(container, sid, {
       include: getToolbarBadges(),
@@ -3667,6 +3980,7 @@ button.tk-add-btn {
     label.className = "context-label";
     label.textContent = text;
     label.title = text;
+    label.dataset.cluster = "label";
     container.appendChild(label);
     return label;
   }
@@ -3682,17 +3996,20 @@ button.tk-add-btn {
       <div id="tk-pinned" class="toolbar-group"></div>
       <div id="tk-center-context"></div>
       <div id="tk-status-wrap" class="tk-dropdown">
-        <button id="tk-status" type="button" class="tk-status-btn" aria-haspopup="true" aria-expanded="false">Initializing...</button>
+        <span id="tk-status-live" class="tk-sr-only" role="status" aria-live="polite"></span>
+        <button id="tk-status" type="button" class="tk-status-btn" data-state="working" aria-haspopup="true" aria-expanded="false">${icon("loader")}<span class="tk-status-text">Initializing...</span></button>
         <div id="tk-status-dropdown" class="tk-dropdown-content" style="right: 0; left: auto; padding: 8px 12px; min-width: 220px; text-align: left;">
-          <div id="tk-status-popover-title" style="font-weight: 700; font-family: var(--tk-font-mono); font-size: 11px; color: var(--tk-accent); border-bottom: 1px solid var(--tk-border); padding-bottom: 4px; margin-bottom: 6px;">
+          <div id="tk-status-popover-title" style="font-weight: 700; font-family: var(--tk-font-mono); font-size: var(--tk-text-xs); color: var(--tk-accent-text); border-bottom: 1px solid var(--tk-border); padding-bottom: 4px; margin-bottom: 6px;">
             Active Modules
           </div>
-          <ul id="tk-status-popover-list" style="margin: 0; padding-left: 16px; font-family: var(--tk-font-mono); font-size: 10.5px; color: var(--tk-text); line-height: 1.5;">
+          <ul id="tk-status-popover-list" style="margin: 0; padding-left: 16px; font-family: var(--tk-font-mono); font-size: var(--tk-text-sm); color: var(--tk-text); line-height: 1.5;">
           </ul>
         </div>
       </div>
     `;
       document.body.prepend(bar);
+      Toolbar.applyDisplayMode();
+      Tooltip.attach(bar);
       const wrap = bar.querySelector("#tk-status-wrap");
       const statusBtn = bar.querySelector("#tk-status");
       if (wrap && statusBtn) {
@@ -3703,6 +4020,17 @@ button.tk-add-btn {
       Toolbar.renderPins();
       Toolbar.renderCenterContext();
       Toolbar.installCancelControl();
+    },
+    /**
+     * Mirror the Toolbar Button Display setting onto the bar, so CSS (icon-only
+     * Settings trigger) and the tooltip can follow it. Called at init and
+     * whenever the setting changes.
+     */
+    applyDisplayMode: () => {
+      const bar = document.getElementById("sctk-toolbar");
+      if (!bar) return;
+      bar.dataset.display = Config.global?.toolbarButtonDisplay || "both";
+      Tooltip.hide();
     },
     /**
      * Wire a Cancel button that appears only while an export is running.
@@ -3790,8 +4118,14 @@ button.tk-add-btn {
         const dropBtn = document.createElement("button");
         dropBtn.type = "button";
         dropBtn.className = "tk-dropbtn";
-        dropBtn.textContent = `${year} ▾`;
+        const pinsDisplay = Config.global?.toolbarButtonDisplay || "both";
+        if (pinsDisplay === "text") {
+          dropBtn.textContent = `${year} ▾`;
+        } else {
+          dropBtn.innerHTML = `${icon("bookmarks")}<span>${Utils.escape.html(year)}</span>${icon("chevronDown")}`;
+        }
         dropBtn.title = `View pinned sets for ${year}`;
+        dropBtn.setAttribute("aria-label", dropBtn.title);
         dropDiv.appendChild(dropBtn);
         initDropdown(dropDiv, dropBtn);
         const dropContent = document.createElement("div");
@@ -3826,164 +4160,176 @@ button.tk-add-btn {
         container.appendChild(dropDiv);
       });
     },
-    /** Fill the centre of the toolbar with a label describing the current page. */
+    /**
+     * Fill the centre of the toolbar with hotlinks, a label describing the
+     * current page, and that page's set badges; then mark cluster dividers.
+     */
     renderCenterContext: () => {
       const container = document.getElementById("tk-center-context");
       if (!container) return;
       container.innerHTML = "";
-      const currentSid = extractSid(window.location.href);
-      const displayMode = Config.global?.toolbarButtonDisplay || "both";
-      const rawHotlinks = Config.global?.hotlinks || [];
-      const hotlinks = Array.isArray(rawHotlinks) ? [...rawHotlinks] : [];
-      hotlinks.filter((hl) => hl.enabled !== false).sort((a, b) => Number(a.placement || 0) - Number(b.placement || 0)).forEach((hl) => {
-        const isViewAllC = hl.action === "viewAllC" || hl.id === "year" || hl.url && hl.url.includes("ViewAllC.cfm");
-        const isAction = hl.action || hl.url === "#top" || hl.url === "#bottom" || isViewAllC;
-        const targetMode = hl.target || "inline";
-        const el2 = document.createElement(isAction ? "button" : "a");
-        el2.className = "tk-scroll-btn tk-hotlink-btn";
-        el2.title = hl.tooltip || hl.text || "";
-        if (isAction) {
-          el2.type = "button";
+      fillCenterContext(container);
+      markClusterStarts(container);
+    }
+  };
+  function fillCenterContext(container) {
+    const currentSid = extractSid(window.location.href);
+    const displayMode = Config.global?.toolbarButtonDisplay || "both";
+    const rawHotlinks = Config.global?.hotlinks || [];
+    const hotlinks = Array.isArray(rawHotlinks) ? [...rawHotlinks] : [];
+    hotlinks.filter((hl) => hl.enabled !== false).sort((a, b) => Number(a.placement || 0) - Number(b.placement || 0)).forEach((hl) => {
+      const isViewAllC = hl.action === "viewAllC" || hl.id === "year" || hl.url && hl.url.includes("ViewAllC.cfm");
+      const isAction = hl.action || hl.url === "#top" || hl.url === "#bottom" || isViewAllC;
+      const targetMode = hl.target || "inline";
+      const el2 = document.createElement(isAction ? "button" : "a");
+      el2.className = "tk-scroll-btn tk-hotlink-btn";
+      el2.title = hl.tooltip || hl.text || "";
+      el2.dataset.cluster = "hotlinks";
+      if (isAction) {
+        el2.type = "button";
+        el2.addEventListener("click", (e) => {
+          e.preventDefault();
+          if (hl.action === "scrollToTop" || hl.url === "#top") {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          } else if (hl.action === "scrollToBottom" || hl.url === "#bottom") {
+            const footer = document.querySelector("#bottomnav, footer, #footer, .footer");
+            if (footer) {
+              footer.scrollIntoView({ behavior: "smooth", block: "start" });
+            } else {
+              window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+            }
+          } else if (isViewAllC) {
+            const sport = resolveSportFromDocument(document);
+            const year = resolveYearFromDocument("", document);
+            const targetUrl = `/ViewAllC.cfm/sp/${encodeURIComponent(sport)}/year/${encodeURIComponent(year)}`;
+            if (targetMode === "background") {
+              Utils.openInTab(targetUrl, true);
+            } else {
+              window.location.href = Utils.toFullUrl(targetUrl);
+            }
+          } else if (hl.url) {
+            if (targetMode === "background") {
+              Utils.openInTab(hl.url, true);
+            } else {
+              window.location.href = Utils.toFullUrl(hl.url);
+            }
+          }
+        });
+      } else {
+        el2.href = Utils.toFullUrl(hl.url);
+        if (targetMode === "background") {
+          el2.target = "_blank";
           el2.addEventListener("click", (e) => {
             e.preventDefault();
-            if (hl.action === "scrollToTop" || hl.url === "#top") {
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            } else if (hl.action === "scrollToBottom" || hl.url === "#bottom") {
-              const footer = document.querySelector("#bottomnav, footer, #footer, .footer");
-              if (footer) {
-                footer.scrollIntoView({ behavior: "smooth", block: "start" });
-              } else {
-                window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
-              }
-            } else if (isViewAllC) {
-              const sport = resolveSportFromDocument(document);
-              const year = resolveYearFromDocument("", document);
-              const targetUrl = `/ViewAllC.cfm/sp/${encodeURIComponent(sport)}/year/${encodeURIComponent(year)}`;
-              if (targetMode === "background") {
-                Utils.openInTab(targetUrl, true);
-              } else {
-                window.location.href = Utils.toFullUrl(targetUrl);
-              }
-            } else if (hl.url) {
-              if (targetMode === "background") {
-                Utils.openInTab(hl.url, true);
-              } else {
-                window.location.href = Utils.toFullUrl(hl.url);
-              }
-            }
+            Utils.openInTab(hl.url, true);
           });
-        } else {
-          el2.href = Utils.toFullUrl(hl.url);
-          if (targetMode === "background") {
-            el2.target = "_blank";
-            el2.addEventListener("click", (e) => {
-              e.preventDefault();
-              Utils.openInTab(hl.url, true);
-            });
-          }
         }
-        const iconName = hl.icon || (hl.id === "top" ? "chevronUp" : hl.id === "bottom" ? "chevronDown" : hl.id === "search" ? "search" : hl.id === "year" ? "calendar" : null);
-        const hasIcon = Boolean(iconName);
-        const hasText = Boolean(hl.text && hl.text.trim());
-        let renderIcon = false;
-        let renderText = false;
-        if (displayMode === "both") {
-          renderIcon = hasIcon;
-          renderText = hasText;
-        } else if (displayMode === "icon") {
-          renderIcon = hasIcon;
-          renderText = !hasIcon && hasText;
-        } else if (displayMode === "text") {
-          renderText = hasText;
-          renderIcon = !hasText && hasIcon;
-        }
-        if (!renderIcon && !renderText) {
-          renderIcon = hasIcon;
-          renderText = hasText;
-        }
-        const iconHtml = renderIcon ? icon(iconName) : "";
-        const textHtml = renderText ? `<span>${Utils.escape.html(hl.text || "")}</span>` : "";
-        el2.innerHTML = `${iconHtml}${textHtml}`;
-        container.appendChild(el2);
-      });
-      const transactionId = Routes.isTransactions() ? resolveTransactionId(document) : null;
-      if (transactionId) {
-        appendContextLabel(container, `Transaction #${transactionId}`);
-        return;
       }
-      if (Routes.isCardPage()) {
-        const titleNode = document.querySelector("#setname-content h1") || document.querySelector("#main-content-area h1");
-        const subTitleNode = document.querySelector("#setname-content h3") || document.querySelector("#main-content-area h3");
-        const playerNode = document.querySelector("#main-content-area h2");
-        const yearSet = titleNode ? titleNode.innerText.replace(/\s*-\s*Cards$/i, "").trim() : "";
-        const cardNo = subTitleNode ? subTitleNode.innerText.trim() : "";
-        const player = playerNode ? playerNode.innerText.trim() : "";
-        const cardSummary = `${player ? player + " - " : ""}${yearSet}${cardNo ? " " + cardNo : ""}`.trim();
-        appendContextLabel(container, cardSummary || cleanDocTitle() || "Card View");
-        if (currentSid) {
-          const parentSid = extractParentSid(document, currentSid);
-          if (parentSid) {
-            Log(`Determined parent set ID ${parentSid} for set ID ${currentSid}`, "debug");
-          } else {
-            Log(`No parent set ID found for set ID ${currentSid}`, "debug");
-          }
-          appendShortcutBadges(container, currentSid, cardSummary || "Set", Config.global?.toolbarButtonDisplay || "both", parentSid);
-        }
-        return;
+      const iconName = hl.icon || HOTLINK_ICON_DEFAULTS[hl.id] || null;
+      const hasIcon = Boolean(iconName);
+      const hasText = Boolean(hl.text && hl.text.trim());
+      let renderIcon = false;
+      let renderText = false;
+      if (displayMode === "both") {
+        renderIcon = hasIcon;
+        renderText = hasText;
+      } else if (displayMode === "icon") {
+        renderIcon = hasIcon;
+        renderText = !hasIcon && hasText;
+      } else if (displayMode === "text") {
+        renderText = hasText;
+        renderIcon = !hasText && hasIcon;
       }
-      if (currentSid && Routes.isSetPage()) {
-        let setName = cleanDocTitle();
-        const genericLabels = [
-          "change log",
-          "forum",
-          "change log prices",
-          "recently added",
-          "inaccuracy reports",
-          "sctoolkit active",
-          "set view"
-        ];
-        if (!setName || genericLabels.includes(setName.toLowerCase())) {
-          const setHeader = document.querySelector("#setname-content h1") || document.querySelector("#main-content-area h2") || document.querySelector("#main-content-area h1") || document.querySelector("h1.site");
-          const subHeader = document.querySelector("#setname-content h3") || document.querySelector("#main-content-area h3");
-          if (setHeader && !setHeader.innerText.toLowerCase().includes("set links") && !setHeader.innerText.toLowerCase().includes("change log")) {
-            setName = setHeader.innerText.replace(/\s*-\s*Cards$/i, "").trim();
-          }
-          if (!setName || genericLabels.includes(setName.toLowerCase())) {
-            const viewSetLink = document.querySelector(`a[href*="ViewSet.cfm/sid/${currentSid}"], a[href*="ViewSet.cfm?sid=${currentSid}"], a[href*="/sid/${currentSid}/"]`);
-            if (viewSetLink) {
-              const titleAttr = viewSetLink.getAttribute("title");
-              if (titleAttr && titleAttr.toLowerCase().startsWith("navigate to ")) {
-                setName = titleAttr.replace(/^navigate to /i, "").trim();
-              } else {
-                const linkText = viewSetLink.innerText.trim();
-                if (linkText && !genericLabels.includes(linkText.toLowerCase()) && linkText !== "View") {
-                  setName = cleanDocTitle(linkText);
-                }
-              }
-            }
-          }
-          if (subHeader && setName && !setName.includes(subHeader.innerText.trim())) {
-            setName += (setName ? " - " : "") + subHeader.innerText.trim();
-          }
-        }
+      if (!renderIcon && !renderText) {
+        renderIcon = hasIcon;
+        renderText = hasText;
+      }
+      const iconHtml = renderIcon ? icon(iconName) : "";
+      const textHtml = renderText ? `<span>${Utils.escape.html(hl.text || "")}</span>` : "";
+      el2.innerHTML = `${iconHtml}${textHtml}`;
+      if (!renderText) {
+        const name = hl.tooltip || hl.text || "";
+        if (name) el2.setAttribute("aria-label", name);
+      }
+      container.appendChild(el2);
+    });
+    const transactionId = Routes.isTransactions() ? resolveTransactionId(document) : null;
+    if (transactionId) {
+      appendContextLabel(container, `Transaction #${transactionId}`);
+      return;
+    }
+    if (Routes.isCardPage()) {
+      const titleNode = document.querySelector("#setname-content h1") || document.querySelector("#main-content-area h1");
+      const subTitleNode = document.querySelector("#setname-content h3") || document.querySelector("#main-content-area h3");
+      const playerNode = document.querySelector("#main-content-area h2");
+      const yearSet = titleNode ? titleNode.innerText.replace(/\s*-\s*Cards$/i, "").trim() : "";
+      const cardNo = subTitleNode ? subTitleNode.innerText.trim() : "";
+      const player = playerNode ? playerNode.innerText.trim() : "";
+      const cardSummary = `${player ? player + " - " : ""}${yearSet}${cardNo ? " " + cardNo : ""}`.trim();
+      appendContextLabel(container, cardSummary || cleanDocTitle() || "Card View");
+      if (currentSid) {
         const parentSid = extractParentSid(document, currentSid);
         if (parentSid) {
           Log(`Determined parent set ID ${parentSid} for set ID ${currentSid}`, "debug");
         } else {
           Log(`No parent set ID found for set ID ${currentSid}`, "debug");
         }
-        appendContextLabel(container, setName || "Set View");
-        appendShortcutBadges(container, currentSid, setName || "Set", Config.global?.toolbarButtonDisplay || "both", parentSid);
-        return;
+        appendShortcutBadges(container, currentSid, cardSummary || "Set", Config.global?.toolbarButtonDisplay || "both", parentSid);
       }
-      if (Routes.isPlayerPage()) {
-        const playerHeader = document.querySelector("#main-content-area h1") || document.querySelector("h1");
-        appendContextLabel(container, playerHeader ? playerHeader.innerText.trim() : "Player Profile");
-        return;
-      }
-      appendContextLabel(container, cleanDocTitle() || "SCToolkit Active");
+      return;
     }
-  };
+    if (currentSid && Routes.isSetPage()) {
+      let setName = cleanDocTitle();
+      const genericLabels = [
+        "change log",
+        "forum",
+        "change log prices",
+        "recently added",
+        "inaccuracy reports",
+        "sctoolkit active",
+        "set view"
+      ];
+      if (!setName || genericLabels.includes(setName.toLowerCase())) {
+        const setHeader = document.querySelector("#setname-content h1") || document.querySelector("#main-content-area h2") || document.querySelector("#main-content-area h1") || document.querySelector("h1.site");
+        const subHeader = document.querySelector("#setname-content h3") || document.querySelector("#main-content-area h3");
+        if (setHeader && !setHeader.innerText.toLowerCase().includes("set links") && !setHeader.innerText.toLowerCase().includes("change log")) {
+          setName = setHeader.innerText.replace(/\s*-\s*Cards$/i, "").trim();
+        }
+        if (!setName || genericLabels.includes(setName.toLowerCase())) {
+          const viewSetLink = document.querySelector(`a[href*="ViewSet.cfm/sid/${currentSid}"], a[href*="ViewSet.cfm?sid=${currentSid}"], a[href*="/sid/${currentSid}/"]`);
+          if (viewSetLink) {
+            const titleAttr = viewSetLink.getAttribute("title");
+            if (titleAttr && titleAttr.toLowerCase().startsWith("navigate to ")) {
+              setName = titleAttr.replace(/^navigate to /i, "").trim();
+            } else {
+              const linkText = viewSetLink.innerText.trim();
+              if (linkText && !genericLabels.includes(linkText.toLowerCase()) && linkText !== "View") {
+                setName = cleanDocTitle(linkText);
+              }
+            }
+          }
+        }
+        if (subHeader && setName && !setName.includes(subHeader.innerText.trim())) {
+          setName += (setName ? " - " : "") + subHeader.innerText.trim();
+        }
+      }
+      const parentSid = extractParentSid(document, currentSid);
+      if (parentSid) {
+        Log(`Determined parent set ID ${parentSid} for set ID ${currentSid}`, "debug");
+      } else {
+        Log(`No parent set ID found for set ID ${currentSid}`, "debug");
+      }
+      appendContextLabel(container, setName || "Set View");
+      appendShortcutBadges(container, currentSid, setName || "Set", Config.global?.toolbarButtonDisplay || "both", parentSid);
+      return;
+    }
+    if (Routes.isPlayerPage()) {
+      const playerHeader = document.querySelector("#main-content-area h1") || document.querySelector("h1");
+      appendContextLabel(container, playerHeader ? playerHeader.innerText.trim() : "Player Profile");
+      return;
+    }
+    appendContextLabel(container, cleanDocTitle() || "SCToolkit Active");
+  }
 
   // src/modules/cardNameFormatter.js
   function getCardLadderDate(refDate = /* @__PURE__ */ new Date()) {
@@ -6887,7 +7233,7 @@ button.tk-add-btn {
           const getMainTable = (context) => {
             const tables = Array.from(context.querySelectorAll("table"));
             if (!tables.length) return null;
-            return tables.reduce((largest, current) => current.rows.length > largest.rows.length ? current : largest);
+            return tables.reduce((largest, current2) => current2.rows.length > largest.rows.length ? current2 : largest);
           };
           const targetTable = getMainTable(root);
           if (!targetTable) {
@@ -9986,7 +10332,11 @@ button.tk-add-btn {
           key: "toolbarButtonDisplay",
           label: "Toolbar Button Display",
           title: "Choose whether toolbar shortcut buttons show icons, text, or both.",
-          onUpdate: () => Toolbar.renderCenterContext()
+          onUpdate: () => {
+            Toolbar.applyDisplayMode();
+            Toolbar.renderCenterContext();
+            Toolbar.renderPins();
+          }
         },
         {
           key: "pinButtonDisplay",

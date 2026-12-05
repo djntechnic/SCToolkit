@@ -24,12 +24,12 @@ export const ICONS = {
   bolt: {
     size: 12,
     strokeWidth: 2,
-    body: '<path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"/>',
+    body: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   },
   gem: {
     size: 12,
     strokeWidth: 2,
-    body: '<path d="M10.5 3 8 9l4 13 4-13-2.5-6"/><path d="M17 3a2 2 0 0 1 1.6.8l3 4a2 2 0 0 1 .013 2.382l-7.99 10.986a2 2 0 0 1-3.247 0l-7.99-10.986A2 2 0 0 1 2.4 7.8l2.998-3.997A2 2 0 0 1 7 3z"/><path d="M2 9h20"/>',
+    body: '<path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M2 9h20"/><path d="m10 3-2 6 4 13 4-13-2-6"/>',
   },
   tag: {
     size: 12,
@@ -131,6 +131,53 @@ export const ICONS = {
     strokeWidth: 2,
     body: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
   },
+  // Toolbar refresh (schema v4). Older names stay: other modules and stored
+  // configs may still reference them.
+  toTop: {
+    size: 12,
+    strokeWidth: 2,
+    body: '<path d="M5 4h14"/><path d="m7 14 5-5 5 5"/><path d="M12 9v11"/>',
+  },
+  toBottom: {
+    size: 12,
+    strokeWidth: 2,
+    body: '<path d="M5 20h14"/><path d="m7 10 5 5 5-5"/><path d="M12 15V4"/>',
+  },
+  calYear: {
+    size: 12,
+    strokeWidth: 2,
+    body: '<rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/>',
+  },
+  listCheck: {
+    size: 12,
+    strokeWidth: 2,
+    body: '<path d="M11 6h10"/><path d="M11 12h10"/><path d="M11 18h10"/><path d="m3 6 1.5 1.5L7 5"/><path d="m3 12 1.5 1.5L7 11"/><path d="m3 18 1.5 1.5L7 17"/>',
+  },
+  listPlus: {
+    size: 12,
+    strokeWidth: 2,
+    body: '<path d="M11 12H3"/><path d="M16 6H3"/><path d="M16 18H3"/><path d="M18 9v6"/><path d="M21 12h-6"/>',
+  },
+  fileCsv: {
+    size: 12,
+    strokeWidth: 2,
+    body: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 12v6"/><path d="m9 15 3 3 3-3"/>',
+  },
+  sitemap: {
+    size: 12,
+    strokeWidth: 2,
+    body: '<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="9" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v10"/><path d="M5 17v-3h14v3"/>',
+  },
+  bookmarks: {
+    size: 12,
+    strokeWidth: 2,
+    body: '<path d="M15 4H6a2 2 0 0 0-2 2v15l5.5-3.5L15 21V6"/><path d="M9 2h9a2 2 0 0 1 2 2v14"/>',
+  },
+  loader: {
+    size: 12,
+    strokeWidth: 2,
+    body: '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>',
+  },
 };
 
 /** DOM id of the injected sprite, so a second injection can be skipped. */
@@ -146,6 +193,12 @@ export const symbolId = (name) => `tk-i-${name}`;
  * stroke-* properties all inherit — a `<use>` reference therefore needs to
  * carry nothing but the size.
  *
+ * The inline `stroke-width` style outranks the attribute and reads
+ * `--tk-icon-stroke`, which inherits into the `<use>` shadow tree. A CSS scope
+ * that sets the variable (the toolbar) changes the stroke; everywhere else the
+ * fallback is the icon's own width. The attribute stays for renderers that
+ * ignore the style.
+ *
  * @returns {string}
  */
 export function buildSprite() {
@@ -153,7 +206,8 @@ export function buildSprite() {
     .map(
       ([name, { strokeWidth, body }]) =>
         `<symbol id="${symbolId(name)}" viewBox="0 0 24 24" fill="none" stroke="currentColor" ` +
-        `stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round">${body}</symbol>`,
+        `stroke-width="${strokeWidth}" style="stroke-width: var(--tk-icon-stroke, ${strokeWidth})" ` +
+        `stroke-linecap="round" stroke-linejoin="round">${body}</symbol>`,
     )
     .join("");
 
@@ -183,5 +237,5 @@ export function installIconSprite() {
 export function icon(name) {
   const def = ICONS[name];
   if (!def) return "";
-  return `<svg class="tk-icon" width="${def.size}" height="${def.size}" aria-hidden="true"><use href="#${symbolId(name)}"/></svg>`;
+  return `<svg class="tk-icon tk-icon-${name}" width="${def.size}" height="${def.size}" aria-hidden="true"><use href="#${symbolId(name)}"/></svg>`;
 }

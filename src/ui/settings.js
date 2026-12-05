@@ -1799,7 +1799,11 @@ export const SettingsUI = {
         label: "Toolbar Button Display",
         title:
           "Choose whether toolbar shortcut buttons show icons, text, or both.",
-        onUpdate: () => Toolbar.renderCenterContext(),
+        onUpdate: () => {
+          Toolbar.applyDisplayMode();
+          Toolbar.renderCenterContext();
+          Toolbar.renderPins();
+        },
       },
       {
         key: "pinButtonDisplay",
