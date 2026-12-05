@@ -821,7 +821,12 @@
       const storedGlobal = stored.global || {};
       const global = { ...merged.global };
       Object.keys(storedGlobal).forEach((key) => {
-        if (validGlobalKeys.has(key)) {
+        if (Array.isArray(DEFAULT_CONFIG.global[key]) && !Array.isArray(storedGlobal[key])) {
+          Log(
+            `Stored global setting '${key}' is not a list — default kept.`,
+            "warn"
+          );
+        } else if (validGlobalKeys.has(key)) {
           global[key] = storedGlobal[key];
         } else {
           Log(
@@ -896,6 +901,15 @@
   function escapeXml(str) {
     return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
   }
+  function xmlValueType(value) {
+    if (value !== null && typeof value === "object") return "json";
+    if (typeof value !== "string") return null;
+    const trimmed = value.trim();
+    if (trimmed !== value) return "string";
+    if (trimmed === "true" || trimmed === "false") return "string";
+    if (trimmed !== "" && !isNaN(Number(trimmed))) return "string";
+    return null;
+  }
   function configToXml(config) {
     let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
     xml += `<sctoolkit-settings schemaVersion="${config.schemaVersion || DEFAULT_CONFIG.schemaVersion}">
@@ -903,7 +917,10 @@
     xml += "  <global>\n";
     if (config.global) {
       Object.entries(config.global).forEach(([k, v]) => {
-        xml += `    <${k}>${escapeXml(v)}</${k}>
+        const type = xmlValueType(v);
+        const text = type === "json" ? JSON.stringify(v) : String(v);
+        const attr = type ? ` type="${type}"` : "";
+        xml += `    <${k}${attr}>${escapeXml(text)}</${k}>
 `;
       });
     }
@@ -957,6 +974,22 @@
     if (globalNode) {
       Array.from(globalNode.children).forEach((child) => {
         const key = child.tagName;
+        const type = child.getAttribute("type");
+        if (type === "json") {
+          try {
+            config.global[key] = JSON.parse(child.textContent);
+          } catch {
+            Log(
+              `XML import: '${key}' is not valid JSON — default kept.`,
+              "warn"
+            );
+          }
+          return;
+        }
+        if (type === "string") {
+          config.global[key] = child.textContent;
+          return;
+        }
         const valText = child.textContent.trim();
         if (valText === "true" || valText === "false") {
           config.global[key] = valText === "true";
@@ -1050,14 +1083,14 @@
     getValidInputs: () => []
   };
   var INPUT_SELECTOR = "input[type='text' i], input[type='number' i], input:not([type])";
-  function isEligibleInput(el2) {
-    if (!el2) return false;
-    const type = el2.type ? el2.type.toLowerCase() : "text";
+  function isEligibleInput(el3) {
+    if (!el3) return false;
+    const type = el3.type ? el3.type.toLowerCase() : "text";
     if (type !== "text" && type !== "number") return false;
-    if (el2.readOnly || el2.disabled || el2.hidden || el2.getAttribute("hidden") !== null) return false;
-    if (el2.name && el2.name.toLowerCase() === "pageindex") return false;
-    if (el2.id && el2.id.toLowerCase() === "pageindex") return false;
-    return el2.offsetParent !== null || el2.value === "0" || el2.name === "Quantity" || el2.id === "Quantity";
+    if (el3.readOnly || el3.disabled || el3.hidden || el3.getAttribute("hidden") !== null) return false;
+    if (el3.name && el3.name.toLowerCase() === "pageindex") return false;
+    if (el3.id && el3.id.toLowerCase() === "pageindex") return false;
+    return el3.offsetParent !== null || el3.value === "0" || el3.name === "Quantity" || el3.id === "Quantity";
   }
   var cache = { inputs: null };
   function invalidateInputCache() {
@@ -1303,8 +1336,8 @@
   }
   function extractParentSid(doc = document, currentSid = null) {
     if (!doc || typeof doc.querySelector !== "function") return null;
-    const getHref = (el2) => (el2 ? el2.getAttribute ? el2.getAttribute("href") || el2.href : el2.href : "") || "";
-    const isToolkitEl = (el2) => !!(el2 && el2.closest && el2.closest("#sctk-toolbar, [data-sctk], .sctk-element, .tk-dropdown, .tk-pin-item, .tk-injected-badge-group"));
+    const getHref = (el3) => (el3 ? el3.getAttribute ? el3.getAttribute("href") || el3.href : el3.href : "") || "";
+    const isToolkitEl = (el3) => !!(el3 && el3.closest && el3.closest("#sctk-toolbar, [data-sctk], .sctk-element, .tk-dropdown, .tk-pin-item, .tk-injected-badge-group"));
     const candidateAnchors = Array.from(
       doc.querySelectorAll(
         '.menu-linksV a, .menu-listV a, #offcanvas a, #content a[href*="ViewSet.cfm/sid/"], a[href*="ViewSet.cfm/sid/"]'
@@ -1847,7 +1880,7 @@
       const figcaptionEl = subjectTd.querySelector("figcaption, .figure-caption");
       if (figcaptionEl) segments = parseCaptionSegments(norm(figcaptionEl));
       const cloneTd = subjectTd.cloneNode(true);
-      cloneTd.querySelectorAll("figcaption, .figure-caption").forEach((el2) => el2.remove());
+      cloneTd.querySelectorAll("figcaption, .figure-caption").forEach((el3) => el3.remove());
       rawSubject = norm(cloneTd);
     }
     const variations = parseVariationPanel(row);
@@ -3517,142 +3550,9 @@ li.sctk-tx-conflict-row { padding-left: 6px; }
   body.sctk-slip-open .sctk-slip-sheet { overflow: visible; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .sctk-slip-sheet tr, .sctk-slip-party, .sctk-slip-footer { break-inside: avoid; }
 }
-`;
-  var SETTINGS_CSS = `
-#tk-settings-overlay { position: fixed; inset: 0; z-index: var(--tk-z-modal); background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; font-family: var(--tk-font-ui); }
-#tk-settings-panel { background: var(--tk-bg-elevated); color: var(--tk-text); width: min(580px, 92vw); height: min(580px, 85vh); min-height: 480px; border-radius: var(--tk-radius-md); border: 1px solid var(--tk-border-strong); box-shadow: var(--tk-shadow-elevated); display: flex; flex-direction: column; overflow: hidden; text-align: left; }
-#tk-settings-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--tk-border); flex-shrink: 0; background: var(--tk-bg-base); text-align: left; }
-#tk-settings-header h2 { margin: 0; font-family: var(--tk-font-mono); font-size: 12px; font-weight: 700; letter-spacing: 0.02em; color: var(--tk-accent); text-align: left; }
-#tk-settings-close { display: inline-flex; align-items: center; justify-content: center; background: transparent; border: 1px solid var(--tk-border-strong); color: var(--tk-text-muted); border-radius: var(--tk-radius-sm); width: 22px; height: 22px; cursor: pointer; }
-#tk-settings-close:hover { background: var(--tk-red); border-color: var(--tk-red); color: #fff; }
-#tk-settings-close:focus-visible { outline: 2px solid var(--tk-accent); outline-offset: 1px; }
-#tk-settings-body { display: flex; flex-direction: column; overflow: hidden; flex-grow: 1; text-align: left; }
-#tk-settings-tabs { display: flex; gap: 2px; padding: 4px 14px 0; border-bottom: 1px solid var(--tk-border); flex-shrink: 0; background: var(--tk-bg-base); text-align: left; }
-.tk-settings-tab { background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--tk-text-muted); font-family: var(--tk-font-mono); font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; padding: 6px 8px; cursor: pointer; }
-.tk-settings-tab:hover { color: var(--tk-text); }
-.tk-settings-tab.active { color: var(--tk-accent); border-bottom-color: var(--tk-accent); }
-.tk-settings-tab:focus-visible { outline: 2px solid var(--tk-accent); outline-offset: -2px; }
-#tk-settings-tab-content { overflow-y: auto; flex-grow: 1; padding: 14px 16px; text-align: left; }
-#tk-settings-modules, #tk-settings-global { width: 100%; text-align: left; }
-.tk-settings-section-title { font-family: var(--tk-font-mono); font-size: 10px; font-weight: 700; color: var(--tk-teal); text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 8px 0; text-align: left; }
-.tk-settings-module-row { border-bottom: 1px solid var(--tk-border); padding: 4px 0; text-align: left; }
-.tk-settings-module-row:last-child { border-bottom: none; }
-.tk-accordion-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; cursor: pointer; padding: 6px 8px; border-radius: var(--tk-radius-sm); user-select: none; }
-.tk-accordion-header:hover { background: var(--tk-bg-hover); }
-.tk-accordion-header-left { display: flex; flex-direction: column; gap: 3px; flex: 1 1 auto; min-width: 0; }
-.tk-accordion-header label.tk-module-label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 11.5px; font-weight: 700; text-align: left; margin: 0; }
-.tk-settings-module-desc { font-size: 10.5px; color: var(--tk-text-muted); margin: 0 0 0 20px; line-height: 1.35; text-align: left; white-space: normal; word-break: break-word; }
-.tk-accordion-toggle-btn { display: inline-flex; align-items: center; justify-content: center; background: transparent; border: none; color: var(--tk-text-muted); padding: 2px; margin-top: 2px; border-radius: var(--tk-radius-sm); cursor: pointer; flex-shrink: 0; transition: transform 0.2s ease, color 0.2s ease; }
-.tk-accordion-toggle-btn:hover { color: var(--tk-accent); }
-.tk-accordion-toggle-btn:focus-visible { outline: 2px solid var(--tk-accent); }
-.tk-accordion-open .tk-accordion-toggle-btn { transform: rotate(180deg); color: var(--tk-accent); }
-.tk-accordion-body { padding: 6px 8px 6px 20px; }
-.tk-settings-actions { margin: 4px 0 6px 0; display: flex; flex-direction: column; gap: 3px; text-align: left; }
-.tk-settings-actions label { display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 400; cursor: pointer; color: var(--tk-text-muted); text-align: left; }
-.tk-settings-field { margin-bottom: 12px; text-align: left; }
-.tk-settings-field label { display: block; font-size: 10.5px; font-weight: 700; margin-bottom: 3px; text-align: left; }
-.tk-settings-field .tk-field-value { color: var(--tk-teal); font-weight: 400; font-family: var(--tk-font-mono); }
-.tk-settings-field input[type="range"] { width: 100%; accent-color: var(--tk-accent); }
-.tk-settings-field select { width: 100%; padding: 4px; background: var(--tk-bg-base); color: var(--tk-text); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); font-size: 11px; }
-.tk-settings-field select:focus-visible,
-#tk-settings-panel input[type="checkbox"]:focus-visible { outline: 2px solid var(--tk-accent); outline-offset: 1px; }
-#tk-settings-panel input[type="checkbox"] { accent-color: var(--tk-accent); }
-.tk-contract-list { list-style: none; margin: 4px 0 0 0; padding: 0; font-family: var(--tk-font-mono); font-size: 10px; line-height: 1.5; text-align: left; }
-.tk-contract-list li { text-align: left; }
-.tk-contract-list li.ok { color: var(--tk-text-muted); }
-.tk-contract-list li.bad { color: var(--tk-red); font-weight: 700; }
-#tk-settings-diagnostics { text-align: left; }
-#tk-settings-diagnostics .tk-settings-section-title { text-align: left; }
-#tk-settings-diagnostics .tk-settings-field { text-align: left; }
-#tk-settings-diagnostics .tk-settings-field label { text-align: left; }
-.tk-diag-list { display: grid; grid-template-columns: 140px 1fr; gap: 6px 16px; margin: 0 0 14px 0; font-size: 11px; text-align: left; align-items: baseline; }
-.tk-diag-list dt { font-family: var(--tk-font-mono); font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--tk-text-muted); text-align: left; }
-.tk-diag-list dd { margin: 0; word-break: break-word; text-align: left; color: var(--tk-text); }
-#tk-settings-help { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--tk-border); font-size: 10.5px; color: var(--tk-text-muted); line-height: 1.5; text-align: left; }
-#tk-settings-help a { color: var(--tk-blue); }
 
-.tk-settings-hint { font-size: 10px; color: var(--tk-text-muted); margin-top: 2px; line-height: 1.3; text-align: left; }
-
-.tk-route-editor { margin: 6px 0 4px 16px; text-align: left; }
-.tk-route-editor-title { font-family: var(--tk-font-mono); font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tk-text-muted); margin-bottom: 4px; text-align: left; }
-.tk-route-rows { display: flex; flex-direction: column; gap: 4px; }
-.tk-route-row { display: flex; gap: 4px; align-items: center; }
-.tk-route-row input[type="text"] { flex: 1 1 auto; min-width: 0; padding: 4px 6px; background: var(--tk-bg-elevated); color: var(--tk-text); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); font-family: var(--tk-font-mono); font-size: 10px; }
-.tk-route-row input[type="text"]:focus-visible { outline: 2px solid var(--tk-accent); outline-offset: 1px; }
-.tk-route-row.tk-route-row-invalid input[type="text"] { border-color: var(--tk-red); }
-.tk-route-row select { flex-shrink: 0; padding: 4px 5px; background: var(--tk-bg-base); color: var(--tk-text); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); font-size: 10px; font-family: var(--tk-font-ui); }
-.tk-route-row select:focus-visible { outline: 2px solid var(--tk-accent); outline-offset: 1px; }
-.tk-route-remove-btn { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; background: transparent; border: 1px solid var(--tk-border-strong); color: var(--tk-text-muted); border-radius: var(--tk-radius-sm); cursor: pointer; }
-.tk-route-remove-btn:hover { background: var(--tk-red); border-color: var(--tk-red); color: #fff; }
-.tk-route-remove-btn:focus-visible { outline: 2px solid var(--tk-accent); outline-offset: 1px; }
-.tk-route-add-btn { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 4px 8px; background: var(--tk-bg-base); border: 1px solid var(--tk-border-strong); color: var(--tk-teal); border-radius: var(--tk-radius-sm); font-family: var(--tk-font-ui); font-size: 10.5px; font-weight: 600; cursor: pointer; }
-.tk-route-add-btn:hover { border-color: var(--tk-teal); color: #fff; background: var(--tk-teal); }
-.tk-route-add-btn:focus-visible { outline: 2px solid var(--tk-accent); outline-offset: 1px; }
-.tk-route-error { font-size: 9.5px; color: var(--tk-red); margin-top: 3px; line-height: 1.3; min-height: 0; }
-
-/* RegEx & Route Tester Panes */
-.tk-tester-pane { display: flex; flex-direction: column; gap: 10px; width: 100%; text-align: left; }
-.tk-tester-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.tk-tester-row-input { flex: 1 1 auto; min-width: 0; }
-.tk-tester-input { width: 100%; box-sizing: border-box; padding: 6px 8px; background: var(--tk-bg-base); color: var(--tk-text); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); font-family: var(--tk-font-mono); font-size: 11px; }
-.tk-tester-input:focus-visible, .tk-tester-textarea:focus-visible { outline: 2px solid var(--tk-accent); outline-offset: 1px; }
-.tk-tester-textarea { width: 100%; box-sizing: border-box; min-height: 70px; padding: 6px 8px; background: var(--tk-bg-base); color: var(--tk-text); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); font-family: var(--tk-font-mono); font-size: 11px; resize: vertical; line-height: 1.4; }
-.tk-regex-flags { display: flex; gap: 6px; align-items: center; user-select: none; }
-.tk-regex-flag-label { display: inline-flex; align-items: center; gap: 3px; font-family: var(--tk-font-mono); font-size: 10.5px; cursor: pointer; color: var(--tk-text-muted); }
-.tk-regex-flag-label input { accent-color: var(--tk-accent); margin: 0; }
-.tk-preset-chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
-.tk-preset-chip { font-family: var(--tk-font-mono); font-size: 9.5px; background: var(--tk-bg-base); color: var(--tk-text-muted); border: 1px solid var(--tk-border-strong); border-radius: 12px; padding: 2px 8px; cursor: pointer; user-select: none; }
-.tk-preset-chip:hover { border-color: var(--tk-accent); color: var(--tk-accent); background: var(--tk-bg-hover); }
-.tk-tester-status-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: var(--tk-radius-sm); font-family: var(--tk-font-mono); font-size: 11px; font-weight: 700; background: var(--tk-bg-base); border: 1px solid var(--tk-border-strong); }
-.tk-status-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--tk-radius-sm); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
-.tk-status-badge.matched { background: rgba(5, 150, 105, 0.2); color: var(--tk-green); border: 1px solid var(--tk-green); }
-.tk-status-badge.unmatched { background: rgba(220, 38, 38, 0.15); color: var(--tk-red); border: 1px solid var(--tk-red); }
-.tk-status-badge.error { background: rgba(220, 38, 38, 0.25); color: var(--tk-red); border: 1px solid var(--tk-red); }
-.tk-status-badge.disabled { background: rgba(151, 157, 172, 0.2); color: var(--tk-text-muted); border: 1px solid var(--tk-border-strong); }
-.tk-regex-highlight-box { background: var(--tk-bg-base); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); padding: 8px 10px; font-family: var(--tk-font-mono); font-size: 11px; line-height: 1.5; max-height: 140px; overflow-y: auto; white-space: pre-wrap; word-break: break-all; }
-.tk-regex-match-hl { background: rgba(4, 102, 200, 0.35); color: var(--tk-text); border-bottom: 2px solid var(--tk-accent); border-radius: 2px; padding: 0 1px; font-weight: 700; }
-.tk-regex-groups-table { width: 100%; border-collapse: collapse; font-family: var(--tk-font-mono); font-size: 10.5px; margin-top: 4px; }
-.tk-regex-groups-table th { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--tk-border-strong); color: var(--tk-text-muted); font-size: 9.5px; text-transform: uppercase; }
-.tk-regex-groups-table td { padding: 4px 6px; border-bottom: 1px solid var(--tk-border); color: var(--tk-text); word-break: break-all; }
-.tk-route-card { border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); padding: 8px 10px; background: var(--tk-bg-base); display: flex; flex-direction: column; gap: 4px; }
-.tk-route-card-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.tk-route-card-title { font-weight: 700; font-size: 11.5px; color: var(--tk-text); }
-.tk-route-rules-list { font-family: var(--tk-font-mono); font-size: 10px; margin-top: 4px; display: flex; flex-direction: column; gap: 2px; }
-.tk-route-rule-item { display: flex; align-items: center; gap: 6px; color: var(--tk-text-muted); }
-.tk-route-rule-item.pass { color: var(--tk-green); }
-.tk-route-rule-item.fail { color: var(--tk-red); }
-
-/* Pin Configuration Tab */
-#tk-settings-pins { text-align: left; }
-.tk-pin-config-list { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
-.tk-pin-config-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--tk-border); border-radius: var(--tk-radius-sm); background: var(--tk-bg-base); cursor: default; user-select: none; transition: background 0.1s ease, opacity 0.15s ease; }
-.tk-pin-config-row:hover { background: var(--tk-bg-hover); }
-.tk-pin-config-row.tk-pin-row-dragging { opacity: 0.4; }
-.tk-pin-config-row.tk-pin-row-drag-over { border-color: var(--tk-accent); background: var(--tk-bg-hover); box-shadow: 0 0 0 2px rgba(4,102,200,0.25); }
-.tk-pin-config-row.tk-pin-disabled { opacity: 0.5; }
-.tk-pin-drag-handle { display: inline-flex; align-items: center; justify-content: center; color: var(--tk-text-muted); cursor: grab; flex-shrink: 0; width: 16px; padding: 0 2px; }
-.tk-pin-drag-handle:active { cursor: grabbing; }
-.tk-pin-config-toggle { flex-shrink: 0; accent-color: var(--tk-accent); width: 14px; height: 14px; cursor: pointer; }
-.tk-pin-config-name { flex: 1 1 auto; min-width: 0; font-size: 11px; font-weight: 600; color: var(--tk-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tk-pin-config-name a { color: inherit; text-decoration: none; }
-.tk-pin-config-name a:hover { color: var(--tk-accent); text-decoration: underline; }
-.tk-pin-config-year { font-family: var(--tk-font-mono); font-size: 9.5px; color: var(--tk-text-muted); flex-shrink: 0; }
-.tk-pin-config-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
-.tk-pin-reorder-btn { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; background: transparent; border: 1px solid var(--tk-border-strong); color: var(--tk-text-muted); border-radius: var(--tk-radius-sm); cursor: pointer; padding: 0; }
-.tk-pin-reorder-btn:hover:not(:disabled) { background: var(--tk-bg-hover); border-color: var(--tk-accent); color: var(--tk-accent); }
-.tk-pin-reorder-btn:disabled { opacity: 0.25; cursor: default; }
-.tk-pin-reorder-btn:focus-visible { outline: 2px solid var(--tk-accent); outline-offset: 1px; }
-.tk-pin-remove-btn { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; background: transparent; border: 1px solid var(--tk-border-strong); color: var(--tk-text-muted); border-radius: var(--tk-radius-sm); cursor: pointer; padding: 0; }
-.tk-pin-remove-btn:hover { background: var(--tk-red); border-color: var(--tk-red); color: #fff; }
-.tk-pin-remove-btn:focus-visible { outline: 2px solid var(--tk-accent); outline-offset: 1px; }
-.tk-pin-config-empty { color: var(--tk-text-muted); font-size: 11px; padding: 16px 0; text-align: center; }
-
-@media (max-width: 480px) {
-    .tk-route-row { flex-wrap: wrap; }
-    .tk-route-row input[type="text"] { flex-basis: 100%; }
-}
-
-/* Quick Add Grid Enhancer */
+/* Quick Add Grid Enhancer. Lives here, not in SETTINGS_CSS: the grid renders on
+   page load, and SETTINGS_CSS is only injected once the settings dialog opens. */
 table tr td .tk-inline-add,
 .table tr td .tk-inline-add,
 .table td .tk-inline-add,
@@ -3753,16 +3653,279 @@ button.tk-add-btn {
     color: #ffffff !important;
 }
 `;
+  var SETTINGS_CSS = `
+/* ---- Settings dialog ----
+   Tokens only: every colour, size and radius comes from :root, so light and
+   dark need no rules of their own here. */
+#tk-settings-overlay { position: fixed; inset: 0; z-index: var(--tk-z-modal); background: rgba(0, 18, 51, 0.45); display: flex; align-items: center; justify-content: center; font-family: var(--tk-font-ui); }
+#tk-settings-panel { box-sizing: border-box; background: var(--tk-bg-elevated); color: var(--tk-text); width: min(880px, 94vw); height: min(640px, 88vh); border-radius: var(--tk-radius-md); border: 1px solid var(--tk-border-strong); box-shadow: var(--tk-shadow-elevated); display: flex; flex-direction: column; overflow: hidden; text-align: left; font-size: var(--tk-text-md); line-height: 1.4; }
+#tk-settings-panel *, #tk-settings-panel *::before, #tk-settings-panel *::after { box-sizing: border-box; }
+#tk-settings-panel [hidden] { display: none !important; }
+#tk-settings-panel :focus-visible { outline: 2px solid var(--tk-accent); outline-offset: 1px; }
+#tk-settings-panel h2, #tk-settings-panel h3, #tk-settings-panel h4, #tk-settings-panel p { margin: 0; text-align: left; }
+
+/* Header */
+#tk-settings-header { display: flex; align-items: center; gap: var(--tk-space-2); padding: var(--tk-space-2) var(--tk-space-4); border-bottom: 1px solid var(--tk-border-subtle, var(--tk-border)); background: var(--tk-bg-base); flex-shrink: 0; }
+.tk-settings-mark { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--tk-radius-sm); background: var(--tk-accent); color: #ffffff; font-family: var(--tk-font-mono); font-size: var(--tk-text-xs); font-weight: 700; }
+#tk-settings-title { font-size: var(--tk-text-lg); font-weight: 700; color: var(--tk-text); }
+.tk-settings-version { font-family: var(--tk-font-mono); font-size: var(--tk-text-xs); color: var(--tk-text-muted); }
+#tk-settings-close { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: var(--tk-control-h); height: var(--tk-control-h); background: transparent; border: 1px solid var(--tk-border-strong); color: var(--tk-text-muted); border-radius: var(--tk-radius-sm); cursor: pointer; }
+#tk-settings-close:hover { background: var(--tk-red); border-color: var(--tk-red); color: #ffffff; }
+
+/* Body: sidebar + content */
+#tk-settings-body { display: grid; grid-template-columns: 216px minmax(0, 1fr); flex: 1 1 auto; min-height: 0; }
+#tk-settings-nav { display: flex; flex-direction: column; gap: var(--tk-space-1); padding: var(--tk-space-3); border-right: 1px solid var(--tk-border-subtle, var(--tk-border)); background: var(--tk-bg-base); overflow-y: auto; }
+.tk-nav-search { position: relative; margin-bottom: var(--tk-space-2); }
+.tk-nav-search .tk-input { width: 100%; padding-right: 28px; }
+.tk-nav-search .tk-kbd { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.tk-nav-group-label, .tk-nav-group-toggle { font-family: var(--tk-font-mono); font-size: var(--tk-text-xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tk-text-muted); padding: var(--tk-space-2) var(--tk-space-2) var(--tk-space-1); }
+.tk-nav-group-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; background: transparent; border: none; border-top: 1px solid var(--tk-border-subtle, var(--tk-border)); margin-top: var(--tk-space-2); padding-top: var(--tk-space-3); cursor: pointer; text-align: left; }
+.tk-nav-group-toggle:hover { color: var(--tk-text); }
+.tk-nav-group-toggle .tk-icon { transition: transform 0.15s ease; }
+.tk-nav-group-toggle[aria-expanded="true"] .tk-icon { transform: rotate(180deg); }
+.tk-nav-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.tk-nav-link, .tk-nav-link:visited { display: flex; align-items: center; gap: var(--tk-space-2); min-height: var(--tk-control-h); padding: 0 var(--tk-space-2); border-radius: var(--tk-radius-sm); color: var(--tk-text); text-decoration: none; font-size: var(--tk-text-md); border-left: 2px solid transparent; }
+.tk-nav-link:hover { background: var(--tk-bg-hover); text-decoration: none; }
+.tk-nav-link[aria-current="page"] { background: var(--tk-bg-elevated); border-left-color: var(--tk-accent); color: var(--tk-accent-text, var(--tk-accent)); font-weight: 600; }
+.tk-nav-link.tk-nav-dim { opacity: 0.45; }
+.tk-nav-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-nav-count, .tk-nav-badge { flex-shrink: 0; font-family: var(--tk-font-mono); font-size: var(--tk-text-xs); color: var(--tk-text-muted); padding: 0 6px; border-radius: 9px; border: 1px solid var(--tk-border-subtle, var(--tk-border)); line-height: 16px; }
+.tk-nav-count { color: var(--tk-accent-text, var(--tk-accent)); border-color: var(--tk-accent); }
+
+#tk-settings-content { overflow-y: auto; padding: var(--tk-space-4) var(--tk-space-5) var(--tk-space-5); min-width: 0; }
+.tk-settings-section + .tk-settings-section { margin-top: var(--tk-space-5); }
+.tk-section-head { margin-bottom: var(--tk-space-4); }
+.tk-section-head h3 { font-size: var(--tk-text-xl); font-weight: 700; color: var(--tk-text); }
+.tk-section-head h3:focus { outline: none; }
+.tk-section-summary { color: var(--tk-text-muted); font-size: var(--tk-text-sm); margin-top: 2px; }
+.tk-settings-empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--tk-space-2); padding: var(--tk-space-5) 0; color: var(--tk-text-muted); }
+
+/* Search: hide misses, reveal collapsed content */
+#tk-settings-content.tk-searching .tk-pane-inactive,
+#tk-settings-content.tk-searching .tk-collapsed,
+#tk-settings-content.tk-searching .tk-cond-hidden,
+#tk-settings-content.tk-searching .tk-filter-hidden { display: block !important; }
+.tk-pane-inactive, .tk-collapsed, .tk-cond-hidden, .tk-filter-hidden { display: none !important; }
+#tk-settings-content.tk-searching .tk-search-miss { display: none !important; }
+
+/* Groups and rows */
+.tk-settings-group { margin-bottom: var(--tk-space-5); }
+.tk-group-head { display: flex; align-items: center; justify-content: space-between; gap: var(--tk-space-2); margin-bottom: var(--tk-space-1); }
+.tk-group-head h4 { font-size: var(--tk-text-sm); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--tk-text-muted); font-family: var(--tk-font-mono); }
+.tk-group-desc { font-size: var(--tk-text-sm); color: var(--tk-text-muted); margin-bottom: var(--tk-space-2) !important; }
+.tk-group-card { border: 1px solid var(--tk-border-subtle, var(--tk-border)); border-radius: var(--tk-radius-md); background: var(--tk-bg-elevated); }
+.tk-group-card > * { padding: var(--tk-space-3); }
+.tk-group-card > * + * { border-top: 1px solid var(--tk-border-subtle, var(--tk-border)); }
+.tk-field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 300px); gap: var(--tk-space-4); align-items: center; }
+.tk-field-label { display: block; font-size: var(--tk-text-md); font-weight: 600; color: var(--tk-text); margin: 0; }
+.tk-field-hint { font-size: var(--tk-text-sm); color: var(--tk-text-muted); margin-top: 2px; }
+.tk-field-control { display: flex; justify-content: flex-end; align-items: center; min-width: 0; }
+.tk-field-control > .tk-input, .tk-field-control > .tk-select { width: 100%; }
+.tk-subhead { font-family: var(--tk-font-mono); font-size: var(--tk-text-xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tk-text-muted); margin-bottom: var(--tk-space-1); }
+
+/* Controls */
+#tk-settings-panel .tk-input, #tk-settings-panel .tk-select { height: var(--tk-control-h); padding: 0 var(--tk-space-2); background: var(--tk-bg-base); color: var(--tk-text); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); font-family: var(--tk-font-ui); font-size: var(--tk-text-md); min-width: 0; }
+#tk-settings-panel .tk-input-mono { font-family: var(--tk-font-mono); font-size: var(--tk-text-sm); }
+#tk-settings-panel .tk-input:disabled, #tk-settings-panel .tk-select:disabled { opacity: 0.55; cursor: not-allowed; }
+#tk-settings-panel .tk-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--tk-space-1); height: var(--tk-control-h); padding: 0 var(--tk-space-3); background: var(--tk-bg-elevated); color: var(--tk-text); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); font-family: var(--tk-font-ui); font-size: var(--tk-text-sm); font-weight: 600; cursor: pointer; white-space: nowrap; }
+#tk-settings-panel .tk-btn:hover:not(:disabled) { background: var(--tk-bg-hover); border-color: var(--tk-accent); color: var(--tk-text); }
+#tk-settings-panel .tk-btn-primary { background: var(--tk-accent); border-color: var(--tk-accent); color: #ffffff; }
+#tk-settings-panel .tk-btn-primary:hover:not(:disabled) { background: var(--tk-blue); border-color: var(--tk-blue); color: #ffffff; }
+#tk-settings-panel .tk-btn-danger { border-color: var(--tk-red); color: var(--tk-red); }
+#tk-settings-panel .tk-btn-danger:hover:not(:disabled) { background: var(--tk-red); border-color: var(--tk-red); color: #ffffff; }
+.tk-icon-btn, .tk-link-btn { display: inline-flex; align-items: center; justify-content: center; background: transparent; border: 1px solid transparent; color: var(--tk-text-muted); border-radius: var(--tk-radius-sm); cursor: pointer; font-family: var(--tk-font-ui); }
+.tk-icon-btn { width: var(--tk-hit-min); height: var(--tk-hit-min); padding: 0; }
+.tk-icon-btn:hover { color: var(--tk-text); border-color: var(--tk-border-strong); }
+.tk-link-btn { padding: 0; color: var(--tk-accent-text, var(--tk-accent)); font-size: var(--tk-text-sm); margin-top: var(--tk-space-2); }
+.tk-link-btn:hover { text-decoration: underline; }
+.tk-kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; border: 1px solid var(--tk-border-strong); border-bottom-width: 2px; border-radius: var(--tk-radius-sm); background: var(--tk-bg-elevated); color: var(--tk-text-muted); font-family: var(--tk-font-mono); font-size: var(--tk-text-xs); line-height: 1; }
+.tk-keycap { display: inline-flex; gap: 4px; }
+
+.tk-switch { position: relative; flex-shrink: 0; width: 34px; height: 20px; padding: 0; border-radius: 10px; border: 1px solid var(--tk-border-strong); background: var(--tk-bg-hover); cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease; }
+.tk-switch-thumb { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--tk-text-muted); transition: transform 0.15s ease, background 0.15s ease; }
+.tk-switch[aria-checked="true"] { background: var(--tk-accent); border-color: var(--tk-accent); }
+.tk-switch[aria-checked="true"] .tk-switch-thumb { transform: translateX(14px); background: #ffffff; }
+
+.tk-segmented { display: inline-flex; flex-wrap: wrap; padding: 2px; gap: 2px; border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); background: var(--tk-bg-base); }
+.tk-segment { display: inline-flex; align-items: center; gap: 4px; height: calc(var(--tk-control-h) - 6px); padding: 0 var(--tk-space-2); border: none; border-radius: 3px; background: transparent; color: var(--tk-text-muted); font-family: var(--tk-font-ui); font-size: var(--tk-text-sm); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.tk-segment:hover { color: var(--tk-text); }
+.tk-segment[aria-checked="true"] { background: var(--tk-bg-elevated); color: var(--tk-accent-text, var(--tk-accent)); box-shadow: 0 0 0 1px var(--tk-border-strong); }
+
+.tk-pill { display: inline-flex; align-items: center; height: 18px; padding: 0 8px; border-radius: 9px; font-size: var(--tk-text-xs); font-weight: 700; white-space: nowrap; border: 1px solid currentColor; }
+.tk-pill-muted { color: var(--tk-text-muted); }
+.tk-pill-green { color: var(--tk-green); background: color-mix(in srgb, var(--tk-green) var(--tk-tint), transparent); }
+.tk-pill-amber { color: var(--tk-amber); background: color-mix(in srgb, var(--tk-amber) var(--tk-tint), transparent); }
+.tk-pill-red { color: var(--tk-red); background: color-mix(in srgb, var(--tk-red) var(--tk-tint), transparent); }
+.tk-pill-blue { color: var(--tk-accent-text, var(--tk-accent)); background: color-mix(in srgb, var(--tk-accent) var(--tk-tint), transparent); }
+
+.tk-range { display: flex; align-items: center; gap: var(--tk-space-2); width: 100%; }
+.tk-range input[type="range"] { flex: 1 1 auto; min-width: 0; accent-color: var(--tk-accent); margin: 0; }
+#tk-settings-panel .tk-range-number { width: 76px; flex-shrink: 0; text-align: right; font-family: var(--tk-font-mono); font-size: var(--tk-text-sm); }
+.tk-range-unit { flex-shrink: 0; width: 22px; font-family: var(--tk-font-mono); font-size: var(--tk-text-xs); color: var(--tk-text-muted); }
+.tk-modified-dot { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--tk-amber); }
+#tk-settings-panel .tk-range .tk-modified-dot[hidden] { display: inline-block !important; visibility: hidden; }
+
+/* Footer */
+#tk-settings-footer { display: flex; align-items: center; justify-content: space-between; gap: var(--tk-space-3); padding: var(--tk-space-2) var(--tk-space-4); border-top: 1px solid var(--tk-border-subtle, var(--tk-border)); background: var(--tk-bg-base); flex-shrink: 0; }
+.tk-save-state { display: inline-flex; align-items: center; gap: var(--tk-space-2); font-size: var(--tk-text-sm); color: var(--tk-text-muted); }
+.tk-save-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tk-border-strong); }
+.tk-save-state[data-state="live"] .tk-save-dot { background: var(--tk-green); }
+.tk-save-state[data-state="reload"] .tk-save-dot { background: var(--tk-amber); }
+.tk-save-state[data-state="reload"] { color: var(--tk-text); }
+.tk-footer-actions, .tk-reset-confirm { display: inline-flex; align-items: center; gap: var(--tk-space-2); }
+.tk-reset-confirm-text { font-size: var(--tk-text-sm); font-weight: 600; }
+
+/* Toolbar & badges */
+.tk-badge-list { display: flex; flex-direction: column; }
+.tk-group-card > .tk-badge-list { padding: var(--tk-space-1) 0; }
+.tk-badge-rows { display: flex; flex-direction: column; }
+.tk-badge-cluster { font-family: var(--tk-font-mono); font-size: var(--tk-text-xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tk-text-muted); padding: var(--tk-space-2) var(--tk-space-3) 2px; }
+.tk-badge-row { border-top: 1px solid transparent; border-bottom: 1px solid transparent; }
+.tk-badge-row.tk-badge-dragging { opacity: 0.4; }
+.tk-badge-row.tk-badge-drop { border-top-color: var(--tk-accent); background: var(--tk-bg-hover); }
+.tk-badge-main { display: flex; align-items: center; gap: var(--tk-space-2); min-height: 36px; padding: 0 var(--tk-space-3) 0 var(--tk-space-1); }
+.tk-badge-off .tk-badge-preview, .tk-badge-off .tk-badge-name, .tk-badge-off .tk-badge-code { opacity: 0.5; }
+.tk-badge-grip { width: var(--tk-hit-min); height: var(--tk-hit-min); padding: 0; background: transparent; border: none; border-radius: var(--tk-radius-sm); color: var(--tk-text-muted); cursor: grab; font-size: 10px; letter-spacing: -3px; line-height: 1; flex-shrink: 0; }
+.tk-badge-grip:hover { color: var(--tk-text); background: var(--tk-bg-hover); }
+.tk-badge-preview { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: var(--tk-radius-sm); --tk-badge-hue: var(--tk-accent-text, var(--tk-accent)); color: var(--tk-badge-hue); background: color-mix(in srgb, var(--tk-badge-hue) var(--tk-tint), transparent); }
+.tk-badge-preview.tk-badge-link-c { --tk-badge-hue: var(--tk-blue); }
+.tk-badge-preview.tk-badge-link-y { --tk-badge-hue: var(--tk-amber); }
+.tk-badge-preview.tk-badge-link-i { --tk-badge-hue: var(--tk-violet); }
+.tk-badge-preview.tk-badge-link-p { --tk-badge-hue: var(--tk-magenta); }
+.tk-badge-name { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-badge-code { flex: 0 1 auto; min-width: 0; max-width: 40%; font-family: var(--tk-font-mono); font-size: var(--tk-text-xs); color: var(--tk-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-badge-expand .tk-icon { transition: transform 0.15s ease; }
+.tk-badge-expanded .tk-badge-expand .tk-icon { transform: rotate(180deg); }
+.tk-badge-details { display: grid; grid-template-columns: 1fr 1fr; gap: var(--tk-space-2) var(--tk-space-3); padding: var(--tk-space-2) var(--tk-space-3) var(--tk-space-3) calc(var(--tk-hit-min) + var(--tk-space-3)); background: var(--tk-bg-base); }
+.tk-mini-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tk-mini-label { font-size: var(--tk-text-xs); font-weight: 600; color: var(--tk-text-muted); }
+.tk-badge-add { align-self: flex-start; margin: var(--tk-space-2) var(--tk-space-3); }
+
+/* Modules */
+.tk-modules-filter { margin-bottom: var(--tk-space-3); }
+.tk-modules-list { border: 1px solid var(--tk-border-subtle, var(--tk-border)); border-radius: var(--tk-radius-md); }
+.tk-settings-module-row + .tk-settings-module-row { border-top: 1px solid var(--tk-border-subtle, var(--tk-border)); }
+.tk-accordion-header { display: flex; align-items: center; gap: var(--tk-space-3); padding: var(--tk-space-2) var(--tk-space-3); cursor: pointer; user-select: none; }
+.tk-accordion-header:hover { background: var(--tk-bg-hover); }
+.tk-accordion-header-left { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.tk-module-title { display: flex; align-items: center; gap: var(--tk-space-2); flex-wrap: wrap; }
+.tk-module-name { font-weight: 600; }
+.tk-settings-module-desc { font-size: var(--tk-text-sm); color: var(--tk-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-module-meta { flex-shrink: 0; font-family: var(--tk-font-mono); font-size: var(--tk-text-xs); color: var(--tk-text-muted); }
+.tk-accordion-toggle-btn { display: inline-flex; align-items: center; justify-content: center; width: var(--tk-hit-min); height: var(--tk-hit-min); background: transparent; border: none; color: var(--tk-text-muted); border-radius: var(--tk-radius-sm); cursor: pointer; flex-shrink: 0; transition: transform 0.15s ease; }
+.tk-accordion-open .tk-accordion-toggle-btn { transform: rotate(180deg); color: var(--tk-accent-text, var(--tk-accent)); }
+.tk-accordion-body { padding: var(--tk-space-2) var(--tk-space-3) var(--tk-space-3) calc(34px + var(--tk-space-3) * 2); background: var(--tk-bg-base); }
+.tk-settings-actions { display: flex; flex-direction: column; gap: var(--tk-space-1); margin-bottom: var(--tk-space-3); }
+.tk-action-row { display: flex; align-items: center; gap: var(--tk-space-2); font-size: var(--tk-text-sm); }
+.tk-route-preview { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.tk-route-preview code { font-family: var(--tk-font-mono); font-size: var(--tk-text-xs); color: var(--tk-text); }
+
+/* Network */
+.tk-preset-wrap { display: flex; flex-direction: column; gap: var(--tk-space-2); }
+.tk-preset-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--tk-space-2); }
+.tk-preset-card { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--tk-space-2) var(--tk-space-3); background: var(--tk-bg-base); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-md); color: var(--tk-text); cursor: pointer; text-align: left; font-family: var(--tk-font-ui); }
+.tk-preset-card:hover { border-color: var(--tk-accent); }
+.tk-preset-card[aria-checked="true"] { border-color: var(--tk-accent); box-shadow: inset 0 0 0 1px var(--tk-accent); background: color-mix(in srgb, var(--tk-accent) var(--tk-tint), var(--tk-bg-elevated)); }
+.tk-preset-name { font-weight: 700; font-size: var(--tk-text-md); }
+.tk-preset-detail { font-size: var(--tk-text-xs); color: var(--tk-text-muted); }
+.tk-notice { font-size: var(--tk-text-sm); padding: var(--tk-space-2) var(--tk-space-3); border-left: 3px solid var(--tk-amber); background: color-mix(in srgb, var(--tk-amber) var(--tk-tint), transparent); border-radius: var(--tk-radius-sm); }
+.tk-disclosure { display: inline-flex; align-items: center; gap: var(--tk-space-1); margin: 0 0 var(--tk-space-3); padding: 0; background: transparent; border: none; color: var(--tk-accent-text, var(--tk-accent)); font-family: var(--tk-font-ui); font-size: var(--tk-text-md); font-weight: 600; cursor: pointer; }
+.tk-disclosure .tk-icon { transition: transform 0.15s ease; }
+.tk-disclosure[aria-expanded="true"] .tk-icon { transform: rotate(180deg); }
+.tk-custom-body > .tk-segmented { margin-bottom: var(--tk-space-3); }
+.tk-cache-row, .tk-copy-row { display: flex; align-items: center; justify-content: space-between; gap: var(--tk-space-3); flex-wrap: wrap; }
+.tk-button-row { display: flex; gap: var(--tk-space-2); flex-wrap: wrap; }
+.tk-routes-filter { margin-bottom: var(--tk-space-3); }
+.tk-help { margin-top: var(--tk-space-2) !important; }
+.tk-help a { color: var(--tk-accent-text, var(--tk-accent)); }
+
+/* Diagnostics */
+.tk-diag-list { display: grid; grid-template-columns: 150px 1fr; gap: 6px var(--tk-space-4); margin: 0; font-size: var(--tk-text-sm); align-items: baseline; }
+.tk-diag-list dt { font-family: var(--tk-font-mono); font-size: var(--tk-text-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--tk-text-muted); }
+.tk-diag-list dd { margin: 0; word-break: break-word; color: var(--tk-text); }
+.tk-contract-list { list-style: none; margin: 0; padding: 0; font-family: var(--tk-font-mono); font-size: var(--tk-text-xs); line-height: 1.6; }
+.tk-contract-list li { display: flex; align-items: center; gap: 4px; }
+.tk-contract-list li.ok { color: var(--tk-text-muted); }
+.tk-contract-list li.ok .tk-icon { color: var(--tk-green); }
+.tk-contract-list li.bad { color: var(--tk-red); font-weight: 700; }
+.tk-report-fallback { flex-basis: 100%; }
+
+.tk-settings-hint { font-size: var(--tk-text-sm); color: var(--tk-text-muted); margin-top: 2px; line-height: 1.35; }
+.tk-settings-field { margin-bottom: var(--tk-space-3); }
+.tk-settings-field label { display: block; font-size: var(--tk-text-sm); font-weight: 600; margin-bottom: 3px; }
+
+/* Route editor */
+.tk-route-editor { text-align: left; }
+.tk-route-editor-title { font-family: var(--tk-font-mono); font-size: var(--tk-text-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--tk-text-muted); margin-bottom: var(--tk-space-1); }
+.tk-route-rows { display: flex; flex-direction: column; gap: var(--tk-space-1); }
+.tk-route-row { display: flex; gap: var(--tk-space-1); align-items: center; }
+.tk-route-row input[type="text"] { flex: 1 1 auto; min-width: 0; height: var(--tk-control-h); padding: 0 var(--tk-space-2); background: var(--tk-bg-base); color: var(--tk-text); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); font-family: var(--tk-font-mono); font-size: var(--tk-text-sm); }
+.tk-route-row.tk-route-row-invalid input[type="text"] { border-color: var(--tk-red); }
+.tk-route-row select { flex-shrink: 0; height: var(--tk-control-h); padding: 0 var(--tk-space-1); background: var(--tk-bg-base); color: var(--tk-text); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); font-size: var(--tk-text-sm); font-family: var(--tk-font-ui); }
+.tk-route-remove-btn { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: var(--tk-control-h); height: var(--tk-control-h); background: transparent; border: 1px solid var(--tk-border-strong); color: var(--tk-text-muted); border-radius: var(--tk-radius-sm); cursor: pointer; }
+.tk-route-remove-btn:hover { background: var(--tk-red); border-color: var(--tk-red); color: #ffffff; }
+.tk-route-add-btn { display: inline-flex; align-items: center; gap: 4px; margin-top: var(--tk-space-2); height: var(--tk-control-h); padding: 0 var(--tk-space-2); background: var(--tk-bg-elevated); border: 1px solid var(--tk-border-strong); color: var(--tk-accent-text, var(--tk-accent)); border-radius: var(--tk-radius-sm); font-family: var(--tk-font-ui); font-size: var(--tk-text-sm); font-weight: 600; cursor: pointer; }
+.tk-route-add-btn:hover { border-color: var(--tk-accent); background: var(--tk-bg-hover); }
+.tk-route-error { font-size: var(--tk-text-xs); color: var(--tk-red); margin-top: 3px; line-height: 1.3; }
+
+/* RegEx & Route testers */
+.tk-tester-pane { display: flex; flex-direction: column; gap: var(--tk-space-3); width: 100%; }
+.tk-tester-row { display: flex; gap: var(--tk-space-2); align-items: center; flex-wrap: wrap; }
+.tk-tester-row-input { flex: 1 1 auto; min-width: 0; }
+.tk-tester-input { width: 100%; height: var(--tk-control-h-lg); padding: 0 var(--tk-space-2); background: var(--tk-bg-base); color: var(--tk-text); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); font-family: var(--tk-font-mono); font-size: var(--tk-text-sm); }
+.tk-tester-textarea { width: 100%; min-height: 80px; padding: var(--tk-space-2); background: var(--tk-bg-base); color: var(--tk-text); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); font-family: var(--tk-font-mono); font-size: var(--tk-text-sm); resize: vertical; line-height: 1.4; }
+.tk-regex-flags { display: flex; gap: var(--tk-space-2); align-items: center; user-select: none; }
+.tk-regex-flag-label { display: inline-flex; align-items: center; gap: 3px; font-family: var(--tk-font-mono); font-size: var(--tk-text-sm); cursor: pointer; color: var(--tk-text-muted); }
+.tk-regex-flag-label input { accent-color: var(--tk-accent); margin: 0; }
+.tk-preset-chips { display: flex; gap: var(--tk-space-1); flex-wrap: wrap; margin-top: var(--tk-space-1); }
+.tk-preset-chip { font-family: var(--tk-font-mono); font-size: var(--tk-text-xs); background: var(--tk-bg-base); color: var(--tk-text-muted); border: 1px solid var(--tk-border-strong); border-radius: 12px; padding: 2px 8px; cursor: pointer; user-select: none; }
+.tk-preset-chip:hover { border-color: var(--tk-accent); color: var(--tk-accent-text, var(--tk-accent)); background: var(--tk-bg-hover); }
+.tk-tester-status-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--tk-space-2); padding: var(--tk-space-2) var(--tk-space-3); border-radius: var(--tk-radius-sm); font-family: var(--tk-font-mono); font-size: var(--tk-text-sm); font-weight: 700; background: var(--tk-bg-base); border: 1px solid var(--tk-border-strong); }
+.tk-status-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--tk-radius-sm); font-size: var(--tk-text-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; border: 1px solid currentColor; }
+.tk-status-badge.matched { color: var(--tk-green); background: color-mix(in srgb, var(--tk-green) var(--tk-tint), transparent); }
+.tk-status-badge.unmatched, .tk-status-badge.error { color: var(--tk-red); background: color-mix(in srgb, var(--tk-red) var(--tk-tint), transparent); }
+.tk-status-badge.disabled { color: var(--tk-text-muted); }
+.tk-regex-highlight-box { background: var(--tk-bg-base); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); padding: var(--tk-space-2) var(--tk-space-3); font-family: var(--tk-font-mono); font-size: var(--tk-text-sm); line-height: 1.5; max-height: 160px; overflow-y: auto; white-space: pre-wrap; word-break: break-all; }
+.tk-regex-match-hl { background: color-mix(in srgb, var(--tk-accent) 30%, transparent); color: var(--tk-text); border-bottom: 2px solid var(--tk-accent); border-radius: 2px; padding: 0 1px; font-weight: 700; }
+.tk-regex-groups-table { width: 100%; border-collapse: collapse; font-family: var(--tk-font-mono); font-size: var(--tk-text-sm); margin-top: var(--tk-space-1); }
+.tk-regex-groups-table th { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--tk-border-strong); color: var(--tk-text-muted); font-size: var(--tk-text-xs); text-transform: uppercase; }
+.tk-regex-groups-table td { padding: 4px 6px; border-bottom: 1px solid var(--tk-border-subtle, var(--tk-border)); color: var(--tk-text); word-break: break-all; }
+.tk-route-card { border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); padding: var(--tk-space-2) var(--tk-space-3); background: var(--tk-bg-base); display: flex; flex-direction: column; gap: 4px; }
+.tk-route-card-header { display: flex; align-items: center; justify-content: space-between; gap: var(--tk-space-2); }
+.tk-route-card-title { font-weight: 700; font-size: var(--tk-text-md); color: var(--tk-text); }
+.tk-route-rules-list { font-family: var(--tk-font-mono); font-size: var(--tk-text-xs); margin-top: 4px; display: flex; flex-direction: column; gap: 2px; }
+.tk-route-rule-item { display: flex; align-items: center; gap: 6px; color: var(--tk-text-muted); }
+.tk-route-rule-item.pass { color: var(--tk-green); }
+.tk-route-rule-item.fail { color: var(--tk-red); }
+
+@media (prefers-reduced-motion: reduce) {
+    #tk-settings-panel * { transition: none !important; }
+}
+
+/* Narrow: sidebar stacks above the content */
+@media (max-width: 720px) {
+    #tk-settings-panel { width: 100vw; height: 100vh; border-radius: 0; }
+    #tk-settings-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    #tk-settings-nav { border-right: none; border-bottom: 1px solid var(--tk-border-subtle, var(--tk-border)); max-height: 38vh; }
+    .tk-field-row { grid-template-columns: minmax(0, 1fr); gap: var(--tk-space-2); }
+    .tk-field-control { justify-content: flex-start; }
+    .tk-preset-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tk-badge-details { grid-template-columns: minmax(0, 1fr); padding-left: var(--tk-space-3); }
+    .tk-route-row { flex-wrap: wrap; }
+    .tk-route-row input[type="text"] { flex-basis: 100%; }
+    #tk-settings-footer { flex-wrap: wrap; }
+}
+`;
 
   // src/ui/dropdown.js
   function closeAllDropdowns(except = null) {
-    document.querySelectorAll(".tk-dropdown.tk-show").forEach((el2) => {
-      if (el2 === except) return;
-      el2.classList.remove("tk-show");
-      el2.querySelector("[aria-expanded]")?.setAttribute("aria-expanded", "false");
+    document.querySelectorAll(".tk-dropdown.tk-show").forEach((el3) => {
+      if (el3 === except) return;
+      el3.classList.remove("tk-show");
+      el3.querySelector("[aria-expanded]")?.setAttribute("aria-expanded", "false");
     });
   }
-  var itemsOf = (dropdown) => Array.from(dropdown.querySelectorAll('.tk-dropdown-content a, .tk-dropdown-content button, .tk-dropdown-content [role="button"]')).filter((el2) => el2.offsetParent !== null || el2.hidden === false);
+  var itemsOf = (dropdown) => Array.from(dropdown.querySelectorAll('.tk-dropdown-content a, .tk-dropdown-content button, .tk-dropdown-content [role="button"]')).filter((el3) => el3.offsetParent !== null || el3.hidden === false);
   function initDropdown(dropdown, trigger) {
     trigger.setAttribute("aria-expanded", "false");
     trigger.setAttribute("aria-haspopup", "true");
@@ -3819,15 +3982,15 @@ button.tk-add-btn {
   var attachedRoots = /* @__PURE__ */ new WeakSet();
   var current = null;
   function tooltipElement() {
-    let el2 = document.getElementById(TOOLTIP_ID);
-    if (!el2) {
-      el2 = document.createElement("div");
-      el2.id = TOOLTIP_ID;
-      el2.setAttribute("role", "tooltip");
-      el2.hidden = true;
-      document.body.appendChild(el2);
+    let el3 = document.getElementById(TOOLTIP_ID);
+    if (!el3) {
+      el3 = document.createElement("div");
+      el3.id = TOOLTIP_ID;
+      el3.setAttribute("role", "tooltip");
+      el3.hidden = true;
+      document.body.appendChild(el3);
     }
-    return el2;
+    return el3;
   }
   function findTarget(root, node) {
     if (!node || typeof node.closest !== "function") return null;
@@ -3841,17 +4004,17 @@ button.tk-add-btn {
       target.setAttribute("title", target.dataset.tkTip);
     }
   }
-  function place(target, el2) {
+  function place(target, el3) {
     const anchor = target.getBoundingClientRect();
-    const tip = el2.getBoundingClientRect();
+    const tip = el3.getBoundingClientRect();
     const viewportW = document.documentElement.clientWidth || window.innerWidth || 0;
     const viewportH = window.innerHeight || 0;
     let left = anchor.left + anchor.width / 2 - tip.width / 2;
     left = Math.max(EDGE, Math.min(left, viewportW - tip.width - EDGE));
     let top = anchor.bottom + GAP;
     if (viewportH && top + tip.height > viewportH - EDGE) top = anchor.top - GAP - tip.height;
-    el2.style.left = `${Math.round(left)}px`;
-    el2.style.top = `${Math.round(Math.max(EDGE, top))}px`;
+    el3.style.left = `${Math.round(left)}px`;
+    el3.style.top = `${Math.round(Math.max(EDGE, top))}px`;
   }
   function show(root, target) {
     if (!isIconMode(root)) {
@@ -3866,16 +4029,16 @@ button.tk-add-btn {
     const text = target.dataset.tkTip;
     if (!text) return;
     if (current && current !== target) current.removeAttribute("aria-describedby");
-    const el2 = tooltipElement();
-    el2.textContent = text;
-    el2.hidden = false;
+    const el3 = tooltipElement();
+    el3.textContent = text;
+    el3.hidden = false;
     current = target;
     target.setAttribute("aria-describedby", TOOLTIP_ID);
-    place(target, el2);
+    place(target, el3);
   }
   function hide() {
-    const el2 = document.getElementById(TOOLTIP_ID);
-    if (el2) el2.hidden = true;
+    const el3 = document.getElementById(TOOLTIP_ID);
+    if (el3) el3.hidden = true;
     if (current) current.removeAttribute("aria-describedby");
     current = null;
   }
@@ -4181,13 +4344,13 @@ button.tk-add-btn {
       const isViewAllC = hl.action === "viewAllC" || hl.id === "year" || hl.url && hl.url.includes("ViewAllC.cfm");
       const isAction = hl.action || hl.url === "#top" || hl.url === "#bottom" || isViewAllC;
       const targetMode = hl.target || "inline";
-      const el2 = document.createElement(isAction ? "button" : "a");
-      el2.className = "tk-scroll-btn tk-hotlink-btn";
-      el2.title = hl.tooltip || hl.text || "";
-      el2.dataset.cluster = "hotlinks";
+      const el3 = document.createElement(isAction ? "button" : "a");
+      el3.className = "tk-scroll-btn tk-hotlink-btn";
+      el3.title = hl.tooltip || hl.text || "";
+      el3.dataset.cluster = "hotlinks";
       if (isAction) {
-        el2.type = "button";
-        el2.addEventListener("click", (e) => {
+        el3.type = "button";
+        el3.addEventListener("click", (e) => {
           e.preventDefault();
           if (hl.action === "scrollToTop" || hl.url === "#top") {
             window.scrollTo({ top: 0, behavior: "smooth" });
@@ -4216,10 +4379,10 @@ button.tk-add-btn {
           }
         });
       } else {
-        el2.href = Utils.toFullUrl(hl.url);
+        el3.href = Utils.toFullUrl(hl.url);
         if (targetMode === "background") {
-          el2.target = "_blank";
-          el2.addEventListener("click", (e) => {
+          el3.target = "_blank";
+          el3.addEventListener("click", (e) => {
             e.preventDefault();
             Utils.openInTab(hl.url, true);
           });
@@ -4246,12 +4409,12 @@ button.tk-add-btn {
       }
       const iconHtml = renderIcon ? icon(iconName) : "";
       const textHtml = renderText ? `<span>${Utils.escape.html(hl.text || "")}</span>` : "";
-      el2.innerHTML = `${iconHtml}${textHtml}`;
+      el3.innerHTML = `${iconHtml}${textHtml}`;
       if (!renderText) {
         const name = hl.tooltip || hl.text || "";
-        if (name) el2.setAttribute("aria-label", name);
+        if (name) el3.setAttribute("aria-label", name);
       }
-      container.appendChild(el2);
+      container.appendChild(el3);
     });
     const transactionId = Routes.isTransactions() ? resolveTransactionId(document) : null;
     if (transactionId) {
@@ -4401,17 +4564,17 @@ button.tk-add-btn {
   function getCleanCellText(cell) {
     if (!cell) return "";
     const doc = cell.ownerDocument || (typeof document !== "undefined" ? document : null);
-    const clone = cell.cloneNode(true);
-    clone.querySelectorAll(
+    const clone2 = cell.cloneNode(true);
+    clone2.querySelectorAll(
       ".tk-player-quick-links-inline, figcaption, .figure-caption"
-    ).forEach((el2) => el2.remove());
+    ).forEach((el3) => el3.remove());
     if (doc) {
-      clone.querySelectorAll("br").forEach((br) => {
+      clone2.querySelectorAll("br").forEach((br) => {
         const space = doc.createTextNode(" ");
         br.parentNode?.replaceChild(space, br);
       });
     }
-    return clone.textContent.replace(/\s+/g, " ").trim();
+    return clone2.textContent.replace(/\s+/g, " ").trim();
   }
   function getNextNonEmptyCell(startTd) {
     let cell = startTd ? startTd.nextElementSibling : null;
@@ -4419,9 +4582,9 @@ button.tk-add-btn {
       const raw = cell.textContent.replace(/\u00a0/g, "").trim();
       if (raw) {
         if (cell.querySelector(".tk-player-quick-links-inline")) {
-          const clone = cell.cloneNode(true);
-          clone.querySelectorAll(".tk-player-quick-links-inline").forEach((el2) => el2.remove());
-          if (clone.textContent.replace(/\u00a0/g, "").trim()) {
+          const clone2 = cell.cloneNode(true);
+          clone2.querySelectorAll(".tk-player-quick-links-inline").forEach((el3) => el3.remove());
+          if (clone2.textContent.replace(/\u00a0/g, "").trim()) {
             return cell;
           }
         } else {
@@ -5258,24 +5421,24 @@ button.tk-add-btn {
     const href = a?.href || "";
     return href.includes("CollectionAdd") || href.includes("CollectionEdit") || href.includes("CollectionWant") || href.includes("CollectionStatus") || href.includes("CollectionMove") || href.includes("CollectionRemove") || href.includes("SalesLinks") || href.includes("MODE=") || href.includes("Team.cfm") || href.includes("Person.cfm");
   }
-  function extractCardNo(el2) {
-    if (!el2) return "";
+  function extractCardNo(el3) {
+    if (!el3) return "";
     const cardLinks = Array.from(
-      el2.querySelectorAll('a[href*="ViewCard.cfm"], a[href*="/cid/"], a[href*="CollectionCard.cfm"]')
+      el3.querySelectorAll('a[href*="ViewCard.cfm"], a[href*="/cid/"], a[href*="CollectionCard.cfm"]')
     ).filter(
       (a) => !a.querySelector("img") && !a.querySelector("i") && a.textContent.trim().length > 0 && !isActionLink2(a)
     );
     if (cardLinks.length > 0) {
       return cardLinks[0].textContent.trim();
     }
-    const firstTd = el2.querySelector("td");
+    const firstTd = el3.querySelector("td");
     if (firstTd) {
       const text = firstTd.textContent.trim();
       if (/^#?[A-Z0-9-]{1,10}$/i.test(text) && !firstTd.querySelector("img")) {
         return text;
       }
     }
-    const textContent = el2.textContent.replace(/\s+/g, " ").trim();
+    const textContent = el3.textContent.replace(/\s+/g, " ").trim();
     const match = textContent.match(/\bcard\s*#?\s*([a-z0-9-]+)\b/i) || textContent.match(/#\s*([a-z0-9-]+)\b/i);
     if (match) {
       return match[1];
@@ -5285,16 +5448,16 @@ button.tk-add-btn {
   function buildRowIndex(mainContent) {
     const index = [];
     const elements = mainContent.querySelectorAll(ITEM_ELEMENT_SELECTOR);
-    elements.forEach((el2) => {
-      if (el2.closest(SIDEBAR_CHROME_SELECTOR)) return;
-      if (el2.parentElement && el2.parentElement.closest(ITEM_ELEMENT_SELECTOR)) return;
-      if (el2.tagName === "TR" && el2.querySelector("th")) return;
-      if (!el2.querySelector(DATA_ROW_SELECTOR)) return;
-      const cardNo = extractCardNo(el2);
+    elements.forEach((el3) => {
+      if (el3.closest(SIDEBAR_CHROME_SELECTOR)) return;
+      if (el3.parentElement && el3.parentElement.closest(ITEM_ELEMENT_SELECTOR)) return;
+      if (el3.tagName === "TR" && el3.querySelector("th")) return;
+      if (!el3.querySelector(DATA_ROW_SELECTOR)) return;
+      const cardNo = extractCardNo(el3);
       const cleanCardNo = cardNo ? cardNo.replace(/^#/, "").trim().toLowerCase() : "";
       index.push({
-        el: el2,
-        haystack: el2.textContent.replace(/\s+/g, " ").toLowerCase(),
+        el: el3,
+        haystack: el3.textContent.replace(/\s+/g, " ").toLowerCase(),
         cardNo,
         cleanCardNo
       });
@@ -5306,8 +5469,8 @@ button.tk-add-btn {
     const updates = [];
     const rawTerm = (term || "").trim().toLowerCase();
     const conditions = rawTerm ? rawTerm.split(/[,;|\s.]+/).filter(Boolean) : [];
-    index.forEach(({ el: el2, haystack, cardNo, cleanCardNo }) => {
-      const rowCleanCardNo = cleanCardNo !== void 0 ? cleanCardNo : cardNo ? cardNo.replace(/^#/, "").trim().toLowerCase() : extractCardNo(el2)?.replace(/^#/, "").trim().toLowerCase() || "";
+    index.forEach(({ el: el3, haystack, cardNo, cleanCardNo }) => {
+      const rowCleanCardNo = cleanCardNo !== void 0 ? cleanCardNo : cardNo ? cardNo.replace(/^#/, "").trim().toLowerCase() : extractCardNo(el3)?.replace(/^#/, "").trim().toLowerCase() || "";
       const match = conditions.length === 0 || conditions.some((cond) => {
         const cleanCond = cond.replace(/^#/, "").trim().toLowerCase();
         const isNumericCond = /^\d+$/.test(cleanCond);
@@ -5321,12 +5484,12 @@ button.tk-add-btn {
           return haystack.includes(cond);
         }
       });
-      updates.push({ el: el2, match });
+      updates.push({ el: el3, match });
       if (match) visible++;
     });
     const updateVisibility = () => {
-      updates.forEach(({ el: el2, match }) => {
-        el2.classList.toggle(HIDDEN_CLASS, !match);
+      updates.forEach(({ el: el3, match }) => {
+        el3.classList.toggle(HIDDEN_CLASS, !match);
       });
     };
     if (typeof requestAnimationFrame === "function") {
@@ -5338,8 +5501,8 @@ button.tk-add-btn {
   }
   function findFilterScope(root = document) {
     for (const selector of FILTER_SCOPES) {
-      const el2 = root.querySelector(selector);
-      if (el2 && (el2.querySelector("table") || el2.querySelector("ul, ol"))) return el2;
+      const el3 = root.querySelector(selector);
+      if (el3 && (el3.querySelector("table") || el3.querySelector("ul, ol"))) return el3;
     }
     return null;
   }
@@ -5347,9 +5510,9 @@ button.tk-add-btn {
     const moreDiv = mainContent.querySelector("div.more");
     if (moreDiv && !moreDiv.closest(SIDEBAR_CHROME_SELECTOR)) return moreDiv;
     const targets = mainContent.querySelectorAll("table, ul, ol");
-    for (const el2 of targets) {
-      if (el2.closest(SIDEBAR_CHROME_SELECTOR)) continue;
-      return el2;
+    for (const el3 of targets) {
+      if (el3.closest(SIDEBAR_CHROME_SELECTOR)) continue;
+      return el3;
     }
     return null;
   }
@@ -5360,7 +5523,7 @@ button.tk-add-btn {
     const index = buildRowIndex(mainContent);
     Log(`Checklist filter indexed ${index.length} data item(s).`, "info");
     recordContract("checklistEnhancer", `indexed ${index.length} data item(s)`, index.length > 0);
-    const hasCheckboxes = index.some(({ el: el2 }) => el2.querySelector('input[type="checkbox"]') !== null);
+    const hasCheckboxes = index.some(({ el: el3 }) => el3.querySelector('input[type="checkbox"]') !== null);
     Log(`Checklist filter: hasCheckboxes=${hasCheckboxes}`, "debug");
     const placeholderText = getFilterPlaceholder();
     const showCopyFriendly = Config.modules.cardNameFormatter?.enabled !== false && Config.global.cardFormatterShowCopy !== false;
@@ -5431,9 +5594,9 @@ button.tk-add-btn {
     if (selectAllBtn) {
       selectAllBtn.addEventListener("click", () => {
         let count = 0;
-        index.forEach(({ el: el2 }) => {
-          if (!el2.classList.contains(HIDDEN_CLASS)) {
-            const cb = el2.querySelector('input[type="checkbox"]');
+        index.forEach(({ el: el3 }) => {
+          if (!el3.classList.contains(HIDDEN_CLASS)) {
+            const cb = el3.querySelector('input[type="checkbox"]');
             if (cb && !cb.checked) {
               cb.click();
               count++;
@@ -5445,7 +5608,7 @@ button.tk-add-btn {
     }
     if (copyFriendlyBtn) {
       copyFriendlyBtn.addEventListener("click", () => {
-        const visibleRows = index.filter(({ el: el2 }) => !el2.classList.contains(HIDDEN_CLASS));
+        const visibleRows = index.filter(({ el: el3 }) => !el3.classList.contains(HIDDEN_CLASS));
         if (visibleRows.length === 0) {
           showToast({ message: "No matching items to copy.", variant: "warning" });
           return;
@@ -5453,12 +5616,12 @@ button.tk-add-btn {
         const doc = mainContent.ownerDocument || document;
         const win = doc.defaultView || window;
         const template = Config.global.cardFormatterTemplate || "{PlayerName} - {Year} {SetName} {Tags} {PR} #{CardNo}";
-        const lines = visibleRows.map(({ el: el2 }) => {
-          const tokens = CardMetadataExtractor.extractFromRow(el2, doc);
+        const lines = visibleRows.map(({ el: el3 }) => {
+          const tokens = CardMetadataExtractor.extractFromRow(el3, doc);
           if (tokens) {
             return CardMetadataExtractor.compile(template, tokens);
           }
-          return el2.textContent.replace(/\s+/g, " ").trim();
+          return el3.textContent.replace(/\s+/g, " ").trim();
         }).filter(Boolean);
         const fullText = lines.join("\n");
         const writePromise = win.navigator?.clipboard?.writeText ? win.navigator.clipboard.writeText(fullText) : Promise.resolve();
@@ -5478,7 +5641,7 @@ button.tk-add-btn {
     }
     if (copyTsvBtn) {
       copyTsvBtn.addEventListener("click", () => {
-        const visibleRows = index.filter(({ el: el2 }) => !el2.classList.contains(HIDDEN_CLASS));
+        const visibleRows = index.filter(({ el: el3 }) => !el3.classList.contains(HIDDEN_CLASS));
         if (visibleRows.length === 0) {
           showToast({ message: "No matching items to copy.", variant: "warning" });
           return;
@@ -5486,12 +5649,12 @@ button.tk-add-btn {
         const doc = mainContent.ownerDocument || document;
         const win = doc.defaultView || window;
         const tsvTemplate = Config.global.cardFormatterTSVTemplate || "{Year}\\t{SetName}\\t{InsertSetName}\\t{PlayerName}\\t{PlayerTeam}\\t{Tags}\\t{PR}\\t{CardNo}";
-        const lines = visibleRows.map(({ el: el2 }) => {
-          const tokens = CardMetadataExtractor.extractFromRow(el2, doc);
+        const lines = visibleRows.map(({ el: el3 }) => {
+          const tokens = CardMetadataExtractor.extractFromRow(el3, doc);
           if (tokens) {
             return CardMetadataExtractor.compile(tsvTemplate, tokens);
           }
-          return el2.textContent.replace(/\s+/g, " ").trim();
+          return el3.textContent.replace(/\s+/g, " ").trim();
         }).filter(Boolean);
         const fullText = lines.join("\n");
         const writePromise = win.navigator?.clipboard?.writeText ? win.navigator.clipboard.writeText(fullText) : Promise.resolve();
@@ -5681,9 +5844,9 @@ button.tk-add-btn {
     return container;
   }
   function reinjectSetActions() {
-    document.querySelectorAll(".tk-injected-badge-group").forEach((el2) => el2.remove());
-    document.querySelectorAll("[data-tk-injected]").forEach((el2) => {
-      delete el2.dataset.tkInjected;
+    document.querySelectorAll(".tk-injected-badge-group").forEach((el3) => el3.remove());
+    document.querySelectorAll("[data-tk-injected]").forEach((el3) => {
+      delete el3.dataset.tkInjected;
     });
     const links = findSetLinks();
     injectSetActions(links);
@@ -5820,16 +5983,16 @@ button.tk-add-btn {
     });
     return changed;
   }
-  function autoScrollIfOutsideMiddle80(el2) {
-    if (!el2 || typeof el2.getBoundingClientRect !== "function") return false;
+  function autoScrollIfOutsideMiddle80(el3) {
+    if (!el3 || typeof el3.getBoundingClientRect !== "function") return false;
     const viewportHeight = typeof window !== "undefined" && window.innerHeight || (typeof document !== "undefined" && document.documentElement ? document.documentElement.clientHeight : 0);
     if (!viewportHeight) return false;
-    const rect = el2.getBoundingClientRect();
+    const rect = el3.getBoundingClientRect();
     const topThreshold = viewportHeight * 0.1;
     const bottomThreshold = viewportHeight * 0.9;
     if (rect.top < topThreshold || rect.bottom > bottomThreshold) {
-      if (typeof el2.scrollIntoView === "function") {
-        el2.scrollIntoView({ block: "center", inline: "nearest" });
+      if (typeof el3.scrollIntoView === "function") {
+        el3.scrollIntoView({ block: "center", inline: "nearest" });
       }
       return true;
     }
@@ -5881,8 +6044,8 @@ button.tk-add-btn {
   function getDirtyQuantityInputs(root = document) {
     if (!root || typeof root.querySelectorAll !== "function") return [];
     const inputs = Array.from(root.querySelectorAll('input[name^="Quantity_"]'));
-    return inputs.filter((el2) => {
-      const val = (el2.value || "").trim();
+    return inputs.filter((el3) => {
+      const val = (el3.value || "").trim();
       if (val === "" || val === "0") return false;
       const num = parseInt(val, 10);
       return !isNaN(num) && num > 0;
@@ -6239,7 +6402,7 @@ button.tk-add-btn {
       const singleQtyInput = root.querySelector ? root.querySelector('input#Quantity, input[name="Quantity"]') : null;
       if (singleQtyInput && isEligibleInput(singleQtyInput)) return singleQtyInput;
       const inputs = InputIndex.getValidInputs();
-      return inputs.find((el2) => el2.value === "0") || inputs[0] || null;
+      return inputs.find((el3) => el3.value === "0") || inputs[0] || null;
     })();
     if (!target) return;
     let cancelled = false;
@@ -6406,7 +6569,7 @@ button.tk-add-btn {
       });
     }
     const strongHeaders = Array.from(root.querySelectorAll ? root.querySelectorAll("td strong, h3, h4") : []);
-    const headerTexts = strongHeaders.map((el2) => el2.textContent.trim()).join(" ");
+    const headerTexts = strongHeaders.map((el3) => el3.textContent.trim()).join(" ");
     const scriptsText = Array.from(root.querySelectorAll ? root.querySelectorAll("script") : []).map((s) => s.textContent).join(" ");
     const combined = `${rawText} ${href} ${headerTexts} ${scriptsText}`.toLowerCase();
     if (combined.includes("/col/wantlist") || combined.includes("wantlist6") || combined.includes("status=w") || combined.includes("wantlist") || combined.includes("wants") || combined.includes("filter=w")) {
@@ -7076,7 +7239,7 @@ button.tk-add-btn {
     if (rawTables.length > 0) {
       const tableRows = rawTables.map((tr) => {
         const cloned = tr.cloneNode(true);
-        cloned.querySelectorAll(".dropdown-menu, .btn-group, button, select, form, script, style").forEach((el2) => el2.remove());
+        cloned.querySelectorAll(".dropdown-menu, .btn-group, button, select, form, script, style").forEach((el3) => el3.remove());
         const cells = Array.from(cloned.querySelectorAll("td, th")).map((c) => c.textContent.replace(/\s+/g, " ").trim()).filter((text) => text.length > 0);
         return cells;
       }).filter((cells) => cells.length > 0);
@@ -7200,13 +7363,13 @@ button.tk-add-btn {
           const baseOrigin = typeof window !== "undefined" ? window.location.href : "http://localhost";
           const targetUrl = new URL(actionAttr, baseOrigin);
           const inputs = form.querySelectorAll("input[name], select[name], textarea[name]");
-          inputs.forEach((el2) => {
-            if (el2.disabled) return;
-            if ((el2.type === "checkbox" || el2.type === "radio") && !el2.checked) return;
-            if (el2.type === "submit" || el2.type === "button") return;
-            const val = el2.value;
+          inputs.forEach((el3) => {
+            if (el3.disabled) return;
+            if ((el3.type === "checkbox" || el3.type === "radio") && !el3.checked) return;
+            if (el3.type === "submit" || el3.type === "button") return;
+            const val = el3.value;
             if (val !== void 0 && val !== null) {
-              targetUrl.searchParams.set(el2.name, String(val).trim());
+              targetUrl.searchParams.set(el3.name, String(val).trim());
             }
           });
           e.preventDefault();
@@ -7271,7 +7434,7 @@ button.tk-add-btn {
             nextUrl.searchParams.set("PageIndex", i);
             urlsToFetch.push({ pageIndex: i, href: nextUrl.href });
           }
-          root.querySelectorAll('ul.pagination, .pagination, [class*="pagination"]').forEach((el2) => el2.remove());
+          root.querySelectorAll('ul.pagination, .pagination, [class*="pagination"]').forEach((el3) => el3.remove());
           root.querySelectorAll("form").forEach((form) => {
             if (form.querySelector('input[name*="PageIndex" i]')) form.remove();
           });
@@ -8878,6 +9041,189 @@ button.tk-add-btn {
     }
   };
 
+  // src/ui/settingsSections.js
+  var SETTINGS_GROUPS = Object.freeze([
+    { id: "toolkit", label: "Toolkit" },
+    { id: "developer", label: "Developer" }
+  ]);
+  var SETTINGS_SECTIONS = Object.freeze([
+    {
+      id: "general",
+      group: "toolkit",
+      label: "General",
+      summary: "Theme, counter position and notifications.",
+      keywords: ["appearance", "dark", "light", "notification", "toast", "palette", "ctrl k", "keyboard"],
+      builder: "_buildGeneralSection",
+      reset: "global",
+      keys: ["theme", "quantityCounterPosition"]
+    },
+    {
+      id: "toolbar",
+      group: "toolkit",
+      label: "Toolbar & badges",
+      summary: "Button display, badge order and hotlinks.",
+      keywords: ["badge", "hotlink", "icon", "text", "order", "pinned", "set link"],
+      builder: "_buildToolbarSection",
+      reset: "global",
+      keys: [
+        "toolbarButtonDisplay",
+        "pinButtonDisplay",
+        "setButtonDisplay",
+        "toolbarBadges",
+        "setLinkBadges",
+        "hotlinks"
+      ]
+    },
+    {
+      id: "quicklinks",
+      group: "toolkit",
+      label: "Quick links",
+      summary: "Player copy templates, output and search buttons.",
+      keywords: ["copy", "template", "tsv", "google sheets", "baseball reference", "card ladder", "popover", "formatter"],
+      builder: "_buildQuickLinksSection",
+      reset: "global",
+      keys: [
+        "cardFormatterTemplate",
+        "cardFormatterTSVTemplate",
+        "cardFormatterIgnoredTags",
+        "cardFormatterTagSeparator",
+        "cardFormatterTagReplacer",
+        "cardFormatterOutputMode",
+        "cardFormatterLinkTarget",
+        "cardFormatterShowCopy",
+        "cardFormatterShowTSV",
+        "cardFormatterShowGoogleSheet",
+        "cardFormatterGoogleSheetId",
+        "cardFormatterGoogleSheetWorksheet",
+        "cardFormatterGoogleSheetWebAppUrl",
+        "cardFormatterShowBRef",
+        "cardFormatterShowCardLadder",
+        "cardFormatterShowGoogle"
+      ]
+    },
+    {
+      id: "modules",
+      group: "toolkit",
+      label: "Modules",
+      summary: "Turn features on or off and see which run on this page.",
+      keywords: ["module", "feature", "enable", "disable", "active"],
+      builder: "_buildModulesPane",
+      reset: "modules"
+    },
+    {
+      id: "network",
+      group: "toolkit",
+      label: "Network & exports",
+      summary: "Request pacing, retries and the export cache.",
+      keywords: ["pacing", "preset", "polite", "balanced", "fast", "delay", "retry", "cache", "export", "throttle"],
+      builder: "_buildNetworkSection",
+      reset: "global"
+    },
+    {
+      id: "backup",
+      group: "toolkit",
+      label: "Backup & restore",
+      summary: "Save every setting to an XML file or load one.",
+      keywords: ["xml", "export", "import", "backup", "restore"],
+      builder: "_buildBackupSection",
+      reset: null
+    },
+    {
+      id: "routes",
+      group: "developer",
+      label: "Routes",
+      summary: "URL patterns that decide where each module runs.",
+      keywords: ["route", "pattern", "regex", "include", "exclude", "url"],
+      builder: "_buildRoutesSection",
+      reset: "routes"
+    },
+    {
+      id: "regex",
+      group: "developer",
+      label: "RegEx tester",
+      summary: "Try a pattern against sample text.",
+      keywords: ["regex", "pattern", "test", "match"],
+      builder: "_buildRegexPane",
+      reset: null
+    },
+    {
+      id: "routetest",
+      group: "developer",
+      label: "Route tester",
+      summary: "See which modules a URL would run.",
+      keywords: ["route", "url", "match", "test"],
+      builder: "_buildRouteTesterPane",
+      reset: null
+    },
+    {
+      id: "logging",
+      group: "developer",
+      label: "Logging",
+      summary: "Console log level and timestamps.",
+      keywords: ["log", "console", "debug", "timezone", "timestamp"],
+      builder: "_buildLoggingSection",
+      reset: "global",
+      keys: ["logLevel", "timezone", "timestampFormat"]
+    },
+    {
+      id: "perf",
+      group: "developer",
+      label: "Performance",
+      summary: "Debounce, chunk sizes and timing.",
+      keywords: ["performance", "debounce", "chunk", "delay", "timing"],
+      builder: "_buildPerfSection",
+      reset: "global"
+    },
+    {
+      id: "diagnostics",
+      group: "developer",
+      label: "Diagnostics",
+      summary: "What the toolkit sees on this page.",
+      keywords: ["diagnostics", "self-test", "contract", "report", "debug"],
+      builder: "_buildDiagnosticsPane",
+      reset: null
+    }
+  ]);
+  var PACING_KEYS = Object.freeze([
+    "exportBaseDelayMs",
+    "exportJitterMaxMs",
+    "exportHierarchyMinDelayMs",
+    "exportHierarchyMaxDelayMs"
+  ]);
+  var PACING_PRESETS = Object.freeze({
+    polite: Object.freeze({ exportBaseDelayMs: 2e3, exportJitterMaxMs: 1e3, exportHierarchyMinDelayMs: 15e3, exportHierarchyMaxDelayMs: 25e3 }),
+    balanced: Object.freeze({ exportBaseDelayMs: 1e3, exportJitterMaxMs: 700, exportHierarchyMinDelayMs: 1e4, exportHierarchyMaxDelayMs: 15e3 }),
+    fast: Object.freeze({ exportBaseDelayMs: 600, exportJitterMaxMs: 300, exportHierarchyMinDelayMs: 6e3, exportHierarchyMaxDelayMs: 9e3 })
+  });
+  var PACING_PRESET_LABELS = Object.freeze({
+    polite: "Polite",
+    balanced: "Balanced",
+    fast: "Fast",
+    custom: "Custom"
+  });
+  function detectPacingPreset(global) {
+    const match = Object.entries(PACING_PRESETS).find(
+      ([, values]) => PACING_KEYS.every((key) => Number(global?.[key]) === values[key])
+    );
+    return match ? (
+      /** @type {"polite"|"balanced"|"fast"} */
+      match[0]
+    ) : "custom";
+  }
+  function firstCustomPacingKey(global) {
+    if (detectPacingPreset(global) !== "custom") return null;
+    const presets = Object.values(PACING_PRESETS);
+    const unmatched = PACING_KEYS.find(
+      (key) => !presets.some((p) => p[key] === Number(global?.[key]))
+    );
+    return unmatched ?? PACING_KEYS.find((key) => Number(global?.[key]) !== PACING_PRESETS.balanced[key]) ?? PACING_KEYS[0];
+  }
+  var TOAST_DURATION_STEPS_MS = Object.freeze([2e3, 3e3, 4e3, 6e3, 8e3, 1e4]);
+  var SESSION_KEYS = Object.freeze({
+    section: "sctk.settings.section",
+    devOpen: "sctk.settings.devOpen"
+  });
+
   // src/ui/theme.js
   var THEME_ATTR = "data-sctk-theme";
   var THEMES = ["auto", "light", "dark"];
@@ -8903,6 +9249,69 @@ button.tk-add-btn {
   }
 
   // src/ui/settings.js
+  var SEARCH_DEBOUNCE_MS = 120;
+  var COPIED_LABEL_MS = 2e3;
+  var SAVE_STATE_RANK = { idle: 0, live: 1, reload: 2 };
+  var LIVE_KEYS = /* @__PURE__ */ new Set([
+    "theme",
+    "toolbarButtonDisplay",
+    "pinButtonDisplay",
+    "setButtonDisplay",
+    "toolbarBadges",
+    "setLinkBadges",
+    "hotlinks",
+    "logLevel",
+    "timezone",
+    "timestampFormat"
+  ]);
+  var DISPLAY_MODES = [
+    { value: "icon", label: "Icon" },
+    { value: "text", label: "Text" },
+    { value: "both", label: "Both" }
+  ];
+  var CLUSTER_LABELS = { nav: "Navigate", collect: "Collection", action: "Actions" };
+  var BUILTIN_HOTLINKS = /* @__PURE__ */ new Set(["top", "bottom", "search"]);
+  var TOKEN_HINT = "Tokens: {Year}, {SetName}, {InsertSetName}, {PlayerName}, {PlayerTeam}, {Tags}, {PR}, {CardNo}";
+  function sessionGet(key) {
+    try {
+      return window.sessionStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+  function sessionSet(key, value) {
+    try {
+      window.sessionStorage.setItem(key, value);
+    } catch {
+    }
+  }
+  function el2(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== void 0) node.textContent = text;
+    return node;
+  }
+  function formatSeconds(ms) {
+    return `${Number((ms / 1e3).toFixed(2))} s`;
+  }
+  function sentenceCase(label) {
+    return label.charAt(0) + label.slice(1).toLowerCase();
+  }
+  function clone(value) {
+    return value === void 0 ? void 0 : JSON.parse(JSON.stringify(value));
+  }
+  function safely(label, fn) {
+    try {
+      fn();
+    } catch (error) {
+      Log(`Settings: ${label} failed: ${error.message}`, "warn");
+    }
+  }
+  var uidCounter = 0;
+  function uid(prefix) {
+    uidCounter += 1;
+    return `${prefix}-${uidCounter}`;
+  }
   var SettingsUI = {
     overlayId: "tk-settings-overlay",
     /** Debounced writer, rebuilt whenever the debounce interval itself changes. */
@@ -8910,6 +9319,18 @@ button.tk-add-btn {
     },
     /** Whether the modal's stylesheet has been added to the page yet. */
     _stylesInjected: false,
+    /** What the footer reports: idle, live (saved) or reload (saved, reload needed). */
+    _saveState: "idle",
+    /** Highest `applies` among changes waiting for the debounced save. */
+    _pendingApplies: null,
+    /** Range fields by key, so pacing presets and resets can move their sliders. */
+    _rangeRefs: {},
+    /** Rendered sections by id: { entry, section, body, link, count }. */
+    _sections: {},
+    _activeSection: null,
+    _searchQuery: "",
+    /** Set by the Network builder; re-reads the preset after a pacing change. */
+    _pacingRefresh: null,
     init: () => {
       SettingsUI._rebuildPersist();
       const trigger = document.createElement("button");
@@ -8929,46 +9350,96 @@ button.tk-add-btn {
      * Rebuild the debounced save.
      *
      * v2.42.0 built this once at startup, so changing the debounce slider had no
-     * effect until the next page load — the setting silently described something
-     * that was not happening.
+     * effect until the next page load. The footer replaces the old success
+     * toast; a failed write still toasts.
      */
     _rebuildPersist: () => {
       SettingsUI._persist = debounce(() => {
-        SettingsStore.save(Config);
+        try {
+          SettingsStore.save(Config);
+        } catch (error) {
+          Log(`Settings save failed: ${error.message}`, "error");
+          showToast({ message: `Settings were not saved: ${error.message}`, variant: "error" });
+          return;
+        }
         Log("Settings saved to GM storage.", "info");
-        showToast({
-          message: "Settings saved — reload the page to apply changes.",
-          variant: "success"
-        });
+        const pending = SettingsUI._pendingApplies || "reload";
+        SettingsUI._pendingApplies = null;
+        if (SAVE_STATE_RANK[pending] > SAVE_STATE_RANK[SettingsUI._saveState]) {
+          SettingsUI._saveState = pending;
+        }
+        SettingsUI._renderSaveState();
       }, Config.global.settingsSaveDebounceMs);
     },
+    /**
+     * Record a change and schedule the save.
+     *
+     * @param {"live"|"reload"} [applies] reload when unknown, so the footer can
+     *   only over-warn
+     */
+    _commit: (applies = "reload") => {
+      const next = applies === "live" ? "live" : "reload";
+      const current2 = SettingsUI._pendingApplies;
+      if (!current2 || SAVE_STATE_RANK[next] > SAVE_STATE_RANK[current2]) {
+        SettingsUI._pendingApplies = next;
+      }
+      SettingsUI._persist();
+    },
+    /** @param {string} key @returns {"live"|"reload"} */
+    _appliesFor: (key) => {
+      const spec = SettingsUI._fieldSpec(key);
+      if (spec) return spec.applies === "live" ? "live" : "reload";
+      return LIVE_KEYS.has(key) ? "live" : "reload";
+    },
+    /** @param {string} key */
+    _fieldSpec: (key) => {
+      for (const group of GLOBAL_SECTIONS) {
+        const found = group.fields.find((f) => f.key === key);
+        if (found) return found;
+      }
+      return null;
+    },
+    /** @param {string} sectionId @param {string} [groupId] */
+    _rangeSpecsFor: (sectionId, groupId) => GLOBAL_SECTIONS.filter((g) => !groupId || g.id === groupId).flatMap(
+      (g) => g.fields.filter((f) => f.section === sectionId)
+    ),
     open: () => {
       if (document.getElementById(SettingsUI.overlayId)) return;
       if (!SettingsUI._stylesInjected) {
         injectStyle(SETTINGS_CSS);
         SettingsUI._stylesInjected = true;
       }
+      SettingsUI._rangeRefs = {};
+      SettingsUI._sections = {};
+      SettingsUI._searchQuery = "";
+      SettingsUI._pacingRefresh = null;
       const overlay = document.createElement("div");
       overlay.id = SettingsUI.overlayId;
       const panel2 = document.createElement("div");
       panel2.id = "tk-settings-panel";
       panel2.setAttribute("role", "dialog");
       panel2.setAttribute("aria-modal", "true");
-      panel2.setAttribute("aria-label", "SCToolkit Settings");
+      panel2.setAttribute("aria-labelledby", "tk-settings-title");
       panel2.appendChild(SettingsUI._buildHeader());
-      panel2.appendChild(SettingsUI._buildTabbedBody());
+      panel2.appendChild(SettingsUI._buildShell());
+      panel2.appendChild(SettingsUI._buildFooter());
       overlay.appendChild(panel2);
       document.body.appendChild(overlay);
+      const remembered = sessionGet(SESSION_KEYS.section);
+      const start = SETTINGS_SECTIONS.some((s) => s.id === remembered) ? remembered : "general";
+      SettingsUI._setDeveloperOpen(sessionGet(SESSION_KEYS.devOpen) === "1", false);
+      SettingsUI._showSection(start, { focus: false });
+      SettingsUI._renderSaveState();
+      SettingsUI._updateModulesBadge();
       SettingsUI._returnFocusTo = document.activeElement;
       SettingsUI._trapFocus(panel2);
-      panel2.querySelector("button, input, select")?.focus();
+      (document.getElementById("tk-settings-search") || panel2.querySelector("button, input, select"))?.focus();
     },
     /**
-     * Keep Tab inside the dialog and close on Escape.
+     * Keep Tab inside the dialog, close on Escape, and handle the "/" shortcut.
      *
-     * Without this the keyboard walks straight out of a modal that is still
-     * covering the page — the user is then tabbing through content they cannot
-     * see or click.
+     * Without the trap the keyboard walks straight out of a modal that is still
+     * covering the page.
      *
      * @param {HTMLElement} panel
      */
@@ -8979,13 +9450,25 @@ button.tk-add-btn {
           SettingsUI.close();
           return;
         }
+        if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          const target = (
+            /** @type {HTMLElement} */
+            e.target
+          );
+          const typing = target?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName);
+          if (!typing) {
+            e.preventDefault();
+            document.getElementById("tk-settings-search")?.focus();
+          }
+          return;
+        }
         if (e.key !== "Tab") return;
-        const isVisible = (el2) => typeof el2.checkVisibility === "function" ? el2.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) : el2.offsetWidth > 0 || el2.offsetHeight > 0 || el2.style.display !== "none";
+        const isVisible = (node) => typeof node.checkVisibility === "function" ? node.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) : node.offsetWidth > 0 || node.offsetHeight > 0 || node.style.display !== "none";
         const focusable = Array.from(
           panel2.querySelectorAll(
             'button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])'
           )
-        ).filter((el2) => !el2.disabled && isVisible(el2));
+        ).filter((node) => !node.disabled && isVisible(node));
         if (focusable.length === 0) return;
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
@@ -9001,14 +9484,18 @@ button.tk-add-btn {
     close: () => {
       const overlay = document.getElementById(SettingsUI.overlayId);
       if (overlay) overlay.remove();
+      SettingsUI._pacingRefresh = null;
       SettingsUI._returnFocusTo?.focus?.();
       SettingsUI._returnFocusTo = null;
     },
     _buildHeader: () => {
-      const header = document.createElement("div");
+      const header = el2("div");
       header.id = "tk-settings-header";
-      const title = document.createElement("h2");
-      title.textContent = "SCToolkit Settings";
+      const mark = el2("span", "tk-settings-mark", "SC");
+      mark.setAttribute("aria-hidden", "true");
+      const title = el2("h2", "", "Settings");
+      title.id = "tk-settings-title";
+      const version = el2("span", "tk-settings-version", `v${SettingsUI._version()}`);
       const closeBtn = document.createElement("button");
       closeBtn.id = "tk-settings-close";
       closeBtn.type = "button";
@@ -9016,509 +9503,1863 @@ button.tk-add-btn {
       closeBtn.title = "Close";
       closeBtn.setAttribute("aria-label", "Close settings");
       closeBtn.addEventListener("click", () => SettingsUI.close());
-      header.appendChild(title);
-      header.appendChild(closeBtn);
+      header.append(mark, title, version, closeBtn);
       return header;
     },
-    _buildTabbedBody: () => {
-      const body = document.createElement("div");
+    // --- shell: sidebar, content, search -----------------------------------
+    _buildShell: () => {
+      const body = el2("div");
       body.id = "tk-settings-body";
-      const tabBar = document.createElement("div");
-      tabBar.id = "tk-settings-tabs";
-      const globalTab = document.createElement("button");
-      globalTab.type = "button";
-      globalTab.className = "tk-settings-tab active";
-      globalTab.textContent = "Global";
-      const routesTab = document.createElement("button");
-      routesTab.type = "button";
-      routesTab.className = "tk-settings-tab";
-      routesTab.textContent = "Modules & Routes";
-      const regexTab = document.createElement("button");
-      regexTab.type = "button";
-      regexTab.className = "tk-settings-tab";
-      regexTab.textContent = "RegEx Tester";
-      const routeTesterTab = document.createElement("button");
-      routeTesterTab.type = "button";
-      routeTesterTab.className = "tk-settings-tab";
-      routeTesterTab.textContent = "Route Tester";
-      const diagTab = document.createElement("button");
-      diagTab.type = "button";
-      diagTab.className = "tk-settings-tab";
-      diagTab.textContent = "Diagnostics";
-      const badgesTab = document.createElement("button");
-      badgesTab.type = "button";
-      badgesTab.className = "tk-settings-tab";
-      badgesTab.textContent = "Badges & Hotlinks";
-      tabBar.append(
-        globalTab,
-        badgesTab,
-        routesTab,
-        regexTab,
-        routeTesterTab,
-        diagTab
-      );
-      const content = document.createElement("div");
-      content.id = "tk-settings-tab-content";
-      const panes = {
-        global: SettingsUI._buildGlobalPane(),
-        badges: SettingsUI._buildBadgesPane(),
-        routes: SettingsUI._buildModulesPane(),
-        regex: SettingsUI._buildRegexPane(),
-        routetester: SettingsUI._buildRouteTesterPane(),
-        diagnostics: SettingsUI._buildDiagnosticsPane()
-      };
-      const tabs = {
-        global: globalTab,
-        badges: badgesTab,
-        routes: routesTab,
-        regex: regexTab,
-        routetester: routeTesterTab,
-        diagnostics: diagTab
-      };
-      Object.values(panes).forEach((pane) => content.appendChild(pane));
-      const activate = (name) => {
-        Object.entries(tabs).forEach(
-          ([key, tab]) => tab.classList.toggle("active", key === name)
-        );
-        Object.entries(panes).forEach(([key, pane]) => {
-          pane.style.display = key === name ? "" : "none";
-        });
-        content.scrollTop = 0;
-      };
-      Object.entries(tabs).forEach(
-        ([name, tab]) => tab.addEventListener("click", () => activate(name))
-      );
-      activate("global");
-      body.appendChild(tabBar);
-      body.appendChild(content);
+      const content = el2("div");
+      content.id = "tk-settings-content";
+      const empty = el2("div", "tk-settings-empty");
+      empty.id = "tk-settings-empty";
+      empty.hidden = true;
+      const emptyText = el2("p");
+      const clearBtn = el2("button", "tk-btn", "Clear search");
+      clearBtn.type = "button";
+      clearBtn.addEventListener("click", () => {
+        SettingsUI._setSearch("");
+        document.getElementById("tk-settings-search")?.focus();
+      });
+      empty.append(emptyText, clearBtn);
+      content.appendChild(empty);
+      SETTINGS_SECTIONS.forEach((entry) => {
+        const section = el2("section", "tk-settings-section");
+        section.id = `tk-settings-section-${entry.id}`;
+        section.hidden = true;
+        section.setAttribute("aria-labelledby", `tk-settings-heading-${entry.id}`);
+        const head = el2("div", "tk-section-head");
+        const heading = el2("h3", "", entry.label);
+        heading.id = `tk-settings-heading-${entry.id}`;
+        heading.tabIndex = -1;
+        head.append(heading, el2("p", "tk-section-summary", entry.summary));
+        const sectionBody = el2("div", "tk-settings-section-body");
+        section.append(head, sectionBody);
+        content.appendChild(section);
+        SettingsUI._sections[entry.id] = { entry, section, body: sectionBody, link: null, count: null };
+        SettingsUI._renderSectionBody(entry.id);
+      });
+      body.append(SettingsUI._buildNav(), content);
       return body;
     },
-    /**
-     * Badge Configuration tab.
-     *
-     * Two groups — Toolbar Badges and Set Link Badges — each rendered as a
-     * draggable, togglable list. Changes write to Config.global and live-update
-     * the toolbar / injected badge groups immediately.
-     */
-    _buildBadgesPane: () => {
-      const pane = document.createElement("div");
-      pane.id = "tk-settings-badges";
-      const title = document.createElement("div");
-      title.className = "tk-settings-section-title";
-      title.textContent = "Badges & Hotlinks Configuration";
-      pane.appendChild(title);
-      const hint = document.createElement("div");
-      hint.className = "tk-settings-hint";
-      hint.style.marginBottom = "12px";
-      hint.textContent = "Configure toolbar action badges, set-link badges, and center-toolbar hotlinks (Top, Bottom, Search, or custom links). Click section headers to expand/collapse. Each item allows custom text, tooltip, launch target mode, and placement ordering.";
-      pane.appendChild(hint);
-      const buildCollapsibleSection = (sectionTitle, configKey, onApply, isHotlinkSection = false) => {
-        const section = document.createElement("div");
-        section.style.cssText = "margin-bottom:12px;border:1px solid var(--tk-border);border-radius:var(--tk-radius-sm);overflow:hidden;background:var(--tk-bg-base);";
-        const getEntries = () => Config.global[configKey] || [];
-        const header = document.createElement("div");
-        header.style.cssText = "background:var(--tk-bg-elevated);padding:10px 12px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;border-bottom:1px solid var(--tk-border);";
-        const headerLeft = document.createElement("div");
-        headerLeft.style.cssText = "display:flex;align-items:center;gap:8px;";
-        const titleEl = document.createElement("span");
-        titleEl.style.cssText = "font-family:var(--tk-font-mono);font-size:11px;font-weight:700;color:var(--tk-teal);text-transform:uppercase;letter-spacing:0.06em;";
-        titleEl.textContent = sectionTitle;
-        const countBadge = document.createElement("span");
-        countBadge.style.cssText = "font-family:var(--tk-font-mono);font-size:9.5px;color:var(--tk-text-muted);background:var(--tk-bg-base);padding:2px 6px;border-radius:10px;border:1px solid var(--tk-border);";
-        headerLeft.appendChild(titleEl);
-        headerLeft.appendChild(countBadge);
-        const toggleIcon = document.createElement("span");
-        toggleIcon.style.cssText = "font-size:12px;color:var(--tk-text-muted);transition:transform 0.2s;";
-        toggleIcon.textContent = "▼";
-        header.appendChild(headerLeft);
-        header.appendChild(toggleIcon);
-        const body = document.createElement("div");
-        body.style.cssText = "padding:12px;display:block;";
-        let isCollapsed = false;
-        header.addEventListener("click", () => {
-          isCollapsed = !isCollapsed;
-          body.style.display = isCollapsed ? "none" : "block";
-          toggleIcon.textContent = isCollapsed ? "▶" : "▼";
-        });
-        const list = document.createElement("div");
-        list.className = "tk-pin-config-list";
-        body.appendChild(list);
-        const updateCount = () => {
-          const entries = getEntries();
-          const activeCount = entries.filter((e) => e.enabled !== false).length;
-          countBadge.textContent = `${activeCount}/${entries.length} active`;
-        };
-        const flush = () => {
-          SettingsUI._persist();
-          updateCount();
-          onApply();
-        };
-        const rebuild = () => {
-          list.innerHTML = "";
-          const currentEntries = getEntries();
-          updateCount();
-          currentEntries.forEach((entry, idx) => {
-            const isCustomHotlink = isHotlinkSection && entry.id !== "top" && entry.id !== "bottom" && entry.id !== "search";
-            const badgeDef = !isHotlinkSection ? BADGES[entry.key] : null;
-            if (!isHotlinkSection && !badgeDef) return;
-            const card = document.createElement("div");
-            card.className = "tk-pin-config-row" + (entry.enabled === false ? " tk-pin-disabled" : "");
-            card.style.cssText = "background:var(--tk-bg-base);border:1px solid var(--tk-border);border-radius:var(--tk-radius-sm);padding:10px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px;";
-            card.draggable = true;
-            const topRow = document.createElement("div");
-            topRow.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--tk-border);padding-bottom:6px;";
-            const leftHeader = document.createElement("div");
-            leftHeader.style.cssText = "display:inline-flex;align-items:center;gap:6px;";
-            const handle = document.createElement("span");
-            handle.className = "tk-pin-drag-handle";
-            handle.title = "Drag to reorder";
-            handle.innerHTML = "&#9776;";
-            handle.setAttribute("aria-hidden", "true");
-            leftHeader.appendChild(handle);
-            const toggle = document.createElement("input");
-            toggle.type = "checkbox";
-            toggle.className = "tk-pin-config-toggle";
-            toggle.checked = entry.enabled !== false;
-            toggle.title = toggle.checked ? "Disable item" : "Enable item";
-            toggle.addEventListener("change", () => {
-              entry.enabled = toggle.checked;
-              card.classList.toggle("tk-pin-disabled", !toggle.checked);
-              flush();
-            });
-            leftHeader.appendChild(toggle);
-            const nameWrap = document.createElement("span");
-            nameWrap.className = "tk-pin-config-name";
-            nameWrap.style.cssText = "font-family:var(--tk-font-mono);font-size:11px;font-weight:700;color:var(--tk-text);";
-            const displayName = isHotlinkSection ? entry.text || entry.id || `Hotlink ${idx + 1}` : badgeDef.title || entry.key;
-            nameWrap.textContent = displayName;
-            leftHeader.appendChild(nameWrap);
-            topRow.appendChild(leftHeader);
-            const actions = document.createElement("span");
-            actions.className = "tk-pin-config-actions";
-            const upBtn = document.createElement("button");
-            upBtn.type = "button";
-            upBtn.className = "tk-pin-reorder-btn";
-            upBtn.title = "Move up";
-            upBtn.innerHTML = "&#8593;";
-            upBtn.disabled = idx === 0;
-            upBtn.addEventListener("click", (e) => {
-              e.stopPropagation();
-              if (idx === 0) return;
-              const arr = getEntries();
-              [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]];
-              if (isHotlinkSection)
-                arr.forEach((item, i) => {
-                  item.placement = i + 1;
-                });
-              Config.global[configKey] = arr;
-              flush();
-              rebuild();
-            });
-            const downBtn = document.createElement("button");
-            downBtn.type = "button";
-            downBtn.className = "tk-pin-reorder-btn";
-            downBtn.title = "Move down";
-            downBtn.innerHTML = "&#8595;";
-            downBtn.disabled = idx === currentEntries.length - 1;
-            downBtn.addEventListener("click", (e) => {
-              e.stopPropagation();
-              if (idx === currentEntries.length - 1) return;
-              const arr = getEntries();
-              [arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]];
-              if (isHotlinkSection)
-                arr.forEach((item, i) => {
-                  item.placement = i + 1;
-                });
-              Config.global[configKey] = arr;
-              flush();
-              rebuild();
-            });
-            actions.appendChild(upBtn);
-            actions.appendChild(downBtn);
-            if (isCustomHotlink) {
-              const delBtn = document.createElement("button");
-              delBtn.type = "button";
-              delBtn.className = "tk-pin-remove-btn";
-              delBtn.title = "Remove hotlink";
-              delBtn.innerHTML = icon("x");
-              delBtn.addEventListener("click", (e) => {
-                e.stopPropagation();
-                Config.global[configKey].splice(idx, 1);
-                (Config.global[configKey] || []).forEach((item, i) => {
-                  item.placement = i + 1;
-                });
-                flush();
-                rebuild();
-              });
-              actions.appendChild(delBtn);
-            }
-            topRow.appendChild(actions);
-            card.appendChild(topRow);
-            card.addEventListener("dragstart", (e) => {
-              e.dataTransfer.effectAllowed = "move";
-              e.dataTransfer.setData("text/plain", String(idx));
-              setTimeout(() => card.classList.add("tk-pin-row-dragging"), 0);
-            });
-            card.addEventListener("dragend", () => {
-              card.classList.remove("tk-pin-row-dragging");
-              list.querySelectorAll(".tk-pin-row-drag-over").forEach((r) => r.classList.remove("tk-pin-row-drag-over"));
-            });
-            card.addEventListener("dragover", (e) => {
-              e.preventDefault();
-              e.dataTransfer.dropEffect = "move";
-              list.querySelectorAll(".tk-pin-row-drag-over").forEach((r) => r.classList.remove("tk-pin-row-drag-over"));
-              card.classList.add("tk-pin-row-drag-over");
-            });
-            card.addEventListener("dragleave", () => {
-              card.classList.remove("tk-pin-row-drag-over");
-            });
-            card.addEventListener("drop", (e) => {
-              e.preventDefault();
-              card.classList.remove("tk-pin-row-drag-over");
-              const srcIdx = parseInt(e.dataTransfer.getData("text/plain"), 10);
-              if (isNaN(srcIdx) || srcIdx === idx) return;
-              const arr = getEntries();
-              const [moved] = arr.splice(srcIdx, 1);
-              arr.splice(idx, 0, moved);
-              if (isHotlinkSection)
-                arr.forEach((item, i) => {
-                  item.placement = i + 1;
-                });
-              Config.global[configKey] = arr;
-              flush();
-              rebuild();
-            });
-            const fieldsRow = document.createElement("div");
-            fieldsRow.style.cssText = "display:grid;grid-template-columns:1fr 1.25fr 1.25fr 1fr;gap:8px;";
-            const textGroup = document.createElement("div");
-            const textLabel = document.createElement("label");
-            textLabel.style.cssText = "display:block;font-family:var(--tk-font-mono);font-size:9.5px;font-weight:700;color:var(--tk-text-muted);margin-bottom:2px;";
-            textLabel.textContent = isHotlinkSection ? "Link Text" : "Badge Text";
-            const textInput = document.createElement("input");
-            textInput.type = "text";
-            textInput.value = isHotlinkSection ? entry.text || "" : entry.text !== void 0 ? entry.text : badgeDef.text || "";
-            textInput.style.cssText = "width:100%;padding:4px 6px;font-family:var(--tk-font-mono);font-size:10.5px;border:1px solid var(--tk-border-strong);border-radius:3px;background:var(--tk-bg-elevated);color:var(--tk-text);box-sizing:border-box;";
-            textInput.addEventListener("change", () => {
-              entry.text = textInput.value.trim();
-              flush();
-            });
-            textGroup.appendChild(textLabel);
-            textGroup.appendChild(textInput);
-            const urlGroup = document.createElement("div");
-            const urlLabel = document.createElement("label");
-            urlLabel.style.cssText = "display:block;font-family:var(--tk-font-mono);font-size:9.5px;font-weight:700;color:var(--tk-text-muted);margin-bottom:2px;";
-            urlLabel.textContent = isHotlinkSection ? "Link URL" : "Badge Key / Type";
-            const urlInput = document.createElement("input");
-            urlInput.type = "text";
-            if (isHotlinkSection) {
-              urlInput.value = entry.url || "";
-              urlInput.style.cssText = "width:100%;padding:4px 6px;font-family:var(--tk-font-mono);font-size:10.5px;border:1px solid var(--tk-border-strong);border-radius:3px;background:var(--tk-bg-elevated);color:var(--tk-text);box-sizing:border-box;";
-              urlInput.addEventListener("change", () => {
-                entry.url = urlInput.value.trim();
-                flush();
-              });
-            } else {
-              urlInput.value = badgeDef.getUrl ? badgeDef.getUrl("SID", "PARENT") : `${entry.key} (Action)`;
-              urlInput.readOnly = true;
-              urlInput.style.cssText = "width:100%;padding:4px 6px;font-family:var(--tk-font-mono);font-size:10.5px;border:1px solid var(--tk-border);border-radius:3px;background:var(--tk-bg-base);color:var(--tk-text-muted);box-sizing:border-box;cursor:default;";
-            }
-            urlGroup.appendChild(urlLabel);
-            urlGroup.appendChild(urlInput);
-            const tooltipGroup = document.createElement("div");
-            const tooltipLabel = document.createElement("label");
-            tooltipLabel.style.cssText = "display:block;font-family:var(--tk-font-mono);font-size:9.5px;font-weight:700;color:var(--tk-text-muted);margin-bottom:2px;";
-            tooltipLabel.textContent = isHotlinkSection ? "Link Tooltip" : "Badge Tooltip";
-            const tooltipInput = document.createElement("input");
-            tooltipInput.type = "text";
-            tooltipInput.value = isHotlinkSection ? entry.tooltip || "" : entry.tooltip !== void 0 ? entry.tooltip : badgeDef.title || "";
-            tooltipInput.style.cssText = "width:100%;padding:4px 6px;font-family:var(--tk-font-mono);font-size:10.5px;border:1px solid var(--tk-border-strong);border-radius:3px;background:var(--tk-bg-elevated);color:var(--tk-text);box-sizing:border-box;";
-            tooltipInput.addEventListener("change", () => {
-              entry.tooltip = tooltipInput.value.trim();
-              flush();
-            });
-            tooltipGroup.appendChild(tooltipLabel);
-            tooltipGroup.appendChild(tooltipInput);
-            const targetGroup = document.createElement("div");
-            const targetLabel = document.createElement("label");
-            targetLabel.style.cssText = "display:block;font-family:var(--tk-font-mono);font-size:9.5px;font-weight:700;color:var(--tk-text-muted);margin-bottom:2px;";
-            targetLabel.textContent = "Launch Target";
-            const targetSelect = document.createElement("select");
-            targetSelect.style.cssText = "width:100%;padding:4px 6px;font-family:var(--tk-font-mono);font-size:10.5px;border:1px solid var(--tk-border-strong);border-radius:3px;background:var(--tk-bg-elevated);color:var(--tk-text);box-sizing:border-box;";
-            const optInline = document.createElement("option");
-            optInline.value = "inline";
-            optInline.textContent = "Directly In-Line";
-            if ((entry.target || "inline") === "inline")
-              optInline.selected = true;
-            const optBg = document.createElement("option");
-            optBg.value = "background";
-            optBg.textContent = "New Background Tab";
-            if (entry.target === "background") optBg.selected = true;
-            targetSelect.appendChild(optInline);
-            targetSelect.appendChild(optBg);
-            targetSelect.addEventListener("change", () => {
-              entry.target = targetSelect.value;
-              flush();
-            });
-            targetGroup.appendChild(targetLabel);
-            targetGroup.appendChild(targetSelect);
-            fieldsRow.appendChild(textGroup);
-            fieldsRow.appendChild(urlGroup);
-            fieldsRow.appendChild(tooltipGroup);
-            fieldsRow.appendChild(targetGroup);
-            card.appendChild(fieldsRow);
-            list.appendChild(card);
-          });
-          if (isHotlinkSection) {
-            const addBtn = document.createElement("button");
-            addBtn.type = "button";
-            addBtn.className = "sctk-btn";
-            addBtn.style.cssText = "margin-top:4px;font-size:10px;padding:4px 10px;";
-            addBtn.textContent = "+ Add Custom Hotlink";
-            addBtn.addEventListener("click", () => {
-              if (!Config.global.hotlinks) Config.global.hotlinks = [];
-              const nextPlacement = Config.global.hotlinks.length + 1;
-              Config.global.hotlinks.push({
-                id: `custom_${Date.now()}`,
-                text: "Link",
-                url: "/",
-                tooltip: "Custom link",
-                placement: nextPlacement,
-                enabled: true,
-                target: "inline"
-              });
-              flush();
-              rebuild();
-            });
-            list.appendChild(addBtn);
+    /** Build (or rebuild after a reset) one section's content from its builder. */
+    _renderSectionBody: (id) => {
+      const record = SettingsUI._sections[id];
+      if (!record) return;
+      record.body.replaceChildren();
+      const builder = SettingsUI[record.entry.builder];
+      if (typeof builder !== "function") {
+        Log(`Settings: section '${id}' names a missing builder '${record.entry.builder}'.`, "error");
+        return;
+      }
+      try {
+        record.body.appendChild(builder());
+      } catch (error) {
+        Log(`Settings: section '${id}' failed to build: ${error.message}`, "error");
+        record.body.appendChild(el2("p", "tk-settings-hint", "This section could not be shown. See the console for details."));
+      }
+    },
+    _buildNav: () => {
+      const nav = el2("nav");
+      nav.id = "tk-settings-nav";
+      nav.setAttribute("aria-label", "Settings sections");
+      const searchWrap = el2("div", "tk-nav-search");
+      const search = document.createElement("input");
+      search.type = "search";
+      search.id = "tk-settings-search";
+      search.className = "tk-input";
+      search.placeholder = "Search settings";
+      search.setAttribute("aria-label", "Search settings");
+      search.setAttribute("aria-controls", "tk-settings-content");
+      search.autocomplete = "off";
+      const kbd = el2("kbd", "tk-kbd", "/");
+      kbd.setAttribute("aria-hidden", "true");
+      searchWrap.append(search, kbd);
+      const runSearch = debounce(() => SettingsUI._applySearch(search.value), SEARCH_DEBOUNCE_MS);
+      search.addEventListener("input", runSearch);
+      search.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && search.value) {
+          e.preventDefault();
+          e.stopPropagation();
+          SettingsUI._setSearch("");
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          SettingsUI._applySearch(search.value);
+        }
+      });
+      nav.appendChild(searchWrap);
+      SETTINGS_GROUPS.forEach((group) => {
+        const list = el2("ul", "tk-nav-list");
+        list.id = `tk-nav-group-${group.id}`;
+        if (group.id === "developer") {
+          const toggle = el2("button", "tk-nav-group-toggle");
+          toggle.type = "button";
+          toggle.id = "tk-nav-developer-toggle";
+          toggle.setAttribute("aria-controls", list.id);
+          toggle.setAttribute("aria-expanded", "false");
+          toggle.innerHTML = `<span>${group.label}</span>${icon("chevronDown")}`;
+          toggle.addEventListener(
+            "click",
+            () => SettingsUI._setDeveloperOpen(toggle.getAttribute("aria-expanded") !== "true", true)
+          );
+          nav.appendChild(toggle);
+        } else {
+          nav.appendChild(el2("div", "tk-nav-group-label", group.label));
+        }
+        SETTINGS_SECTIONS.filter((s) => s.group === group.id).forEach((entry) => {
+          const item = el2("li");
+          const link = el2("a", "tk-nav-link");
+          link.href = "#";
+          link.dataset.section = entry.id;
+          const count = el2("span", "tk-nav-count");
+          count.hidden = true;
+          link.append(el2("span", "tk-nav-label", entry.label), count);
+          if (entry.id === "modules") {
+            const badge = el2("span", "tk-nav-badge");
+            badge.id = "tk-nav-badge-modules";
+            link.appendChild(badge);
           }
-        };
-        rebuild();
-        section.appendChild(header);
-        section.appendChild(body);
-        return section;
+          link.addEventListener("click", (e) => {
+            e.preventDefault();
+            if (SettingsUI._searchQuery) SettingsUI._setSearch("");
+            SettingsUI._showSection(entry.id, { focus: true });
+          });
+          item.appendChild(link);
+          list.appendChild(item);
+          const record = SettingsUI._sections[entry.id];
+          if (record) {
+            record.link = link;
+            record.count = count;
+          }
+        });
+        nav.appendChild(list);
+      });
+      nav.addEventListener("keydown", (e) => {
+        const link = (
+          /** @type {HTMLElement} */
+          e.target.closest?.(".tk-nav-link")
+        );
+        if (!link) return;
+        const links = Array.from(nav.querySelectorAll(".tk-nav-link")).filter(
+          (a) => !a.closest("ul").hidden
+        );
+        const idx = links.indexOf(link);
+        let next = null;
+        if (e.key === "ArrowDown") next = links[Math.min(idx + 1, links.length - 1)];
+        else if (e.key === "ArrowUp") next = links[Math.max(idx - 1, 0)];
+        else if (e.key === "Home") next = links[0];
+        else if (e.key === "End") next = links[links.length - 1];
+        if (!next) return;
+        e.preventDefault();
+        next.focus();
+      });
+      return nav;
+    },
+    /**
+     * @param {boolean} open
+     * @param {boolean} remember write the choice to sessionStorage
+     */
+    _setDeveloperOpen: (open, remember) => {
+      const toggle = document.getElementById("tk-nav-developer-toggle");
+      const list = document.getElementById("tk-nav-group-developer");
+      if (!toggle || !list) return;
+      toggle.setAttribute("aria-expanded", String(open));
+      list.hidden = !open;
+      if (remember) sessionSet(SESSION_KEYS.devOpen, open ? "1" : "0");
+    },
+    /**
+     * @param {string} id
+     * @param {{focus?: boolean}} [options] move focus to the section heading
+     */
+    _showSection: (id, { focus = false } = {}) => {
+      const record = SettingsUI._sections[id];
+      if (!record) return;
+      SettingsUI._activeSection = id;
+      sessionSet(SESSION_KEYS.section, id);
+      if (record.entry.group === "developer") SettingsUI._setDeveloperOpen(true, false);
+      Object.entries(SettingsUI._sections).forEach(([key, rec]) => {
+        rec.section.hidden = key !== id;
+        if (rec.link) {
+          if (key === id) rec.link.setAttribute("aria-current", "page");
+          else rec.link.removeAttribute("aria-current");
+        }
+      });
+      const content = document.getElementById("tk-settings-content");
+      if (content) content.scrollTop = 0;
+      SettingsUI._renderResetControls();
+      if (focus) record.section.querySelector("h3")?.focus();
+    },
+    /** Set the search field's value and filter at once (no debounce). */
+    _setSearch: (query) => {
+      const search = document.getElementById("tk-settings-search");
+      if (search) search.value = query;
+      SettingsUI._applySearch(query);
+    },
+    /**
+     * Filter every section. A section whose label, summary or keywords match
+     * shows whole; otherwise only its matching units ([data-search]) show.
+     *
+     * @param {string} raw
+     */
+    _applySearch: (raw) => {
+      const q = String(raw || "").trim().toLowerCase();
+      SettingsUI._searchQuery = q;
+      const content = document.getElementById("tk-settings-content");
+      const empty = document.getElementById("tk-settings-empty");
+      if (!content) return;
+      content.classList.toggle("tk-searching", Boolean(q));
+      if (!q) {
+        content.querySelectorAll(".tk-search-miss").forEach((node) => node.classList.remove("tk-search-miss"));
+        Object.values(SettingsUI._sections).forEach((rec) => {
+          rec.link?.classList.remove("tk-nav-dim");
+          if (rec.count) rec.count.hidden = true;
+        });
+        if (empty) empty.hidden = true;
+        SettingsUI._showSection(SettingsUI._activeSection || "general");
+        return;
+      }
+      let anyMatch = false;
+      let developerMatch = false;
+      Object.values(SettingsUI._sections).forEach((rec) => {
+        const { entry, section } = rec;
+        const sectionHit = [entry.label, entry.summary, ...entry.keywords].join(" ").toLowerCase().includes(q);
+        const units = Array.from(section.querySelectorAll("[data-search]"));
+        let hits = 0;
+        units.forEach((unit) => {
+          const hit = sectionHit || unit.dataset.search.includes(q);
+          unit.classList.toggle("tk-search-miss", !hit);
+          if (hit) hits += 1;
+        });
+        section.querySelectorAll(".tk-settings-group").forEach((group) => {
+          const titleHit = (group.dataset.searchTitle || "").includes(q);
+          if (titleHit) {
+            group.querySelectorAll("[data-search]").forEach((unit) => {
+              if (unit.classList.contains("tk-search-miss")) {
+                unit.classList.remove("tk-search-miss");
+                hits += 1;
+              }
+            });
+          }
+          const visibleUnit = group.querySelector("[data-search]:not(.tk-search-miss)");
+          const hasUnits = group.querySelector("[data-search]");
+          group.classList.toggle(
+            "tk-search-miss",
+            !sectionHit && !titleHit && (hasUnits ? !visibleUnit : true)
+          );
+        });
+        const matched = sectionHit || hits > 0;
+        section.hidden = !matched;
+        rec.link?.classList.toggle("tk-nav-dim", !matched);
+        if (rec.count) {
+          rec.count.hidden = !matched;
+          rec.count.textContent = matched ? String(sectionHit ? Math.max(units.length, 1) : hits) : "";
+        }
+        if (matched) {
+          anyMatch = true;
+          if (entry.group === "developer") developerMatch = true;
+        }
+      });
+      if (developerMatch) SettingsUI._setDeveloperOpen(true, false);
+      if (empty) {
+        empty.hidden = anyMatch;
+        const text = empty.querySelector("p");
+        if (text) text.textContent = `No settings match ‘${raw.trim()}’`;
+      }
+    },
+    // --- footer: save state and reset ---------------------------------------
+    _buildFooter: () => {
+      const footer = el2("div");
+      footer.id = "tk-settings-footer";
+      const state = el2("div", "tk-save-state");
+      state.id = "tk-settings-save-state";
+      state.setAttribute("role", "status");
+      state.setAttribute("aria-live", "polite");
+      const dot = el2("span", "tk-save-dot");
+      dot.setAttribute("aria-hidden", "true");
+      state.append(dot, el2("span", "tk-save-text"));
+      const actions = el2("div", "tk-footer-actions");
+      const confirm = el2("span", "tk-reset-confirm");
+      confirm.id = "tk-settings-reset-confirm";
+      confirm.hidden = true;
+      const confirmText = el2("span", "tk-reset-confirm-text");
+      const confirmBtn = el2("button", "tk-btn tk-btn-danger", "Confirm");
+      confirmBtn.type = "button";
+      confirmBtn.id = "tk-settings-reset-yes";
+      const cancelBtn = el2("button", "tk-btn", "Cancel");
+      cancelBtn.type = "button";
+      cancelBtn.id = "tk-settings-reset-no";
+      confirm.append(confirmText, confirmBtn, cancelBtn);
+      const resetBtn = el2("button", "tk-btn", "Reset section");
+      resetBtn.type = "button";
+      resetBtn.id = "tk-settings-reset";
+      const reloadBtn = el2("button", "tk-btn tk-btn-primary", "Reload page");
+      reloadBtn.type = "button";
+      reloadBtn.id = "tk-settings-reload";
+      reloadBtn.hidden = true;
+      reloadBtn.addEventListener("click", () => window.location.reload());
+      resetBtn.addEventListener("click", () => {
+        const id = SettingsUI._activeSection;
+        const count = SettingsUI._resetCount(id);
+        confirmText.textContent = `Reset ${count} ${count === 1 ? "value" : "values"}?`;
+        resetBtn.hidden = true;
+        confirm.hidden = false;
+        cancelBtn.focus();
+      });
+      cancelBtn.addEventListener("click", () => {
+        SettingsUI._renderResetControls();
+        resetBtn.focus();
+      });
+      confirmBtn.addEventListener("click", () => {
+        SettingsUI._resetSection(SettingsUI._activeSection);
+        SettingsUI._renderResetControls();
+        resetBtn.focus();
+      });
+      actions.append(resetBtn, confirm, reloadBtn);
+      footer.append(state, actions);
+      return footer;
+    },
+    /** Show Reset section only for sections that have something to reset. */
+    _renderResetControls: () => {
+      const resetBtn = document.getElementById("tk-settings-reset");
+      const confirm = document.getElementById("tk-settings-reset-confirm");
+      if (!resetBtn || !confirm) return;
+      const entry = SettingsUI._sections[SettingsUI._activeSection]?.entry;
+      confirm.hidden = true;
+      resetBtn.hidden = !entry?.reset;
+    },
+    _renderSaveState: () => {
+      const state = document.getElementById("tk-settings-save-state");
+      const reloadBtn = document.getElementById("tk-settings-reload");
+      if (!state) return;
+      const texts = {
+        idle: "Changes save automatically",
+        live: "Saved",
+        reload: "Saved · reload the page to apply"
       };
+      state.dataset.state = SettingsUI._saveState;
+      state.querySelector(".tk-save-text").textContent = texts[SettingsUI._saveState];
+      if (reloadBtn) reloadBtn.hidden = SettingsUI._saveState !== "reload";
+    },
+    /** @param {string} id @returns {string[]} Config.global keys a global reset restores */
+    _resetKeys: (id) => {
+      const entry = SettingsUI._sections[id]?.entry || SETTINGS_SECTIONS.find((s) => s.id === id);
+      if (!entry || entry.reset !== "global") return [];
+      return [...entry.keys || [], ...SettingsUI._rangeSpecsFor(id).map((f) => f.key)];
+    },
+    /** @param {string} id @returns {number} how many values Reset section restores */
+    _resetCount: (id) => {
+      const entry = SETTINGS_SECTIONS.find((s) => s.id === id);
+      if (!entry) return 0;
+      if (entry.reset === "global") return SettingsUI._resetKeys(id).length;
+      if (entry.reset === "modules") {
+        return Object.keys(Config.modules).reduce((sum, modId) => {
+          const defaults = DEFAULT_CONFIG.modules[modId];
+          return defaults ? sum + 1 + Object.keys(defaults.actions || {}).length : sum;
+        }, 0);
+      }
+      if (entry.reset === "routes") {
+        return Object.keys(Config.modules).filter((modId) => DEFAULT_CONFIG.modules[modId]).length;
+      }
+      return 0;
+    },
+    /**
+     * Restore one section from DEFAULT_CONFIG, re-run the side effects its
+     * fields have, and rebuild the section so every control shows the default.
+     *
+     * @param {string} id
+     */
+    _resetSection: (id) => {
+      const entry = SETTINGS_SECTIONS.find((s) => s.id === id);
+      if (!entry?.reset) return;
+      let applies = "reload";
+      if (entry.reset === "global") {
+        const keys = SettingsUI._resetKeys(id);
+        keys.forEach((key) => {
+          Config.global[key] = clone(DEFAULT_CONFIG.global[key]);
+        });
+        syncExportConfig();
+        if (keys.includes("theme")) safely("applyTheme", applyTheme);
+        if (keys.includes("logLevel")) RuntimeSettings.logLevel = Config.global.logLevel;
+        if (keys.includes("timezone")) RuntimeSettings.timezone = Config.global.timezone;
+        if (keys.includes("timestampFormat")) RuntimeSettings.timestampFormat = Config.global.timestampFormat;
+        if (keys.includes("settingsSaveDebounceMs")) SettingsUI._rebuildPersist();
+        if (keys.some((k) => ["toolbarButtonDisplay", "toolbarBadges", "hotlinks"].includes(k))) {
+          safely("toolbar refresh", () => {
+            Toolbar.applyDisplayMode();
+            Toolbar.renderCenterContext();
+            Toolbar.renderPins();
+          });
+        }
+        if (keys.some((k) => ["setButtonDisplay", "setLinkBadges"].includes(k))) {
+          safely("set actions refresh", reinjectSetActions);
+        }
+        applies = keys.every((k) => SettingsUI._appliesFor(k) === "live") ? "live" : "reload";
+        Log(`Config change: reset section '${id}' (${keys.length} value(s))`, "info");
+      } else {
+        Object.entries(Config.modules).forEach(([modId, cfg]) => {
+          const defaults = DEFAULT_CONFIG.modules[modId];
+          if (!defaults) return;
+          if (entry.reset === "modules") {
+            cfg.enabled = defaults.enabled;
+            cfg.actions = clone(defaults.actions || {});
+          } else {
+            cfg.urlMatch = clone(defaults.urlMatch || []);
+          }
+        });
+        Log(`Config change: reset ${entry.reset} for all modules`, "info");
+      }
+      SettingsUI._renderSectionBody(id);
+      if (entry.reset === "modules") SettingsUI._renderSectionBody("routes");
+      if (entry.reset === "routes") SettingsUI._renderSectionBody("modules");
+      SettingsUI._updateModulesBadge();
+      if (SettingsUI._searchQuery) SettingsUI._applySearch(SettingsUI._searchQuery);
+      SettingsUI._commit(applies);
+    },
+    // --- components -----------------------------------------------------------
+    /**
+     * One setting: label and hint on the left, control on the right.
+     *
+     * @param {{label: string, hint?: string, control: HTMLElement,
+     *   labelFor?: HTMLElement, applies?: "live"|"reload", key?: string,
+     *   search?: string}} spec
+     */
+    _fieldRow: ({ label, hint, control, labelFor, applies, key, search }) => {
+      const row = el2("div", "tk-field-row");
+      if (key) row.dataset.key = key;
+      if (applies) row.dataset.applies = applies;
+      row.dataset.search = [label, hint, search].filter(Boolean).join(" ").toLowerCase();
+      const labelCol = el2("div", "tk-field-label-col");
+      const target = labelFor || control;
+      const native = ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName);
+      const labelEl = el2(native ? "label" : "span", "tk-field-label", label);
+      labelEl.id = uid("tk-field-label");
+      if (native) {
+        if (!target.id) target.id = uid("tk-field");
+        labelEl.htmlFor = target.id;
+      } else if (!target.hasAttribute("aria-label")) {
+        target.setAttribute("aria-labelledby", labelEl.id);
+      }
+      labelCol.appendChild(labelEl);
+      if (hint) {
+        const hintEl = el2("div", "tk-field-hint", hint);
+        hintEl.id = uid("tk-field-hint");
+        target.setAttribute("aria-describedby", hintEl.id);
+        labelCol.appendChild(hintEl);
+      }
+      const controlCol = el2("div", "tk-field-control");
+      controlCol.appendChild(control);
+      row.append(labelCol, controlCol);
+      return row;
+    },
+    /**
+     * A titled card of rows.
+     *
+     * @param {{title: string, description?: string, rows?: HTMLElement[],
+     *   aside?: HTMLElement, id?: string}} spec
+     */
+    _group: ({ title, description, rows = [], aside, id }) => {
+      const group = el2("section", "tk-settings-group");
+      if (id) group.id = id;
+      group.dataset.searchTitle = title.toLowerCase();
+      const head = el2("div", "tk-group-head");
+      head.appendChild(el2("h4", "", title));
+      if (aside) head.appendChild(aside);
+      group.appendChild(head);
+      if (description) group.appendChild(el2("p", "tk-group-desc", description));
+      const card = el2("div", "tk-group-card");
+      rows.filter(Boolean).forEach((row) => card.appendChild(row));
+      group.appendChild(card);
+      return group;
+    },
+    /**
+     * An on/off control. Space and Enter toggle; the click never reaches an
+     * enclosing accordion header.
+     *
+     * @param {{label: string, checked: boolean, onChange: (on: boolean) => void}} spec
+     */
+    _switch: ({ label, checked, onChange }) => {
+      const btn = el2("button", "tk-switch");
+      btn.type = "button";
+      btn.setAttribute("role", "switch");
+      btn.setAttribute("aria-checked", String(Boolean(checked)));
+      if (label) btn.setAttribute("aria-label", label);
+      const thumb = el2("span", "tk-switch-thumb");
+      thumb.setAttribute("aria-hidden", "true");
+      btn.appendChild(thumb);
+      const toggle = () => {
+        const next = btn.getAttribute("aria-checked") !== "true";
+        btn.setAttribute("aria-checked", String(next));
+        onChange(next);
+      };
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggle();
+      });
+      btn.addEventListener("keydown", (e) => {
+        if (e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+          toggle();
+        }
+      });
+      return btn;
+    },
+    /**
+     * A short list of choices as one control. Arrow keys move and select.
+     *
+     * @param {{label: string, options: {value: string, label: string, icon?: string}[],
+     *   value: string, onChange: (value: string) => void}} spec
+     */
+    _segmented: ({ label, options, value, onChange }) => {
+      const group = el2("div", "tk-segmented");
+      group.setAttribute("role", "radiogroup");
+      group.setAttribute("aria-label", label);
+      group.dataset.value = value;
+      const buttons = options.map((opt) => {
+        const btn = el2("button", "tk-segment");
+        btn.type = "button";
+        btn.setAttribute("role", "radio");
+        btn.dataset.value = opt.value;
+        btn.innerHTML = opt.icon ? icon(opt.icon) : "";
+        btn.appendChild(el2("span", "", opt.label));
+        group.appendChild(btn);
+        return btn;
+      });
+      const select = (next, { focus = false, notify = false } = {}) => {
+        group.dataset.value = next;
+        buttons.forEach((btn) => {
+          const on = btn.dataset.value === next;
+          btn.setAttribute("aria-checked", String(on));
+          btn.tabIndex = on ? 0 : -1;
+          if (on && focus) btn.focus();
+        });
+        if (notify) onChange(next);
+      };
+      select(options.some((o) => o.value === value) ? value : options[0].value);
+      buttons.forEach((btn, idx) => {
+        btn.addEventListener("click", () => {
+          if (group.dataset.value === btn.dataset.value) return;
+          select(btn.dataset.value, { notify: true });
+        });
+        btn.addEventListener("keydown", (e) => {
+          let next = null;
+          if (e.key === "ArrowRight" || e.key === "ArrowDown") next = buttons[(idx + 1) % buttons.length];
+          else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = buttons[(idx - 1 + buttons.length) % buttons.length];
+          else if (e.key === "Home") next = buttons[0];
+          else if (e.key === "End") next = buttons[buttons.length - 1];
+          if (!next) return;
+          e.preventDefault();
+          select(next.dataset.value, { focus: true, notify: true });
+        });
+      });
+      return group;
+    },
+    /**
+     * A numeric setting: slider plus number box. The box commits on Enter or
+     * blur and clamps to the slider's range; an amber dot marks a value that
+     * differs from the default.
+     *
+     * @param {{label: string, key: string, min: number, max: number, step: number,
+     *   unit: string, hint?: string, applies?: "live"|"reload"}} spec
+     */
+    _rangeField: ({ label, key, min, max, step, unit, hint, applies = "reload" }) => {
+      const wrap = el2("div", "tk-range");
+      const slider = document.createElement("input");
+      slider.type = "range";
+      slider.id = uid(`tk-range-${key}`);
+      slider.min = String(min);
+      slider.max = String(max);
+      slider.step = String(step);
+      const number = document.createElement("input");
+      number.type = "number";
+      number.className = "tk-input tk-range-number";
+      number.min = String(min);
+      number.max = String(max);
+      number.step = String(step);
+      number.setAttribute("aria-label", `${label} value`);
+      const unitEl = el2("span", "tk-range-unit", unit.trim());
+      const dot = el2("span", "tk-modified-dot");
+      dot.title = "Changed from the default";
+      dot.setAttribute("aria-label", "Changed from the default");
+      const show2 = (value) => {
+        slider.value = String(value);
+        number.value = String(value);
+        dot.hidden = Number(value) === DEFAULT_CONFIG.global[key];
+      };
+      show2(Config.global[key]);
+      const commitValue = (raw) => {
+        const parsed = Number(raw);
+        if (raw === "" || !Number.isFinite(parsed)) {
+          show2(Config.global[key]);
+          return;
+        }
+        const snapped = Math.round((parsed - min) / step) * step + min;
+        const value = Number(Math.min(max, Math.max(min, snapped)).toFixed(6));
+        show2(value);
+        if (value === Config.global[key]) return;
+        Config.global[key] = value;
+        syncExportConfig();
+        if (key === "settingsSaveDebounceMs") SettingsUI._rebuildPersist();
+        Log(`Config change: global.${key} = ${value}`, "info");
+        SettingsUI._commit(applies);
+        if (PACING_KEYS.includes(key)) SettingsUI._pacingRefresh?.();
+      };
+      slider.addEventListener("input", () => {
+        number.value = slider.value;
+      });
+      slider.addEventListener("change", () => commitValue(slider.value));
+      number.addEventListener("change", () => commitValue(number.value));
+      number.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          commitValue(number.value);
+        }
+      });
+      SettingsUI._rangeRefs[key] = { show: show2 };
+      wrap.append(slider, number, unitEl, dot);
+      return SettingsUI._fieldRow({ label, hint, control: wrap, labelFor: slider, applies, key });
+    },
+    /**
+     * @param {{text: string, tone?: "green"|"amber"|"red"|"blue"|"muted"}} spec
+     */
+    _pill: ({ text, tone = "muted" }) => el2("span", `tk-pill tk-pill-${tone}`, text),
+    /**
+     * A native select with the shared styling.
+     *
+     * @param {{value: string, options: {value: string, label: string}[],
+     *   onChange: (value: string) => void}} spec
+     */
+    _select: ({ value, options, onChange }) => {
+      const select = el2("select", "tk-select");
+      options.forEach((opt) => {
+        const option = el2("option", "", opt.label);
+        option.value = opt.value;
+        if (opt.value === value) option.selected = true;
+        select.appendChild(option);
+      });
+      select.addEventListener("change", () => onChange(select.value));
+      return select;
+    },
+    /**
+     * A text input bound to a Config.global key.
+     *
+     * @param {{key: string, fallback?: string, trim?: boolean, mono?: boolean,
+     *   placeholder?: string, applies?: "live"|"reload", onSet?: (value: string) => void}} spec
+     */
+    _textInput: ({ key, fallback = "", trim = true, mono = true, placeholder, applies = "reload", onSet }) => {
+      const input = el2("input", mono ? "tk-input tk-input-mono" : "tk-input");
+      input.type = "text";
+      input.value = Config.global[key] ?? fallback;
+      if (placeholder) input.placeholder = placeholder;
+      input.addEventListener("change", () => {
+        const value = trim ? input.value.trim() : input.value;
+        Config.global[key] = value;
+        onSet?.(value);
+        Log(`Config change: global.${key} = ${value}`, "info");
+        SettingsUI._commit(applies);
+      });
+      return input;
+    },
+    /** Bind a select or segmented control to Config.global[key]. */
+    _setGlobal: (key, value, applies) => {
+      Config.global[key] = value;
+      Log(`Config change: global.${key} = ${value}`, "info");
+      SettingsUI._commit(applies ?? SettingsUI._appliesFor(key));
+    },
+    // --- Toolkit sections -------------------------------------------------------
+    _buildGeneralSection: () => {
+      const pane = el2("div", "tk-section-pane");
+      const resolvedText = () => {
+        const resolved = document.documentElement.getAttribute("data-sctk-theme");
+        return resolved ? `Showing ${resolved}. Auto follows your operating system.` : "Auto follows your operating system.";
+      };
+      const theme = SettingsUI._segmented({
+        label: "Theme",
+        options: THEMES.map((value) => ({
+          value,
+          label: value.charAt(0).toUpperCase() + value.slice(1)
+        })),
+        value: Config.global.theme || "auto",
+        onChange: (value) => {
+          Config.global.theme = value;
+          safely("applyTheme", applyTheme);
+          themeRow.querySelector(".tk-field-hint").textContent = resolvedText();
+          Log(`Config change: global.theme = ${value}`, "info");
+          SettingsUI._commit("live");
+        }
+      });
+      const themeRow = SettingsUI._fieldRow({
+        label: "Theme",
+        hint: resolvedText(),
+        control: theme,
+        applies: "live",
+        key: "theme",
+        search: "dark light auto"
+      });
+      const counter = SettingsUI._select({
+        value: Config.global.quantityCounterPosition || "bottom-right",
+        options: [
+          { value: "bottom-right", label: "Bottom-right corner" },
+          { value: "bottom-left", label: "Bottom-left corner" },
+          { value: "toolbar", label: "In the toolbar" }
+        ],
+        onChange: (value) => SettingsUI._setGlobal("quantityCounterPosition", value, "reload")
+      });
       pane.appendChild(
-        buildCollapsibleSection(
-          "Toolbar Badges",
-          "toolbarBadges",
-          () => Toolbar.renderCenterContext()
-        )
+        SettingsUI._group({
+          title: "Appearance",
+          rows: [
+            themeRow,
+            SettingsUI._fieldRow({
+              label: "Quantity counter position",
+              hint: "Where the collection quantity counter sits.",
+              control: counter,
+              applies: "reload",
+              key: "quantityCounterPosition"
+            })
+          ]
+        })
       );
+      const durationSpec = SettingsUI._fieldSpec("toastDurationMs");
+      const current2 = Number(Config.global.toastDurationMs);
+      const steps = [...TOAST_DURATION_STEPS_MS];
+      if (Number.isFinite(current2) && !steps.includes(current2)) steps.push(current2);
+      steps.sort((a, b) => a - b);
+      const duration = SettingsUI._select({
+        value: String(current2),
+        options: steps.map((ms) => ({
+          value: String(ms),
+          label: TOAST_DURATION_STEPS_MS.includes(ms) ? formatSeconds(ms) : `${formatSeconds(ms)} (your value)`
+        })),
+        onChange: (value) => SettingsUI._setGlobal("toastDurationMs", Number(value), "live")
+      });
+      const limitSpec = SettingsUI._fieldSpec("toastStackLimit");
+      const limits = [];
+      for (let n = limitSpec.min; n <= limitSpec.max; n += limitSpec.step) limits.push(n);
+      const currentLimit = Number(Config.global.toastStackLimit);
+      if (Number.isFinite(currentLimit) && !limits.includes(currentLimit)) limits.push(currentLimit);
+      limits.sort((a, b) => a - b);
+      const limit = SettingsUI._select({
+        value: String(currentLimit),
+        options: limits.map((n) => ({ value: String(n), label: String(n) })),
+        onChange: (value) => SettingsUI._setGlobal("toastStackLimit", Number(value), "live")
+      });
       pane.appendChild(
-        buildCollapsibleSection(
-          "Set Link Badges",
-          "setLinkBadges",
-          () => reinjectSetActions()
-        )
+        SettingsUI._group({
+          title: "Notifications",
+          rows: [
+            SettingsUI._fieldRow({
+              label: "Toast duration",
+              hint: durationSpec.hint,
+              control: duration,
+              applies: "live",
+              key: "toastDurationMs"
+            }),
+            SettingsUI._fieldRow({
+              label: "Maximum toasts on screen",
+              hint: limitSpec.hint,
+              control: limit,
+              applies: "live",
+              key: "toastStackLimit"
+            })
+          ]
+        })
       );
+      const keycap = el2("span", "tk-keycap");
+      keycap.innerHTML = '<kbd class="tk-kbd">Ctrl</kbd><kbd class="tk-kbd">K</kbd>';
+      keycap.setAttribute("aria-label", "Control K");
       pane.appendChild(
-        buildCollapsibleSection(
-          "Toolbar Hotlinks",
-          "hotlinks",
-          () => Toolbar.renderCenterContext(),
-          true
-        )
+        SettingsUI._group({
+          title: "Keyboard",
+          rows: [
+            SettingsUI._fieldRow({
+              label: "Command palette",
+              hint: "Opens the toolkit's command palette from any page. Cmd K on a Mac.",
+              control: keycap,
+              search: "shortcut ctrl k"
+            })
+          ]
+        })
       );
       return pane;
     },
-    _buildModulesPane: () => {
-      const pane = document.createElement("div");
-      pane.id = "tk-settings-modules";
-      const sectionTitle = document.createElement("div");
-      sectionTitle.className = "tk-settings-section-title";
-      sectionTitle.textContent = "Modules & Routes";
-      pane.appendChild(sectionTitle);
-      const sortedModules = [...ModuleRegistry].sort(
-        (a, b) => a.name.localeCompare(b.name)
+    _buildToolbarSection: () => {
+      const pane = el2("div", "tk-section-pane");
+      const displayFields = [
+        {
+          key: "toolbarButtonDisplay",
+          label: "Toolbar buttons",
+          hint: "Shortcut buttons in the toolbar.",
+          onUpdate: () => {
+            Toolbar.applyDisplayMode();
+            Toolbar.renderCenterContext();
+            Toolbar.renderPins();
+          }
+        },
+        {
+          key: "pinButtonDisplay",
+          label: "Pinned set buttons",
+          hint: "Buttons in pinned set dropdowns.",
+          onUpdate: () => Toolbar.renderPins()
+        },
+        {
+          key: "setButtonDisplay",
+          label: "Buttons beside set links",
+          hint: "Buttons injected next to set links on pages.",
+          onUpdate: () => reinjectSetActions()
+        }
+      ];
+      pane.appendChild(
+        SettingsUI._group({
+          title: "Button display",
+          rows: displayFields.map(
+            ({ key, label, hint, onUpdate }) => SettingsUI._fieldRow({
+              label,
+              hint,
+              key,
+              applies: "live",
+              search: "icon text both display",
+              control: SettingsUI._segmented({
+                label,
+                options: DISPLAY_MODES,
+                value: Config.global[key] || "both",
+                onChange: (value) => {
+                  Config.global[key] = value;
+                  Log(`Config change: global.${key} = ${value}`, "info");
+                  safely(`${key} update`, onUpdate);
+                  SettingsUI._commit("live");
+                }
+              })
+            })
+          )
+        })
       );
+      const lists = [
+        {
+          title: "Toolbar badges",
+          key: "toolbarBadges",
+          description: "Shortcuts shown in the toolbar for the current set. Drag a row, or focus its grip and press Alt+Up or Alt+Down.",
+          onApply: () => Toolbar.renderCenterContext()
+        },
+        {
+          title: "Set-link badges",
+          key: "setLinkBadges",
+          description: "Badges injected beside set links on pages.",
+          onApply: () => reinjectSetActions()
+        },
+        {
+          title: "Hotlinks",
+          key: "hotlinks",
+          description: "Links in the middle of the toolbar: Top, Bottom, Search and your own.",
+          onApply: () => Toolbar.renderCenterContext(),
+          hotlinks: true
+        }
+      ];
+      lists.forEach((spec) => {
+        const count = SettingsUI._pill({ text: "", tone: "muted" });
+        const list = SettingsUI._buildBadgeList(spec.key, spec.onApply, Boolean(spec.hotlinks), count);
+        const group = SettingsUI._group({ title: spec.title, description: spec.description, rows: [list], aside: count });
+        group.dataset.key = spec.key;
+        pane.appendChild(group);
+      });
+      return pane;
+    },
+    /**
+     * Reorderable list for toolbarBadges, setLinkBadges or hotlinks.
+     *
+     * @param {string} configKey
+     * @param {() => void} onApply live update after a change
+     * @param {boolean} isHotlink
+     * @param {HTMLElement} countPill updated with "N/M shown"
+     */
+    _buildBadgeList: (configKey, onApply, isHotlink, countPill) => {
+      const wrap = el2("div", "tk-badge-list");
+      const live = el2("div", "tk-sr-only");
+      live.setAttribute("aria-live", "polite");
+      const listEl = el2("div", "tk-badge-rows");
+      listEl.setAttribute("role", "list");
+      wrap.append(listEl, live);
+      const getEntries = () => {
+        if (!Array.isArray(Config.global[configKey])) {
+          Config.global[configKey] = clone(DEFAULT_CONFIG.global[configKey]) || [];
+        }
+        return Config.global[configKey];
+      };
+      const renumber = (arr) => {
+        if (isHotlink) arr.forEach((item, i) => {
+          item.placement = i + 1;
+        });
+      };
+      const updateCount = () => {
+        const entries = getEntries();
+        const shown = entries.filter((e) => e.enabled !== false).length;
+        if (countPill) countPill.textContent = `${shown}/${entries.length} shown`;
+      };
+      const flush = () => {
+        updateCount();
+        safely(`${configKey} update`, onApply);
+        SettingsUI._commit("live");
+      };
+      const nameOf = (entry, idx) => isHotlink ? entry.text || entry.id || `Hotlink ${idx + 1}` : BADGES[entry.key]?.title || entry.key;
+      const move = (from, to) => {
+        const arr = getEntries();
+        if (to < 0 || to >= arr.length || from === to) return;
+        const [moved] = arr.splice(from, 1);
+        arr.splice(to, 0, moved);
+        renumber(arr);
+        flush();
+        rebuild();
+        const grip = listEl.querySelectorAll(".tk-badge-grip")[to];
+        grip?.focus();
+        live.textContent = `${nameOf(moved, to)} moved to position ${to + 1} of ${arr.length}.`;
+      };
+      const miniField = (labelText, control) => {
+        const field = el2("label", "tk-mini-field");
+        field.append(el2("span", "tk-mini-label", labelText), control);
+        return field;
+      };
+      const rebuild = () => {
+        listEl.replaceChildren();
+        const entries = getEntries();
+        let lastCluster = null;
+        updateCount();
+        entries.forEach((entry, idx) => {
+          const def = isHotlink ? null : BADGES[entry.key];
+          if (!isHotlink && !def) return;
+          const name = nameOf(entry, idx);
+          const isCustom = isHotlink && !BUILTIN_HOTLINKS.has(entry.id);
+          if (def?.cluster && def.cluster !== lastCluster) {
+            const divider = el2("div", "tk-badge-cluster", CLUSTER_LABELS[def.cluster] || def.cluster);
+            divider.setAttribute("role", "presentation");
+            listEl.appendChild(divider);
+            lastCluster = def.cluster;
+          }
+          const row = el2("div", "tk-badge-row");
+          row.setAttribute("role", "listitem");
+          row.draggable = true;
+          row.classList.toggle("tk-badge-off", entry.enabled === false);
+          row.dataset.search = `${name} ${isHotlink ? entry.url || "" : entry.key}`.toLowerCase();
+          const main = el2("div", "tk-badge-main");
+          const grip = el2("button", "tk-badge-grip");
+          grip.type = "button";
+          grip.innerHTML = "&#8942;&#8942;";
+          grip.setAttribute("aria-label", `Reorder ${name}, position ${idx + 1} of ${entries.length}. Alt+Up or Alt+Down moves it.`);
+          grip.addEventListener("keydown", (e) => {
+            if (!e.altKey) return;
+            if (e.key === "ArrowUp") {
+              e.preventDefault();
+              move(idx, idx - 1);
+            } else if (e.key === "ArrowDown") {
+              e.preventDefault();
+              move(idx, idx + 1);
+            }
+          });
+          const preview = el2("span", `tk-badge-preview ${def ? def.cssClass : "tk-badge-hotlink"}`);
+          preview.innerHTML = icon(def ? def.icon : entry.icon || "bookmarks");
+          preview.setAttribute("aria-hidden", "true");
+          const nameEl = el2("span", "tk-badge-name", name);
+          const code = el2(
+            "span",
+            "tk-badge-code",
+            isHotlink ? entry.url || "" : entry.text !== void 0 && entry.text !== "" ? entry.text : def.text
+          );
+          const toggle = SettingsUI._switch({
+            label: `Show ${name}`,
+            checked: entry.enabled !== false,
+            onChange: (on) => {
+              entry.enabled = on;
+              row.classList.toggle("tk-badge-off", !on);
+              flush();
+            }
+          });
+          const expand = el2("button", "tk-icon-btn tk-badge-expand");
+          expand.type = "button";
+          expand.innerHTML = icon("chevronDown");
+          expand.setAttribute("aria-expanded", "false");
+          expand.setAttribute("aria-label", `Edit ${name}`);
+          main.append(grip, preview, nameEl, code, toggle, expand);
+          if (isCustom) {
+            const remove = el2("button", "tk-icon-btn tk-badge-remove");
+            remove.type = "button";
+            remove.innerHTML = icon("x");
+            remove.setAttribute("aria-label", `Remove ${name}`);
+            remove.addEventListener("click", () => {
+              const arr = getEntries();
+              arr.splice(idx, 1);
+              renumber(arr);
+              flush();
+              rebuild();
+            });
+            main.appendChild(remove);
+          }
+          const details = el2("div", "tk-badge-details");
+          details.hidden = true;
+          details.id = uid("tk-badge-details");
+          expand.setAttribute("aria-controls", details.id);
+          expand.addEventListener("click", () => {
+            const open = details.hidden;
+            details.hidden = !open;
+            expand.setAttribute("aria-expanded", String(open));
+            row.classList.toggle("tk-badge-expanded", open);
+          });
+          const textInput = el2("input", "tk-input tk-input-mono");
+          textInput.type = "text";
+          textInput.value = isHotlink ? entry.text || "" : entry.text !== void 0 ? entry.text : def.text || "";
+          textInput.addEventListener("change", () => {
+            entry.text = textInput.value.trim();
+            code.textContent = isHotlink ? code.textContent : entry.text || def.text;
+            if (isHotlink) nameEl.textContent = entry.text || entry.id;
+            flush();
+          });
+          const urlInput = el2("input", "tk-input tk-input-mono");
+          urlInput.type = "text";
+          if (isHotlink) {
+            urlInput.value = entry.url || "";
+            urlInput.addEventListener("change", () => {
+              entry.url = urlInput.value.trim();
+              code.textContent = entry.url;
+              flush();
+            });
+          } else {
+            urlInput.value = def.getUrl ? def.getUrl("SID", "PARENT") : `${entry.key} (action)`;
+            urlInput.readOnly = true;
+          }
+          const tooltipInput = el2("input", "tk-input");
+          tooltipInput.type = "text";
+          tooltipInput.value = isHotlink ? entry.tooltip || "" : entry.tooltip !== void 0 ? entry.tooltip : def.title || "";
+          tooltipInput.addEventListener("change", () => {
+            entry.tooltip = tooltipInput.value.trim();
+            flush();
+          });
+          const targetSelect = SettingsUI._select({
+            value: entry.target || "inline",
+            options: [
+              { value: "inline", label: "Same tab" },
+              { value: "background", label: "New background tab" }
+            ],
+            onChange: (value) => {
+              entry.target = value;
+              flush();
+            }
+          });
+          details.append(
+            miniField(isHotlink ? "Link text" : "Badge text", textInput),
+            miniField(isHotlink ? "Link URL" : "Badge key / type", urlInput),
+            miniField("Tooltip", tooltipInput),
+            miniField("Opens in", targetSelect)
+          );
+          row.addEventListener("dragstart", (e) => {
+            e.dataTransfer.effectAllowed = "move";
+            e.dataTransfer.setData("text/plain", String(idx));
+            setTimeout(() => row.classList.add("tk-badge-dragging"), 0);
+          });
+          row.addEventListener("dragend", () => {
+            row.classList.remove("tk-badge-dragging");
+            listEl.querySelectorAll(".tk-badge-drop").forEach((r) => r.classList.remove("tk-badge-drop"));
+          });
+          row.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
+            listEl.querySelectorAll(".tk-badge-drop").forEach((r) => r.classList.remove("tk-badge-drop"));
+            row.classList.add("tk-badge-drop");
+          });
+          row.addEventListener("dragleave", () => row.classList.remove("tk-badge-drop"));
+          row.addEventListener("drop", (e) => {
+            e.preventDefault();
+            row.classList.remove("tk-badge-drop");
+            const srcIdx = parseInt(e.dataTransfer.getData("text/plain"), 10);
+            if (Number.isNaN(srcIdx)) return;
+            move(srcIdx, idx);
+          });
+          row.append(main, details);
+          listEl.appendChild(row);
+        });
+        if (isHotlink) {
+          const addBtn = el2("button", "tk-btn tk-badge-add");
+          addBtn.type = "button";
+          addBtn.innerHTML = `${icon("plus")}<span>Add custom hotlink</span>`;
+          addBtn.addEventListener("click", () => {
+            const arr = getEntries();
+            arr.push({
+              id: `custom_${Date.now()}`,
+              text: "Link",
+              url: "/",
+              tooltip: "Custom link",
+              placement: arr.length + 1,
+              enabled: true,
+              target: "inline"
+            });
+            flush();
+            rebuild();
+          });
+          listEl.appendChild(addBtn);
+        }
+      };
+      rebuild();
+      return wrap;
+    },
+    _buildQuickLinksSection: () => {
+      const pane = el2("div", "tk-section-pane");
+      const textRow = (label, key, hint, options = {}) => SettingsUI._fieldRow({
+        label,
+        hint,
+        key,
+        applies: "reload",
+        control: SettingsUI._textInput({ key, ...options })
+      });
+      pane.appendChild(
+        SettingsUI._group({
+          title: "Templates",
+          rows: [
+            textRow("Friendly copy template", "cardFormatterTemplate", TOKEN_HINT, {
+              fallback: DEFAULT_CONFIG.global.cardFormatterTemplate
+            }),
+            textRow("TSV copy template", "cardFormatterTSVTemplate", `${TOKEN_HINT}. \\t separates columns.`, {
+              fallback: DEFAULT_CONFIG.global.cardFormatterTSVTemplate,
+              trim: false
+            }),
+            textRow("Ignored tags", "cardFormatterIgnoredTags", "Comma-separated tags left out of the copy, e.g. ASR, LL, TC, CL.", {
+              fallback: DEFAULT_CONFIG.global.cardFormatterIgnoredTags
+            }),
+            textRow("Tag separator", "cardFormatterTagSeparator", "Between tags in the copy. Blank means one space.", {
+              trim: false
+            }),
+            textRow("Tag replacements", "cardFormatterTagReplacer", "Comma-separated pairs, e.g. AU: AUTO, TC: CL. The left tag is replaced by the right.", {})
+          ]
+        })
+      );
+      const outputMode = SettingsUI._select({
+        value: Config.global.cardFormatterOutputMode || "popover",
+        options: [
+          { value: "popover", label: "Floating popover" },
+          { value: "inline", label: "Inline buttons" },
+          { value: "clipboard", label: "Copy to clipboard" }
+        ],
+        onChange: (value) => SettingsUI._setGlobal("cardFormatterOutputMode", value, "reload")
+      });
+      const linkTarget = SettingsUI._select({
+        value: Config.global.cardFormatterLinkTarget || "background",
+        options: [
+          { value: "background", label: "New tab in the background" },
+          { value: "focus", label: "New tab, switch to it" }
+        ],
+        onChange: (value) => SettingsUI._setGlobal("cardFormatterLinkTarget", value, "reload")
+      });
+      pane.appendChild(
+        SettingsUI._group({
+          title: "Output",
+          rows: [
+            SettingsUI._fieldRow({
+              label: "Output mode",
+              hint: "Copy to clipboard is only offered when Copy is the only button shown. With other buttons on, the popover is used.",
+              control: outputMode,
+              applies: "reload",
+              key: "cardFormatterOutputMode"
+            }),
+            SettingsUI._fieldRow({
+              label: "Search links open in",
+              hint: "For Baseball Reference, Card Ladder and Google.",
+              control: linkTarget,
+              applies: "reload",
+              key: "cardFormatterLinkTarget"
+            }),
+            ...SettingsUI._rangeSpecsFor("quicklinks").map((spec) => SettingsUI._rangeField(spec))
+          ]
+        })
+      );
+      const sheetsGroup = SettingsUI._group({
+        title: "Google Sheets",
+        description: "Where Send to Google Sheet appends rows.",
+        rows: [
+          textRow("Sheet ID", "cardFormatterGoogleSheetId", "The sheet ID or the full Google Sheets URL."),
+          textRow("Worksheet name", "cardFormatterGoogleSheetWorksheet", "The tab rows are appended to.", {
+            fallback: DEFAULT_CONFIG.global.cardFormatterGoogleSheetWorksheet
+          }),
+          textRow("Apps Script web app URL", "cardFormatterGoogleSheetWebAppUrl", "The deployed endpoint, ending in /exec.")
+        ]
+      });
+      const switches = {};
+      const updateOutputModeState = () => {
+        const on = (key) => switches[key]?.getAttribute("aria-checked") === "true";
+        const hasSearch = on("cardFormatterShowBRef") || on("cardFormatterShowCardLadder") || on("cardFormatterShowGoogle");
+        const clipboardOption = outputMode.querySelector('option[value="clipboard"]');
+        if (hasSearch || on("cardFormatterShowTSV") || on("cardFormatterShowGoogleSheet")) {
+          outputMode.disabled = false;
+          if (clipboardOption) clipboardOption.disabled = true;
+          if (Config.global.cardFormatterOutputMode === "clipboard") {
+            Config.global.cardFormatterOutputMode = "popover";
+            outputMode.value = "popover";
+            Log("Config change: global.cardFormatterOutputMode = popover (clipboard invalid for active actions)", "info");
+          }
+        } else if (on("cardFormatterShowCopy")) {
+          outputMode.disabled = false;
+          if (clipboardOption) clipboardOption.disabled = false;
+        } else {
+          if (clipboardOption) clipboardOption.disabled = false;
+          outputMode.value = "clipboard";
+          outputMode.disabled = true;
+          if (Config.global.cardFormatterOutputMode !== "clipboard") {
+            Config.global.cardFormatterOutputMode = "clipboard";
+          }
+        }
+        sheetsGroup.classList.toggle("tk-cond-hidden", !on("cardFormatterShowGoogleSheet"));
+      };
+      const buttonSpecs = [
+        ["cardFormatterShowCopy", "Copy", "The friendly copy button.", true],
+        ["cardFormatterShowTSV", "TSV copy", "Copies a tab-separated row.", true],
+        ["cardFormatterShowGoogleSheet", "Send to Google Sheets", "Appends a row to the sheet below.", false],
+        ["cardFormatterShowBRef", "Baseball Reference", "Searches the player.", true],
+        ["cardFormatterShowCardLadder", "Card Ladder", "Searches the card.", true],
+        ["cardFormatterShowGoogle", "Google", "Searches the card.", true]
+      ];
+      const buttonRows = buttonSpecs.map(([key, label, hint, defaultOn]) => {
+        const checked = defaultOn ? Config.global[key] !== false : Boolean(Config.global[key]);
+        const control = SettingsUI._switch({
+          label,
+          checked,
+          onChange: (on) => {
+            Config.global[key] = on;
+            Log(`Config change: global.${key} = ${on}`, "info");
+            updateOutputModeState();
+            SettingsUI._commit("reload");
+          }
+        });
+        switches[key] = control;
+        return SettingsUI._fieldRow({ label, hint, control, applies: "reload", key, search: "button show" });
+      });
+      pane.appendChild(SettingsUI._group({ title: "Buttons shown", rows: buttonRows }));
+      pane.appendChild(sheetsGroup);
+      updateOutputModeState();
+      return pane;
+    },
+    _buildModulesPane: () => {
+      const pane = el2("div", "tk-modules-pane");
+      pane.id = "tk-settings-modules";
+      const activeIds = /* @__PURE__ */ new Set();
+      safely("resolveModules", () => resolveModules().forEach((m) => activeIds.add(m.id)));
+      const sortedModules = [...ModuleRegistry].sort((a, b) => a.name.localeCompare(b.name)).filter((mod) => Config.modules[mod.id]);
+      const filterBar = el2("div", "tk-modules-filter");
+      const rows = [];
+      let filter = "all";
+      const counts = () => ({
+        all: sortedModules.length,
+        active: sortedModules.filter((m) => activeIds.has(m.id)).length,
+        off: sortedModules.filter((m) => !Config.modules[m.id].enabled).length
+      });
+      const filterOptions = () => {
+        const c = counts();
+        return [
+          { value: "all", label: `All (${c.all})` },
+          { value: "active", label: `On this page (${c.active})` },
+          { value: "off", label: `Off (${c.off})` }
+        ];
+      };
+      const applyFilter2 = () => {
+        rows.forEach(({ mod, row }) => {
+          const show2 = filter === "all" || filter === "active" && activeIds.has(mod.id) || filter === "off" && !Config.modules[mod.id].enabled;
+          row.classList.toggle("tk-filter-hidden", !show2);
+        });
+      };
+      const renderFilter = () => {
+        const control = SettingsUI._segmented({
+          label: "Show modules",
+          options: filterOptions(),
+          value: filter,
+          onChange: (value) => {
+            filter = value;
+            applyFilter2();
+          }
+        });
+        filterBar.replaceChildren(control);
+      };
+      renderFilter();
+      pane.appendChild(filterBar);
+      const list = el2("div", "tk-modules-list");
       sortedModules.forEach((mod) => {
         const cfg = Config.modules[mod.id];
-        if (!cfg) return;
-        const row = document.createElement("div");
-        row.className = "tk-settings-module-row tk-accordion-item";
-        const header = document.createElement("div");
-        header.className = "tk-accordion-header";
-        const headerLeft = document.createElement("div");
-        headerLeft.className = "tk-accordion-header-left";
-        const label = document.createElement("label");
-        label.className = "tk-module-label";
-        const checkbox = document.createElement("input");
-        checkbox.type = "checkbox";
-        checkbox.checked = !!cfg.enabled;
-        checkbox.title = "Enable or disable this module on matching pages.";
-        checkbox.addEventListener("click", (e) => {
-          e.stopPropagation();
+        const row = el2("div", "tk-settings-module-row tk-accordion-item");
+        row.dataset.search = `${mod.name} ${mod.description || ""}`.toLowerCase();
+        row.dataset.module = mod.id;
+        const header = el2("div", "tk-accordion-header");
+        const toggle = SettingsUI._switch({
+          label: `Turn ${mod.name} on or off`,
+          checked: Boolean(cfg.enabled),
+          onChange: (on) => {
+            cfg.enabled = on;
+            Log(`Config change: module '${mod.id}' enabled = ${on}`, "info");
+            SettingsUI._commit("reload");
+            SettingsUI._updateModulesBadge();
+            renderFilter();
+            applyFilter2();
+          }
         });
-        checkbox.addEventListener("change", () => {
-          cfg.enabled = checkbox.checked;
-          Log(
-            `Config change: module '${mod.id}' enabled = ${cfg.enabled}`,
-            "info"
-          );
-          SettingsUI._persist();
-        });
-        const nameSpan = document.createElement("span");
-        nameSpan.className = "tk-module-name";
-        nameSpan.textContent = mod.name;
-        label.appendChild(checkbox);
-        label.appendChild(nameSpan);
-        const desc = document.createElement("div");
-        desc.className = "tk-settings-module-desc";
-        desc.textContent = mod.description;
-        headerLeft.appendChild(label);
-        headerLeft.appendChild(desc);
-        header.appendChild(headerLeft);
-        const toggleBtn = document.createElement("button");
+        const headerLeft = el2("div", "tk-accordion-header-left");
+        const nameLine = el2("div", "tk-module-title");
+        nameLine.appendChild(el2("span", "tk-module-name", mod.name));
+        if (activeIds.has(mod.id)) nameLine.appendChild(SettingsUI._pill({ text: "Active on this page", tone: "green" }));
+        const desc = el2("div", "tk-settings-module-desc", mod.description || "");
+        desc.title = mod.description || "";
+        headerLeft.append(nameLine, desc);
+        const routeCount = (cfg.urlMatch || []).length;
+        const meta = el2(
+          "span",
+          "tk-module-meta",
+          routeCount === 0 ? "All pages" : `${routeCount} ${routeCount === 1 ? "route" : "routes"}`
+        );
+        const toggleBtn = el2("button", "tk-accordion-toggle-btn");
         toggleBtn.type = "button";
-        toggleBtn.className = "tk-accordion-toggle-btn";
         toggleBtn.setAttribute("aria-expanded", "false");
-        toggleBtn.setAttribute("aria-label", `Expand routes for ${mod.name}`);
-        toggleBtn.title = "Expand route patterns";
+        toggleBtn.setAttribute("aria-label", `Show details for ${mod.name}`);
         toggleBtn.innerHTML = icon("chevronDown");
-        header.appendChild(toggleBtn);
+        header.append(toggle, headerLeft, meta, toggleBtn);
         row.appendChild(header);
-        const body = document.createElement("div");
-        body.className = "tk-accordion-body";
+        const body = el2("div", "tk-accordion-body");
         body.style.display = "none";
-        if (mod.actionLabels && Object.keys(mod.actionLabels).length > 0) {
-          const actionsWrap = document.createElement("div");
-          actionsWrap.className = "tk-settings-actions";
-          Object.keys(mod.actionLabels).forEach((actionKey) => {
-            const actionLabel = document.createElement("label");
-            const actionCheckbox = document.createElement("input");
-            actionCheckbox.type = "checkbox";
-            actionCheckbox.checked = !!cfg.actions[actionKey];
-            actionCheckbox.title = "Toggle this sub-feature independently of the module itself.";
-            actionCheckbox.addEventListener("change", () => {
-              cfg.actions[actionKey] = actionCheckbox.checked;
-              Log(
-                `Config change: module '${mod.id}' action '${actionKey}' = ${actionCheckbox.checked}`,
-                "info"
-              );
-              SettingsUI._persist();
+        body.id = uid("tk-module-body");
+        toggleBtn.setAttribute("aria-controls", body.id);
+        const actionKeys = Object.keys(mod.actionLabels || {});
+        if (actionKeys.length > 0) {
+          const actionsWrap = el2("div", "tk-settings-actions");
+          actionsWrap.appendChild(el2("div", "tk-subhead", "Features"));
+          actionKeys.forEach((actionKey) => {
+            const line2 = el2("div", "tk-action-row");
+            const actionSwitch = SettingsUI._switch({
+              label: mod.actionLabels[actionKey],
+              checked: Boolean(cfg.actions?.[actionKey]),
+              onChange: (on) => {
+                cfg.actions = cfg.actions || {};
+                cfg.actions[actionKey] = on;
+                Log(`Config change: module '${mod.id}' action '${actionKey}' = ${on}`, "info");
+                SettingsUI._commit("reload");
+              }
             });
-            const actionText = document.createElement("span");
-            actionText.textContent = mod.actionLabels[actionKey];
-            actionLabel.appendChild(actionCheckbox);
-            actionLabel.appendChild(actionText);
-            actionsWrap.appendChild(actionLabel);
+            line2.append(actionSwitch, el2("span", "", mod.actionLabels[actionKey]));
+            actionsWrap.appendChild(line2);
           });
           body.appendChild(actionsWrap);
         }
-        body.appendChild(SettingsUI._buildRouteEditor(mod, cfg));
-        row.appendChild(body);
-        const toggleAccordion = (e) => {
-          if (e.target.tagName === "INPUT" || e.target.closest("label.tk-module-label")) {
-            return;
+        const routesWrap = el2("div", "tk-module-routes");
+        routesWrap.appendChild(el2("div", "tk-subhead", "Routes"));
+        const patterns = cfg.urlMatch || [];
+        if (patterns.length === 0) {
+          routesWrap.appendChild(el2("div", "tk-settings-hint", "No patterns: runs wherever its own checks pass."));
+        } else {
+          const ul = el2("ul", "tk-route-preview");
+          patterns.slice(0, 4).forEach((r) => {
+            const li = el2("li");
+            li.appendChild(el2("code", "", `${r.exclude ? "not " : ""}${r.pattern}`));
+            ul.appendChild(li);
+          });
+          if (patterns.length > 4) ul.appendChild(el2("li", "tk-settings-hint", `and ${patterns.length - 4} more`));
+          routesWrap.appendChild(ul);
+        }
+        const editLink = el2("button", "tk-link-btn", "Edit in Developer › Routes");
+        editLink.type = "button";
+        editLink.addEventListener("click", () => {
+          if (!SettingsUI._sections.routes) return;
+          SettingsUI._showSection("routes", { focus: true });
+          const select = document.getElementById("tk-routes-filter");
+          if (select) {
+            select.value = mod.id;
+            select.dispatchEvent(new Event("change"));
           }
+        });
+        routesWrap.appendChild(editLink);
+        body.appendChild(routesWrap);
+        row.appendChild(body);
+        header.addEventListener("click", (e) => {
+          if (e.target.closest(".tk-switch")) return;
           const isOpen2 = body.style.display !== "none";
           body.style.display = isOpen2 ? "none" : "block";
           toggleBtn.setAttribute("aria-expanded", String(!isOpen2));
           row.classList.toggle("tk-accordion-open", !isOpen2);
-        };
-        header.addEventListener("click", toggleAccordion);
-        pane.appendChild(row);
+        });
+        rows.push({ mod, row });
+        list.appendChild(row);
       });
+      pane.appendChild(list);
+      return pane;
+    },
+    /** Sidebar badge on Modules: enabled / total. */
+    _updateModulesBadge: () => {
+      const badge = document.getElementById("tk-nav-badge-modules");
+      if (!badge) return;
+      const ids = ModuleRegistry.map((m) => m.id).filter((id) => Config.modules[id]);
+      const enabled = ids.filter((id) => Config.modules[id].enabled).length;
+      badge.textContent = `${enabled}/${ids.length}`;
+      badge.setAttribute("aria-label", `${enabled} of ${ids.length} on`);
+    },
+    _buildNetworkSection: () => {
+      const pane = el2("div", "tk-section-pane");
+      const presetIds = ["polite", "balanced", "fast", "custom"];
+      const cards = el2("div", "tk-preset-cards");
+      cards.setAttribute("role", "radiogroup");
+      cards.setAttribute("aria-label", "Request pacing preset");
+      const notice = el2("p", "tk-notice");
+      notice.setAttribute("role", "status");
+      const customBody = el2("div", "tk-custom-body");
+      customBody.id = "tk-network-custom";
+      const customToggle = el2("button", "tk-disclosure");
+      customToggle.type = "button";
+      customToggle.setAttribute("aria-controls", customBody.id);
+      customToggle.innerHTML = `${icon("chevronDown")}<span>Custom values</span>`;
+      const setCustomOpen = (open) => {
+        customToggle.setAttribute("aria-expanded", String(open));
+        customBody.classList.toggle("tk-collapsed", !open);
+      };
+      customToggle.addEventListener(
+        "click",
+        () => setCustomOpen(customToggle.getAttribute("aria-expanded") !== "true")
+      );
+      const cardEls = presetIds.map((id) => {
+        const card = el2("button", "tk-preset-card");
+        card.type = "button";
+        card.setAttribute("role", "radio");
+        card.dataset.preset = id;
+        card.appendChild(el2("span", "tk-preset-name", PACING_PRESET_LABELS[id]));
+        const values = PACING_PRESETS[id];
+        card.appendChild(
+          el2(
+            "span",
+            "tk-preset-detail",
+            values ? `${formatSeconds(values.exportBaseDelayMs)} apart, ${formatSeconds(values.exportJitterMaxMs)} jitter` : "Your own values"
+          )
+        );
+        card.addEventListener("click", () => {
+          if (!values) {
+            setCustomOpen(true);
+            customBody.querySelector("input")?.focus();
+            return;
+          }
+          PACING_KEYS.forEach((key) => {
+            Config.global[key] = values[key];
+            SettingsUI._rangeRefs[key]?.show(values[key]);
+          });
+          syncExportConfig();
+          Log(`Config change: pacing preset '${id}' applied`, "info");
+          SettingsUI._commit("reload");
+          refresh();
+        });
+        card.addEventListener("keydown", (e) => {
+          const idx = presetIds.indexOf(id);
+          let next = null;
+          if (e.key === "ArrowRight" || e.key === "ArrowDown") next = cardEls[(idx + 1) % cardEls.length];
+          else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = cardEls[(idx - 1 + cardEls.length) % cardEls.length];
+          if (!next) return;
+          e.preventDefault();
+          next.focus();
+        });
+        cards.appendChild(card);
+        return card;
+      });
+      const refresh = () => {
+        const preset = detectPacingPreset(Config.global);
+        cardEls.forEach((card) => {
+          const on = card.dataset.preset === preset;
+          card.setAttribute("aria-checked", String(on));
+          card.tabIndex = on ? 0 : -1;
+        });
+        if (preset === "custom") {
+          const key = firstCustomPacingKey(Config.global);
+          const spec = SettingsUI._fieldSpec(key);
+          notice.textContent = `Custom because ${sentenceCase(spec.label)} is ${formatSeconds(Config.global[key])}. Choose a preset to reset these four values.`;
+          notice.hidden = false;
+          setCustomOpen(true);
+        } else {
+          notice.hidden = true;
+        }
+      };
+      SettingsUI._pacingRefresh = refresh;
+      const presetRow = el2("div", "tk-preset-wrap");
+      presetRow.dataset.search = "pacing preset polite balanced fast custom request spacing";
+      presetRow.append(cards, notice);
+      pane.appendChild(
+        SettingsUI._group({
+          title: "Request pacing",
+          description: "How far apart export requests are spaced. Slower is kinder to the site; strain penalties still add on top.",
+          rows: [presetRow]
+        })
+      );
+      const groupDefs = GLOBAL_SECTIONS.filter((g) => g.fields.some((f) => f.section === "network"));
+      const labels = { pacing: "Pacing", retry: "Retry & safety", cache: "Cache" };
+      const panes = groupDefs.map((g) => {
+        const fields = g.fields.filter((f) => f.section === "network");
+        const groupPane = el2("div", "tk-seg-pane");
+        groupPane.dataset.group = g.id;
+        groupPane.appendChild(
+          SettingsUI._group({
+            title: g.title,
+            description: g.description,
+            rows: fields.map((spec) => SettingsUI._rangeField(spec))
+          })
+        );
+        return { id: g.id, label: `${labels[g.id] || g.title} (${fields.length})`, pane: groupPane };
+      });
+      const showPane = (id) => panes.forEach((p) => p.pane.classList.toggle("tk-pane-inactive", p.id !== id));
+      const switcher = SettingsUI._segmented({
+        label: "Custom value group",
+        options: panes.map((p) => ({ value: p.id, label: p.label })),
+        value: panes[0]?.id,
+        onChange: showPane
+      });
+      customBody.appendChild(switcher);
+      panes.forEach((p) => customBody.appendChild(p.pane));
+      showPane(panes[0]?.id);
+      setCustomOpen(false);
+      pane.append(customToggle, customBody);
+      const cacheSummary = el2("p", "tk-settings-hint");
+      const refreshCache = () => {
+        const { sets, rows } = stats(Config.global.exportCacheTtlHours);
+        cacheSummary.textContent = sets === 0 ? "Nothing cached. Finished exports are kept for the cache lifetime and reused." : `${sets} set(s), ${rows} row(s) stored. Exporting any of them again makes no requests.`;
+      };
+      safely("cache stats", refreshCache);
+      const purge = createBtn("tk-cache-purge", "Clear cache", () => {
+        clear();
+        safely("cache stats", refreshCache);
+        showToast({ message: "Export cache cleared.", variant: "success" });
+      });
+      purge.classList.add("tk-btn");
+      const cacheRow = el2("div", "tk-cache-row");
+      cacheRow.dataset.search = "export cache clear purge stored";
+      cacheRow.append(cacheSummary, purge);
+      pane.appendChild(
+        SettingsUI._group({
+          title: "Export cache",
+          description: "Clearing takes effect at once. The lifetime is under Custom values › Cache.",
+          rows: [cacheRow]
+        })
+      );
+      refresh();
+      return pane;
+    },
+    _buildBackupSection: () => {
+      const pane = el2("div", "tk-section-pane");
+      const exportBtn = createBtn("tk-xml-export", "Export XML", () => {
+        try {
+          const xml = configToXml(Config);
+          const blob = new Blob([xml], { type: "application/xml;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `sctoolkit-settings-v${Config.schemaVersion || DEFAULT_CONFIG.schemaVersion}.xml`;
+          a.click();
+          URL.revokeObjectURL(url);
+          showToast({ variant: "success", message: "Settings exported to XML." });
+        } catch (err) {
+          showToast({ variant: "error", message: `XML export failed: ${err.message}` });
+        }
+      });
+      exportBtn.classList.add("tk-btn");
+      const fileInput = document.createElement("input");
+      fileInput.type = "file";
+      fileInput.accept = ".xml,text/xml,application/xml";
+      fileInput.hidden = true;
+      fileInput.addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const xmlText = await file.text();
+          const imported = xmlToConfig(xmlText);
+          Config.schemaVersion = imported.schemaVersion;
+          Config.global = imported.global;
+          Config.modules = imported.modules;
+          syncExportConfig();
+          applyTheme();
+          SettingsStore.save(Config);
+          Log("Settings successfully imported from XML file.", "info");
+          SettingsUI._saveState = "reload";
+          SettingsUI._renderSaveState();
+          showToast({ message: "Settings imported. Reloading the page…", variant: "success" });
+          setTimeout(() => window.location.reload(), 1e3);
+        } catch (err) {
+          showToast({ message: `Import failed: ${err.message}`, variant: "error" });
+        }
+        fileInput.value = "";
+      });
+      const importBtn = createBtn("tk-xml-import", "Import XML", () => {
+        fileInput.value = "";
+        fileInput.click();
+      });
+      importBtn.classList.add("tk-btn");
+      const buttons = el2("div", "tk-button-row");
+      buttons.dataset.search = "xml export import backup restore file";
+      buttons.append(exportBtn, importBtn, fileInput);
+      pane.appendChild(
+        SettingsUI._group({
+          title: "XML file",
+          description: "Includes every global setting (badges, hotlinks and quick links too), each module's on/off state and features, and all route rules. Importing replaces them all and reloads the page.",
+          rows: [buttons]
+        })
+      );
+      const help = el2("p", "tk-settings-hint tk-help");
+      help.id = "tk-settings-help";
+      help.append(`Version ${SettingsUI._version()}. Documentation and issue tracker: `);
+      const link = el2("a", "", "github.com/djntechnic/SCToolkit");
+      link.href = "https://github.com/djntechnic/SCToolkit";
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      help.appendChild(link);
+      pane.appendChild(help);
+      return pane;
+    },
+    // --- Developer sections ----------------------------------------------------
+    _buildRoutesSection: () => {
+      const pane = el2("div", "tk-section-pane");
+      const sorted = [...ModuleRegistry].sort((a, b) => a.name.localeCompare(b.name)).filter((mod) => Config.modules[mod.id]);
+      const filter = SettingsUI._select({
+        value: "all",
+        options: [{ value: "all", label: "All modules" }, ...sorted.map((m) => ({ value: m.id, label: m.name }))],
+        onChange: (value) => {
+          groups.forEach(({ id, group }) => group.classList.toggle("tk-filter-hidden", value !== "all" && value !== id));
+        }
+      });
+      filter.id = "tk-routes-filter";
+      filter.setAttribute("aria-label", "Show routes for");
+      const bar = el2("div", "tk-routes-filter");
+      bar.appendChild(filter);
+      pane.appendChild(bar);
+      const groups = sorted.map((mod) => {
+        const cfg = Config.modules[mod.id];
+        const editor = SettingsUI._buildRouteEditor(mod, cfg);
+        editor.dataset.search = `${mod.name} ${(cfg.urlMatch || []).map((r) => r.pattern).join(" ")}`.toLowerCase();
+        const group = SettingsUI._group({ title: mod.name, rows: [editor] });
+        group.dataset.module = mod.id;
+        pane.appendChild(group);
+        return { id: mod.id, group };
+      });
+      return pane;
+    },
+    _buildLoggingSection: () => {
+      const pane = el2("div", "tk-section-pane");
+      const level = SettingsUI._segmented({
+        label: "Console log level",
+        options: ["debug", "info", "warn", "error"].map((lvl) => ({
+          value: lvl,
+          label: lvl.charAt(0).toUpperCase() + lvl.slice(1)
+        })),
+        value: Config.global.logLevel || "info",
+        onChange: (value) => {
+          Config.global.logLevel = value;
+          RuntimeSettings.logLevel = value;
+          Log(`Config change: global.logLevel = ${value}`, "info");
+          SettingsUI._commit("live");
+        }
+      });
+      const timezone = SettingsUI._select({
+        value: Config.global.timezone || "auto",
+        options: [
+          { value: "auto", label: "Auto (this browser)" },
+          { value: "America/Chicago", label: "US Central (America/Chicago)" },
+          { value: "America/New_York", label: "US Eastern (America/New_York)" },
+          { value: "America/Denver", label: "US Mountain (America/Denver)" },
+          { value: "America/Los_Angeles", label: "US Pacific (America/Los_Angeles)" },
+          { value: "UTC", label: "UTC" }
+        ],
+        onChange: (value) => {
+          Config.global.timezone = value;
+          RuntimeSettings.timezone = value;
+          Log(`Config change: global.timezone = ${value}`, "info");
+          SettingsUI._commit("live");
+        }
+      });
+      const format = el2("input", "tk-input tk-input-mono");
+      format.type = "text";
+      format.value = Config.global.timestampFormat || DEFAULT_CONFIG.global.timestampFormat;
+      format.addEventListener("change", () => {
+        const value = format.value.trim() || DEFAULT_CONFIG.global.timestampFormat;
+        format.value = value;
+        Config.global.timestampFormat = value;
+        RuntimeSettings.timestampFormat = value;
+        Log(`Config change: global.timestampFormat = ${value}`, "info");
+        SettingsUI._commit("live");
+      });
+      pane.appendChild(
+        SettingsUI._group({
+          title: "Console",
+          rows: [
+            SettingsUI._fieldRow({
+              label: "Console log level",
+              hint: "Debug shows everything; Error shows only failures. Applies at once.",
+              control: level,
+              applies: "live",
+              key: "logLevel",
+              search: "debug info warn error"
+            }),
+            SettingsUI._fieldRow({
+              label: "Log timezone",
+              hint: "Auto uses this browser's timezone, falling back to US Central.",
+              control: timezone,
+              applies: "live",
+              key: "timezone"
+            }),
+            SettingsUI._fieldRow({
+              label: "Log timestamp format",
+              hint: "Tokens: YYYY, YY, MM, DD, HH, hh, mm, ss, SSS, A, TZ. Blank restores HH:mm:ss.SSS TZ.",
+              control: format,
+              applies: "live",
+              key: "timestampFormat"
+            })
+          ]
+        })
+      );
+      return pane;
+    },
+    _buildPerfSection: () => {
+      const pane = el2("div", "tk-section-pane");
+      pane.appendChild(
+        SettingsUI._group({
+          title: "Timing and batching",
+          description: "Tuning for slow machines or very large pages.",
+          rows: SettingsUI._rangeSpecsFor("perf").map((spec) => SettingsUI._rangeField(spec))
+        })
+      );
+      return pane;
+    },
+    /** Page facts as [label, value] pairs, shared by the pane and Copy report. */
+    _diagnosticFacts: () => {
+      const active = [];
+      safely("resolveModules", () => resolveModules().forEach((m) => active.push(m.name)));
+      const lastBlock = getValue(BLOCK_TS_KEY, 0);
+      const routes = Object.keys(Routes).filter((key) => {
+        try {
+          return Routes[key]();
+        } catch {
+          return false;
+        }
+      });
+      const capital = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
+      const resolved = document.documentElement.getAttribute("data-sctk-theme") || "";
+      return [
+        ["Version", SettingsUI._version()],
+        ["URL", window.location.pathname + window.location.search],
+        ["Matched routes", routes.length ? routes.join(", ") : "none"],
+        ["Active modules", active.length ? `${active.length}: ${active.join(", ")}` : "none on this page"],
+        ["Last block detected", lastBlock ? new Date(lastBlock).toLocaleString() : "never"],
+        [
+          "Theme",
+          `${capital(Config.global.theme || "auto")}${resolved ? ` (showing ${capital(resolved)})` : ""}`
+        ]
+      ];
+    },
+    /**
+     * What the script currently thinks about this page.
+     *
+     * Contract-check results, active-module resolution and the block timestamp
+     * otherwise only reach the console, so "the filter didn't appear" could not
+     * be told apart from "the module never ran".
+     */
+    _buildDiagnosticsPane: () => {
+      const pane = el2("div", "tk-section-pane");
+      pane.id = "tk-settings-diagnostics";
+      const facts = SettingsUI._diagnosticFacts();
+      const table = el2("dl", "tk-diag-list");
+      facts.forEach(([label, value]) => table.append(el2("dt", "", label), el2("dd", "", value)));
+      const factsWrap = el2("div", "tk-diag-facts");
+      factsWrap.dataset.search = "version url routes active modules block theme";
+      factsWrap.appendChild(table);
+      pane.appendChild(SettingsUI._group({ title: "This page", rows: [factsWrap] }));
+      const tests = DiagnosticTests.run();
+      const passed = tests.filter((t) => t.pass).length;
+      const failed = tests.length - passed;
+      const testList = el2("ul", "tk-contract-list");
+      testList.dataset.search = "self-test pass fail";
+      tests.forEach(({ name, pass, detail }) => {
+        const item = el2("li", pass ? "ok" : "bad");
+        item.innerHTML = icon(pass ? "check" : "x");
+        item.append(` ${pass ? "PASS" : "FAIL"} · ${name} · ${detail}`);
+        testList.appendChild(item);
+      });
+      pane.appendChild(
+        SettingsUI._group({
+          title: "Self-tests",
+          rows: [testList],
+          aside: SettingsUI._pill(
+            failed === 0 ? { text: `${passed} / ${tests.length} passed`, tone: "green" } : { text: `${failed} failed`, tone: "red" }
+          )
+        })
+      );
+      const checks = getContractResults();
+      const missing = checks.filter((c) => !c.ok).length;
+      const checkRows = [];
+      if (checks.length === 0) {
+        const none = el2("p", "tk-settings-hint", "No checks ran: no modules are active on this page.");
+        none.dataset.search = "contract checks";
+        checkRows.push(none);
+      } else {
+        const list = el2("ul", "tk-contract-list");
+        list.dataset.search = "contract checks selector missing";
+        checks.forEach(({ moduleId, label, ok }) => {
+          const item = el2("li", ok ? "ok" : "bad");
+          item.innerHTML = icon(ok ? "check" : "x");
+          item.append(` ${ok ? "OK" : "MISSING"} · ${moduleId} · ${label}`);
+          list.appendChild(item);
+        });
+        checkRows.push(list);
+        if (missing > 0) {
+          checkRows.push(
+            el2(
+              "p",
+              "tk-settings-hint",
+              `${missing} check(s) failed. If a feature is missing, this is why. Please open a selector-drift issue and paste the report.`
+            )
+          );
+        }
+      }
+      pane.appendChild(
+        SettingsUI._group({
+          title: "Page contract checks",
+          rows: checkRows,
+          aside: checks.length === 0 ? void 0 : SettingsUI._pill(missing === 0 ? { text: "All present", tone: "green" } : { text: `${missing} missing`, tone: "red" })
+        })
+      );
+      const report = [
+        "SCToolkit diagnostics report",
+        ...facts.map(([label, value]) => `${label}: ${value}`),
+        "",
+        `Self-tests: ${passed} / ${tests.length} passed`,
+        ...tests.map(({ name, pass, detail }) => `${pass ? "PASS" : "FAIL"} · ${name} · ${detail}`),
+        "",
+        `Page contract checks: ${checks.length === 0 ? "none ran" : `${missing} missing of ${checks.length}`}`,
+        ...checks.map(({ moduleId, label, ok }) => `${ok ? "OK" : "MISSING"} · ${moduleId} · ${label}`)
+      ].join("\n");
+      const copyBtn = el2("button", "tk-btn tk-btn-primary", "Copy report");
+      copyBtn.type = "button";
+      copyBtn.id = "tk-diag-copy";
+      const fallback = el2("textarea", "tk-tester-textarea tk-report-fallback");
+      fallback.readOnly = true;
+      fallback.hidden = true;
+      fallback.value = report;
+      fallback.setAttribute("aria-label", "Diagnostics report");
+      const showFallback = () => {
+        fallback.hidden = false;
+        fallback.focus();
+        fallback.select();
+      };
+      copyBtn.addEventListener("click", async () => {
+        const clipboard = window.navigator?.clipboard;
+        if (!clipboard?.writeText) {
+          showFallback();
+          return;
+        }
+        try {
+          await clipboard.writeText(report);
+          copyBtn.textContent = "Copied";
+          setTimeout(() => {
+            copyBtn.textContent = "Copy report";
+          }, COPIED_LABEL_MS);
+        } catch {
+          showFallback();
+        }
+      });
+      const copyRow = el2("div", "tk-copy-row");
+      copyRow.dataset.search = "copy report clipboard";
+      copyRow.append(
+        copyBtn,
+        el2("p", "tk-settings-hint", "Copies only what this page shows: no settings values, pins or tokens."),
+        fallback
+      );
+      pane.appendChild(SettingsUI._group({ title: "Report", rows: [copyRow] }));
       return pane;
     },
     _buildRouteEditor: (mod, cfg) => {
@@ -9560,7 +11401,7 @@ button.tk-add-btn {
           `Config change: module '${mod.id}' urlMatch updated (${rules.length} rule(s))`,
           "info"
         );
-        SettingsUI._persist();
+        SettingsUI._commit("reload");
       }, 500);
       const addRow = (pattern, exclude) => {
         const rowEl = document.createElement("div");
@@ -9613,1076 +11454,10 @@ button.tk-add-btn {
       wrap.appendChild(addBtn);
       return wrap;
     },
-    _buildCollapsibleSection: (title, contentElements, description = "", defaultExpanded = false) => {
-      const section = document.createElement("div");
-      section.className = "tk-settings-collapsible-section";
-      section.style.cssText = "margin-bottom:12px; border:1px solid var(--tk-border); border-radius:var(--tk-radius-md); overflow:hidden; background:var(--tk-bg-surface);";
-      const header = document.createElement("button");
-      header.type = "button";
-      header.className = "tk-settings-section-header";
-      header.style.cssText = "width:100%; display:flex; align-items:center; justify-content:space-between; padding:10px 14px; background:var(--tk-bg-subtle); border:none; color:var(--tk-teal); font-weight:700; font-size:12px; letter-spacing:0.5px; text-transform:uppercase; cursor:pointer; text-align:left; user-select:none; transition:background 0.15s ease;";
-      const titleSpan = document.createElement("span");
-      titleSpan.textContent = title;
-      const toggleIconSpan = document.createElement("span");
-      toggleIconSpan.className = "tk-section-toggle-icon";
-      toggleIconSpan.style.cssText = "display:inline-flex; align-items:center; transition:transform 0.2s ease;";
-      toggleIconSpan.innerHTML = icon("chevronDown");
-      header.appendChild(titleSpan);
-      header.appendChild(toggleIconSpan);
-      const body = document.createElement("div");
-      body.className = "tk-settings-section-body";
-      body.style.cssText = "padding:12px 14px; border-top:1px solid var(--tk-border);";
-      if (description) {
-        const desc = document.createElement("div");
-        desc.className = "tk-settings-hint";
-        desc.style.marginBottom = "10px";
-        desc.textContent = description;
-        body.appendChild(desc);
-      }
-      if (Array.isArray(contentElements)) {
-        contentElements.forEach((el2) => {
-          if (el2) body.appendChild(el2);
-        });
-      } else if (contentElements) {
-        body.appendChild(contentElements);
-      }
-      let isExpanded = defaultExpanded;
-      const updateState = () => {
-        body.style.display = isExpanded ? "block" : "none";
-        toggleIconSpan.style.transform = isExpanded ? "rotate(0deg)" : "rotate(-90deg)";
-        header.setAttribute("aria-expanded", String(isExpanded));
-      };
-      header.addEventListener("click", () => {
-        isExpanded = !isExpanded;
-        updateState();
-      });
-      section._setExpanded = (expanded) => {
-        isExpanded = expanded;
-        updateState();
-      };
-      section._isExpanded = () => isExpanded;
-      section._defaultExpanded = defaultExpanded;
-      updateState();
-      section.appendChild(header);
-      section.appendChild(body);
-      return section;
-    },
-    _buildGlobalPane: () => {
-      const pane = document.createElement("div");
-      pane.id = "tk-settings-global";
-      const searchWrap = document.createElement("div");
-      searchWrap.id = "tk-settings-search-wrap";
-      searchWrap.style.cssText = "margin-bottom:12px; display:flex; align-items:center; gap:8px;";
-      const searchInput = document.createElement("input");
-      searchInput.type = "text";
-      searchInput.id = "tk-settings-search-input";
-      searchInput.placeholder = "Search global settings (e.g. pacing, retry, delay, theme, cache)...";
-      searchInput.style.cssText = "flex:1; padding:6px 10px; border-radius:var(--tk-radius-sm); border:1px solid var(--tk-border-strong); background:var(--tk-bg-base); color:var(--tk-text); font-size:12px; outline:none;";
-      const clearSearchBtn = document.createElement("button");
-      clearSearchBtn.type = "button";
-      clearSearchBtn.style.cssText = "background:none; border:none; color:var(--tk-text-muted); cursor:pointer; padding:4px; display:none; align-items:center; justify-content:center;";
-      clearSearchBtn.innerHTML = icon("x");
-      clearSearchBtn.title = "Clear search filter";
-      searchWrap.append(searchInput, clearSearchBtn);
-      pane.appendChild(searchWrap);
-      const filterGlobalSettings = (query) => {
-        const q = query.trim().toLowerCase();
-        clearSearchBtn.style.display = q ? "inline-flex" : "none";
-        const globalSections = pane.querySelectorAll(
-          ".tk-settings-collapsible-section"
-        );
-        globalSections.forEach((section) => {
-          if (!q) {
-            section.style.display = "";
-            if (typeof section._setExpanded === "function") {
-              section._setExpanded(section._defaultExpanded ?? false);
-            }
-            const fields2 = section.querySelectorAll(".tk-settings-field");
-            fields2.forEach((f) => {
-              f.style.display = "";
-            });
-            return;
-          }
-          const sectionHeaderText = section.querySelector(".tk-settings-section-header")?.textContent?.toLowerCase() || "";
-          const fields = section.querySelectorAll(".tk-settings-field");
-          let matchedCount = 0;
-          fields.forEach((field) => {
-            const text = field.textContent.toLowerCase();
-            const matches = sectionHeaderText.includes(q) || text.includes(q);
-            field.style.display = matches ? "" : "none";
-            if (matches) matchedCount++;
-          });
-          if (sectionHeaderText.includes(q) || matchedCount > 0) {
-            section.style.display = "";
-            if (typeof section._setExpanded === "function") {
-              section._setExpanded(true);
-            }
-          } else {
-            section.style.display = "none";
-          }
-        });
-      };
-      searchInput.addEventListener(
-        "input",
-        () => filterGlobalSettings(searchInput.value)
-      );
-      clearSearchBtn.addEventListener("click", () => {
-        searchInput.value = "";
-        filterGlobalSettings("");
-        searchInput.focus();
-      });
-      GLOBAL_SECTIONS.forEach((section) => {
-        const fields = section.fields.map(
-          (field) => SettingsUI._buildRangeField(field)
-        );
-        pane.appendChild(
-          SettingsUI._buildCollapsibleSection(
-            section.title,
-            fields,
-            section.description,
-            false
-          )
-        );
-      });
-      const themeField = document.createElement("div");
-      themeField.className = "tk-settings-field";
-      const themeLabel = document.createElement("label");
-      themeLabel.textContent = "Theme";
-      const themeSelect = document.createElement("select");
-      themeSelect.title = "auto follows your operating system. The site itself has no theme to follow.";
-      THEMES.forEach((value) => {
-        const opt = document.createElement("option");
-        opt.value = value;
-        opt.textContent = value.charAt(0).toUpperCase() + value.slice(1);
-        if (Config.global.theme === value) opt.selected = true;
-        themeSelect.appendChild(opt);
-      });
-      themeSelect.addEventListener("change", () => {
-        Config.global.theme = themeSelect.value;
-        applyTheme();
-        Log(`Config change: global.theme = ${themeSelect.value}`, "info");
-        SettingsUI._persist();
-      });
-      themeField.append(themeLabel, themeSelect);
-      const logField = document.createElement("div");
-      logField.className = "tk-settings-field";
-      const logLabel = document.createElement("label");
-      logLabel.textContent = "Console Log Level";
-      const logSelect = document.createElement("select");
-      logSelect.title = "debug: everything. info: normal operation (default). warn: only problems worth noticing. error: only failures.";
-      ["debug", "info", "warn", "error"].forEach((lvl) => {
-        const opt = document.createElement("option");
-        opt.value = lvl;
-        opt.textContent = lvl.charAt(0).toUpperCase() + lvl.slice(1);
-        if (Config.global.logLevel === lvl) opt.selected = true;
-        logSelect.appendChild(opt);
-      });
-      logSelect.addEventListener("change", () => {
-        Config.global.logLevel = logSelect.value;
-        RuntimeSettings.logLevel = logSelect.value;
-        Log(`Config change: global.logLevel = ${logSelect.value}`, "info");
-        SettingsUI._persist();
-      });
-      logField.appendChild(logLabel);
-      logField.appendChild(logSelect);
-      const tzField = document.createElement("div");
-      tzField.className = "tk-settings-field";
-      const tzLabel = document.createElement("label");
-      tzLabel.textContent = "Log Timezone";
-      const tzSelect = document.createElement("select");
-      tzSelect.title = "Select timezone for console/diagnostic logging. Auto-detect uses your local browser timezone with fallback to US Central (America/Chicago).";
-      [
-        { value: "auto", label: "Auto-Detect (Client Local)" },
-        { value: "America/Chicago", label: "US Central (America/Chicago)" },
-        { value: "America/New_York", label: "US Eastern (America/New_York)" },
-        { value: "America/Denver", label: "US Mountain (America/Denver)" },
-        {
-          value: "America/Los_Angeles",
-          label: "US Pacific (America/Los_Angeles)"
-        },
-        { value: "UTC", label: "UTC" }
-      ].forEach(({ value, label }) => {
-        const opt = document.createElement("option");
-        opt.value = value;
-        opt.textContent = label;
-        if ((Config.global.timezone || "auto") === value) opt.selected = true;
-        tzSelect.appendChild(opt);
-      });
-      tzSelect.addEventListener("change", () => {
-        Config.global.timezone = tzSelect.value;
-        RuntimeSettings.timezone = tzSelect.value;
-        Log(`Config change: global.timezone = ${tzSelect.value}`, "info");
-        SettingsUI._persist();
-      });
-      tzField.append(tzLabel, tzSelect);
-      const tsFormatField = document.createElement("div");
-      tsFormatField.className = "tk-settings-field";
-      const tsFormatLabel = document.createElement("label");
-      tsFormatLabel.textContent = "Log Timestamp Format";
-      const tsFormatInput = document.createElement("input");
-      tsFormatInput.type = "text";
-      tsFormatInput.value = Config.global.timestampFormat || "HH:mm:ss.SSS TZ";
-      tsFormatInput.style.cssText = "width:100%; padding:4px 6px; background:var(--tk-bg-base); color:var(--tk-text); border:1px solid var(--tk-border-strong); border-radius:var(--tk-radius-sm); font-family:var(--tk-font-mono); font-size:11px;";
-      tsFormatInput.title = "Tokens: YYYY, YY, MM, DD, HH, hh, mm, ss, SSS, A, TZ";
-      tsFormatInput.addEventListener("change", () => {
-        const val = tsFormatInput.value.trim() || "HH:mm:ss.SSS TZ";
-        Config.global.timestampFormat = val;
-        RuntimeSettings.timestampFormat = val;
-        Log(`Config change: global.timestampFormat = ${val}`, "info");
-        SettingsUI._persist();
-      });
-      const tsFormatHint = document.createElement("div");
-      tsFormatHint.className = "tk-settings-hint";
-      tsFormatHint.textContent = "Tokens: YYYY, YY, MM, DD, HH, hh, mm, ss, SSS, A, TZ (e.g. HH:mm:ss.SSS TZ, YYYYmmDDHHMMSS, YYYY-MM-DD HH:mm:ss)";
-      tsFormatField.append(tsFormatLabel, tsFormatInput, tsFormatHint);
-      pane.appendChild(
-        SettingsUI._buildCollapsibleSection(
-          "Appearance & Diagnostic Logging",
-          [themeField, logField, tzField, tsFormatField],
-          "Control visual dark/light themes and console logger formatting.",
-          false
-        )
-      );
-      const templateField = document.createElement("div");
-      templateField.className = "tk-settings-field";
-      const templateLabel = document.createElement("label");
-      templateLabel.textContent = "Friendly Copy Template Format";
-      const templateInput = document.createElement("input");
-      templateInput.type = "text";
-      templateInput.value = Config.global.cardFormatterTemplate || "{PlayerName} - {Year} {SetName} {Tags} {PR} #{CardNo}";
-      templateInput.style.cssText = "width:100%; padding:4px 6px; background:var(--tk-bg-base); color:var(--tk-text); border:1px solid var(--tk-border-strong); border-radius:var(--tk-radius-sm); font-family:var(--tk-font-mono); font-size:11px;";
-      templateInput.title = "Tokens: {Year}, {SetName}, {InsertSetName}, {PlayerName}, {PlayerTeam}, {Tags}, {PR}, {CardNo}";
-      templateInput.addEventListener("change", () => {
-        Config.global.cardFormatterTemplate = templateInput.value.trim();
-        Log(
-          `Config change: global.cardFormatterTemplate = ${Config.global.cardFormatterTemplate}`,
-          "info"
-        );
-        SettingsUI._persist();
-      });
-      const templateHint = document.createElement("div");
-      templateHint.className = "tk-settings-hint";
-      templateHint.textContent = "Tokens: {Year}, {SetName}, {InsertSetName}, {PlayerName}, {PlayerTeam}, {Tags}, {PR}, {CardNo}";
-      templateField.append(templateLabel, templateInput, templateHint);
-      const tsvTemplateField = document.createElement("div");
-      tsvTemplateField.className = "tk-settings-field";
-      const tsvTemplateLabel = document.createElement("label");
-      tsvTemplateLabel.textContent = "TSV Copy Template Format";
-      const tsvTemplateInput = document.createElement("input");
-      tsvTemplateInput.type = "text";
-      tsvTemplateInput.value = Config.global.cardFormatterTSVTemplate || "{Year}\\t{SetName}\\t{InsertSetName}\\t{PlayerName}\\t{PlayerTeam}\\t{Tags}\\t{PR}\\t{CardNo}";
-      tsvTemplateInput.style.cssText = "width:100%; padding:4px 6px; background:var(--tk-bg-base); color:var(--tk-text); border:1px solid var(--tk-border-strong); border-radius:var(--tk-radius-sm); font-family:var(--tk-font-mono); font-size:11px;";
-      tsvTemplateInput.title = "Tokens: {Year}, {SetName}, {InsertSetName}, {PlayerName}, {PlayerTeam}, {Tags}, {PR}, {CardNo}";
-      tsvTemplateInput.addEventListener("change", () => {
-        Config.global.cardFormatterTSVTemplate = tsvTemplateInput.value;
-        Log(
-          `Config change: global.cardFormatterTSVTemplate = ${Config.global.cardFormatterTSVTemplate}`,
-          "info"
-        );
-        SettingsUI._persist();
-      });
-      const tsvTemplateHint = document.createElement("div");
-      tsvTemplateHint.className = "tk-settings-hint";
-      tsvTemplateHint.textContent = "Tokens: {Year}, {SetName}, {InsertSetName}, {PlayerName}, {PlayerTeam}, {Tags}, {PR}, {CardNo}";
-      tsvTemplateField.append(
-        tsvTemplateLabel,
-        tsvTemplateInput,
-        tsvTemplateHint
-      );
-      const ignoredTagsField = document.createElement("div");
-      ignoredTagsField.className = "tk-settings-field";
-      const ignoredTagsLabel = document.createElement("label");
-      ignoredTagsLabel.textContent = "Ignored Tags List";
-      const ignoredTagsInput = document.createElement("input");
-      ignoredTagsInput.type = "text";
-      ignoredTagsInput.value = Config.global.cardFormatterIgnoredTags || "ASR, LL, TC, CL";
-      ignoredTagsInput.style.cssText = "width:100%; padding:4px 6px; background:var(--tk-bg-base); color:var(--tk-text); border:1px solid var(--tk-border-strong); border-radius:var(--tk-radius-sm); font-family:var(--tk-font-mono); font-size:11px;";
-      ignoredTagsInput.title = "Comma-separated list of card tags to ignore when extracting card metadata.";
-      ignoredTagsInput.addEventListener("change", () => {
-        Config.global.cardFormatterIgnoredTags = ignoredTagsInput.value.trim();
-        Log(
-          `Config change: global.cardFormatterIgnoredTags = ${Config.global.cardFormatterIgnoredTags}`,
-          "info"
-        );
-        SettingsUI._persist();
-      });
-      const ignoredTagsHint = document.createElement("div");
-      ignoredTagsHint.className = "tk-settings-hint";
-      ignoredTagsHint.textContent = "Comma-separated tags to ignore when extracting card metadata (e.g. ASR, LL, TC, CL)";
-      ignoredTagsField.append(
-        ignoredTagsLabel,
-        ignoredTagsInput,
-        ignoredTagsHint
-      );
-      const tagSeparatorField = document.createElement("div");
-      tagSeparatorField.className = "tk-settings-field";
-      const tagSeparatorLabel = document.createElement("label");
-      tagSeparatorLabel.textContent = "Tag Separator";
-      const tagSeparatorInput = document.createElement("input");
-      tagSeparatorInput.type = "text";
-      tagSeparatorInput.value = Config.global.cardFormatterTagSeparator ?? "";
-      tagSeparatorInput.style.cssText = "width:100%; padding:4px 6px; background:var(--tk-bg-base); color:var(--tk-text); border:1px solid var(--tk-border-strong); border-radius:var(--tk-radius-sm); font-family:var(--tk-font-mono); font-size:11px;";
-      tagSeparatorInput.title = "Separator character(s) between tags (e.g. space, comma, semicolon). Blank (default) resolves to space.";
-      tagSeparatorInput.addEventListener("change", () => {
-        Config.global.cardFormatterTagSeparator = tagSeparatorInput.value;
-        Log(
-          `Config change: global.cardFormatterTagSeparator = ${Config.global.cardFormatterTagSeparator}`,
-          "info"
-        );
-        SettingsUI._persist();
-      });
-      const tagSeparatorHint = document.createElement("div");
-      tagSeparatorHint.className = "tk-settings-hint";
-      tagSeparatorHint.textContent = "Delimiter used between tags when formatted (e.g. space, comma, semicolon). Blank defaults to single space.";
-      tagSeparatorField.append(
-        tagSeparatorLabel,
-        tagSeparatorInput,
-        tagSeparatorHint
-      );
-      const tagReplacerField = document.createElement("div");
-      tagReplacerField.className = "tk-settings-field";
-      const tagReplacerLabel = document.createElement("label");
-      tagReplacerLabel.textContent = "Tag Replacements";
-      const tagReplacerInput = document.createElement("input");
-      tagReplacerInput.type = "text";
-      tagReplacerInput.value = Config.global.cardFormatterTagReplacer ?? "";
-      tagReplacerInput.style.cssText = "width:100%; padding:4px 6px; background:var(--tk-bg-base); color:var(--tk-text); border:1px solid var(--tk-border-strong); border-radius:var(--tk-radius-sm); font-family:var(--tk-font-mono); font-size:11px;";
-      tagReplacerInput.title = "Key-value mapping pairs for tag replacements (e.g. AU: AUTO, TC: CL).";
-      tagReplacerInput.addEventListener("change", () => {
-        Config.global.cardFormatterTagReplacer = tagReplacerInput.value.trim();
-        Log(
-          `Config change: global.cardFormatterTagReplacer = ${Config.global.cardFormatterTagReplacer}`,
-          "info"
-        );
-        SettingsUI._persist();
-      });
-      const tagReplacerHint = document.createElement("div");
-      tagReplacerHint.className = "tk-settings-hint";
-      tagReplacerHint.textContent = "Comma-separated pairs (e.g. AU: AUTO, TC: CL). Replaces left-side tag with right-side tag value.";
-      tagReplacerField.append(
-        tagReplacerLabel,
-        tagReplacerInput,
-        tagReplacerHint
-      );
-      const outputModeField = document.createElement("div");
-      outputModeField.className = "tk-settings-field";
-      const outputModeLabel = document.createElement("label");
-      outputModeLabel.textContent = "Output Mode";
-      const outputModeSelect = document.createElement("select");
-      outputModeSelect.title = "popover: show floating copy button near text. inline: render small buttons below card/player. clipboard: auto-copy to clipboard.";
-      [
-        { value: "popover", label: "Floating Popover" },
-        { value: "inline", label: "Inline Buttons" },
-        { value: "clipboard", label: "Auto-Copy to Clipboard" }
-      ].forEach(({ value, label }) => {
-        const opt = document.createElement("option");
-        opt.value = value;
-        opt.textContent = label;
-        if (Config.global.cardFormatterOutputMode === value) opt.selected = true;
-        outputModeSelect.appendChild(opt);
-      });
-      outputModeSelect.addEventListener("change", () => {
-        Config.global.cardFormatterOutputMode = outputModeSelect.value;
-        Log(
-          `Config change: global.cardFormatterOutputMode = ${outputModeSelect.value}`,
-          "info"
-        );
-        SettingsUI._persist();
-      });
-      outputModeField.append(outputModeLabel, outputModeSelect);
-      const linkTargetField = document.createElement("div");
-      linkTargetField.className = "tk-settings-field";
-      const linkTargetLabel = document.createElement("label");
-      linkTargetLabel.textContent = "Link Opening Target";
-      const linkTargetSelect = document.createElement("select");
-      linkTargetSelect.title = "Specify whether external links (Baseball Reference & Google) open in background tab or focused tab.";
-      [
-        { value: "background", label: "New Tab (Background)" },
-        { value: "focus", label: "New Tab with Focus" }
-      ].forEach(({ value, label }) => {
-        const opt = document.createElement("option");
-        opt.value = value;
-        opt.textContent = label;
-        if ((Config.global.cardFormatterLinkTarget || "background") === value)
-          opt.selected = true;
-        linkTargetSelect.appendChild(opt);
-      });
-      linkTargetSelect.addEventListener("change", () => {
-        Config.global.cardFormatterLinkTarget = linkTargetSelect.value;
-        Log(
-          `Config change: global.cardFormatterLinkTarget = ${linkTargetSelect.value}`,
-          "info"
-        );
-        SettingsUI._persist();
-      });
-      linkTargetField.append(linkTargetLabel, linkTargetSelect);
-      const popoverDurationField = document.createElement("div");
-      popoverDurationField.className = "tk-settings-field";
-      const popoverDurationLabel = document.createElement("label");
-      popoverDurationLabel.textContent = "Popover Duration (ms)";
-      const popoverDurationInput = document.createElement("input");
-      popoverDurationInput.type = "number";
-      popoverDurationInput.min = "500";
-      popoverDurationInput.max = "30000";
-      popoverDurationInput.step = "500";
-      popoverDurationInput.value = Config.global.cardFormatterPopoverDurationMs || 4e3;
-      popoverDurationInput.style.cssText = "width:100%; padding:4px 6px; background:var(--tk-bg-base); color:var(--tk-text); border:1px solid var(--tk-border-strong); border-radius:var(--tk-radius-sm); font-family:var(--tk-font-mono); font-size:11px;";
-      popoverDurationInput.title = "How long the floating copy popover stays visible before auto-dismissing.";
-      popoverDurationInput.addEventListener("change", () => {
-        const val = parseInt(popoverDurationInput.value, 10);
-        Config.global.cardFormatterPopoverDurationMs = isNaN(val) ? 4e3 : val;
-        Log(
-          `Config change: global.cardFormatterPopoverDurationMs = ${Config.global.cardFormatterPopoverDurationMs}`,
-          "info"
-        );
-        SettingsUI._persist();
-      });
-      const popoverDurationHint = document.createElement("div");
-      popoverDurationHint.className = "tk-settings-hint";
-      popoverDurationHint.textContent = "How long the floating copy popover stays visible before auto-dismissing (in milliseconds).";
-      popoverDurationField.append(
-        popoverDurationLabel,
-        popoverDurationInput,
-        popoverDurationHint
-      );
-      const showCopyField = document.createElement("div");
-      showCopyField.className = "tk-settings-field";
-      const showCopyLabel = document.createElement("label");
-      showCopyLabel.style.display = "flex";
-      showCopyLabel.style.alignItems = "center";
-      showCopyLabel.style.gap = "6px";
-      showCopyLabel.style.cursor = "pointer";
-      const showCopyCheckbox = document.createElement("input");
-      showCopyCheckbox.type = "checkbox";
-      showCopyCheckbox.checked = Config.global.cardFormatterShowCopy !== false;
-      const showTSVField = document.createElement("div");
-      showTSVField.className = "tk-settings-field";
-      const showTSVLabel = document.createElement("label");
-      showTSVLabel.style.display = "flex";
-      showTSVLabel.style.alignItems = "center";
-      showTSVLabel.style.gap = "6px";
-      showTSVLabel.style.cursor = "pointer";
-      const showTSVCheckbox = document.createElement("input");
-      showTSVCheckbox.type = "checkbox";
-      showTSVCheckbox.checked = Config.global.cardFormatterShowTSV !== false;
-      const showGoogleSheetField = document.createElement("div");
-      showGoogleSheetField.className = "tk-settings-field";
-      const showGoogleSheetLabel = document.createElement("label");
-      showGoogleSheetLabel.style.display = "flex";
-      showGoogleSheetLabel.style.alignItems = "center";
-      showGoogleSheetLabel.style.gap = "6px";
-      showGoogleSheetLabel.style.cursor = "pointer";
-      const showGoogleSheetCheckbox = document.createElement("input");
-      showGoogleSheetCheckbox.type = "checkbox";
-      showGoogleSheetCheckbox.checked = !!Config.global.cardFormatterShowGoogleSheet;
-      const googleSheetIdField = document.createElement("div");
-      googleSheetIdField.className = "tk-settings-field";
-      const googleSheetIdLabel = document.createElement("label");
-      googleSheetIdLabel.textContent = "Google Sheet ID";
-      const googleSheetIdInput = document.createElement("input");
-      googleSheetIdInput.type = "text";
-      googleSheetIdInput.value = Config.global.cardFormatterGoogleSheetId || "";
-      googleSheetIdInput.style.cssText = "width:100%; padding:4px 6px; background:var(--tk-bg-base); color:var(--tk-text); border:1px solid var(--tk-border-strong); border-radius:var(--tk-radius-sm); font-family:var(--tk-font-mono); font-size:11px;";
-      googleSheetIdInput.title = "Google Sheet ID or full spreadsheet URL";
-      googleSheetIdInput.addEventListener("change", () => {
-        Config.global.cardFormatterGoogleSheetId = googleSheetIdInput.value.trim();
-        Log(
-          `Config change: global.cardFormatterGoogleSheetId = ${Config.global.cardFormatterGoogleSheetId}`,
-          "info"
-        );
-        SettingsUI._persist();
-      });
-      const googleSheetIdHint = document.createElement("div");
-      googleSheetIdHint.className = "tk-settings-hint";
-      googleSheetIdHint.textContent = "Sheet ID or full Google Sheet URL (e.g. /1E-lfRToeTTXyj8ht6gQVN-0DcKQusN_28U-wNaaOwDI)";
-      googleSheetIdField.append(
-        googleSheetIdLabel,
-        googleSheetIdInput,
-        googleSheetIdHint
-      );
-      const googleSheetWorksheetField = document.createElement("div");
-      googleSheetWorksheetField.className = "tk-settings-field";
-      const googleSheetWorksheetLabel = document.createElement("label");
-      googleSheetWorksheetLabel.textContent = "Worksheet Name";
-      const googleSheetWorksheetInput = document.createElement("input");
-      googleSheetWorksheetInput.type = "text";
-      googleSheetWorksheetInput.value = Config.global.cardFormatterGoogleSheetWorksheet || "Singles & Lots";
-      googleSheetWorksheetInput.style.cssText = "width:100%; padding:4px 6px; background:var(--tk-bg-base); color:var(--tk-text); border:1px solid var(--tk-border-strong); border-radius:var(--tk-radius-sm); font-family:var(--tk-font-mono); font-size:11px;";
-      googleSheetWorksheetInput.title = "Target tab/worksheet name inside the spreadsheet";
-      googleSheetWorksheetInput.addEventListener("change", () => {
-        Config.global.cardFormatterGoogleSheetWorksheet = googleSheetWorksheetInput.value.trim();
-        Log(
-          `Config change: global.cardFormatterGoogleSheetWorksheet = ${Config.global.cardFormatterGoogleSheetWorksheet}`,
-          "info"
-        );
-        SettingsUI._persist();
-      });
-      const googleSheetWorksheetHint = document.createElement("div");
-      googleSheetWorksheetHint.className = "tk-settings-hint";
-      googleSheetWorksheetHint.textContent = "Name of the tab/worksheet to append rows to (e.g. Singles & Lots)";
-      googleSheetWorksheetField.append(
-        googleSheetWorksheetLabel,
-        googleSheetWorksheetInput,
-        googleSheetWorksheetHint
-      );
-      const googleSheetWebAppUrlField = document.createElement("div");
-      googleSheetWebAppUrlField.className = "tk-settings-field";
-      const googleSheetWebAppUrlLabel = document.createElement("label");
-      googleSheetWebAppUrlLabel.textContent = "Google Apps Script Web App URL";
-      const googleSheetWebAppUrlInput = document.createElement("input");
-      googleSheetWebAppUrlInput.type = "text";
-      googleSheetWebAppUrlInput.value = Config.global.cardFormatterGoogleSheetWebAppUrl || "";
-      googleSheetWebAppUrlInput.style.cssText = "width:100%; padding:4px 6px; background:var(--tk-bg-base); color:var(--tk-text); border:1px solid var(--tk-border-strong); border-radius:var(--tk-radius-sm); font-family:var(--tk-font-mono); font-size:11px;";
-      googleSheetWebAppUrlInput.title = "Deployed Google Apps Script Web App URL (starts with https://script.google.com/macros/s/...)";
-      googleSheetWebAppUrlInput.addEventListener("change", () => {
-        Config.global.cardFormatterGoogleSheetWebAppUrl = googleSheetWebAppUrlInput.value.trim();
-        Log(
-          `Config change: global.cardFormatterGoogleSheetWebAppUrl = ${Config.global.cardFormatterGoogleSheetWebAppUrl}`,
-          "info"
-        );
-        SettingsUI._persist();
-      });
-      const googleSheetWebAppUrlHint = document.createElement("div");
-      googleSheetWebAppUrlHint.className = "tk-settings-hint";
-      googleSheetWebAppUrlHint.textContent = "Endpoint URL from deployed Apps Script (e.g. https://script.google.com/macros/s/.../exec)";
-      googleSheetWebAppUrlField.append(
-        googleSheetWebAppUrlLabel,
-        googleSheetWebAppUrlInput,
-        googleSheetWebAppUrlHint
-      );
-      const showBRefField = document.createElement("div");
-      showBRefField.className = "tk-settings-field";
-      const showBRefLabel = document.createElement("label");
-      showBRefLabel.style.display = "flex";
-      showBRefLabel.style.alignItems = "center";
-      showBRefLabel.style.gap = "6px";
-      showBRefLabel.style.cursor = "pointer";
-      const showBRefCheckbox = document.createElement("input");
-      showBRefCheckbox.type = "checkbox";
-      showBRefCheckbox.checked = Config.global.cardFormatterShowBRef !== false;
-      const showCardLadderField = document.createElement("div");
-      showCardLadderField.className = "tk-settings-field";
-      const showCardLadderLabel = document.createElement("label");
-      showCardLadderLabel.style.display = "flex";
-      showCardLadderLabel.style.alignItems = "center";
-      showCardLadderLabel.style.gap = "6px";
-      showCardLadderLabel.style.cursor = "pointer";
-      const showCardLadderCheckbox = document.createElement("input");
-      showCardLadderCheckbox.type = "checkbox";
-      showCardLadderCheckbox.checked = Config.global.cardFormatterShowCardLadder !== false;
-      const showGoogleField = document.createElement("div");
-      showGoogleField.className = "tk-settings-field";
-      const showGoogleLabel = document.createElement("label");
-      showGoogleLabel.style.display = "flex";
-      showGoogleLabel.style.alignItems = "center";
-      showGoogleLabel.style.gap = "6px";
-      showGoogleLabel.style.cursor = "pointer";
-      const showGoogleCheckbox = document.createElement("input");
-      showGoogleCheckbox.type = "checkbox";
-      showGoogleCheckbox.checked = Config.global.cardFormatterShowGoogle !== false;
-      const updateOutputModeState = () => {
-        const showCopy = showCopyCheckbox.checked;
-        const showTSV = showTSVCheckbox.checked;
-        const showGoogleSheet = showGoogleSheetCheckbox.checked;
-        const showBRef = showBRefCheckbox.checked;
-        const showCardLadder = showCardLadderCheckbox.checked;
-        const showGoogle = showGoogleCheckbox.checked;
-        const hasSearch = showBRef || showCardLadder || showGoogle;
-        if (hasSearch || showTSV || showGoogleSheet) {
-          outputModeSelect.disabled = false;
-          outputModeSelect.title = "Choose Floating Popover or Inline Buttons mode for active actions.";
-          if (Config.global.cardFormatterOutputMode === "clipboard") {
-            Config.global.cardFormatterOutputMode = "popover";
-            outputModeSelect.value = "popover";
-            Log(
-              "Config change: global.cardFormatterOutputMode = popover (clipboard invalid for active actions)",
-              "info"
-            );
-          }
-        } else if (showCopy) {
-          outputModeSelect.disabled = false;
-          outputModeSelect.title = "popover: show floating copy popover. inline: render inline buttons. clipboard: auto-copy.";
-        } else {
-          outputModeSelect.value = "clipboard";
-          outputModeSelect.disabled = true;
-          outputModeSelect.title = "No actions selected.";
-          if (Config.global.cardFormatterOutputMode !== "clipboard") {
-            Config.global.cardFormatterOutputMode = "clipboard";
-          }
-        }
-      };
-      showCopyCheckbox.addEventListener("change", () => {
-        Config.global.cardFormatterShowCopy = showCopyCheckbox.checked;
-        Log(
-          `Config change: global.cardFormatterShowCopy = ${showCopyCheckbox.checked}`,
-          "info"
-        );
-        updateOutputModeState();
-        SettingsUI._persist();
-      });
-      showCopyLabel.append(
-        showCopyCheckbox,
-        document.createTextNode("Show Friendly Copy Button")
-      );
-      showCopyField.appendChild(showCopyLabel);
-      showTSVCheckbox.addEventListener("change", () => {
-        Config.global.cardFormatterShowTSV = showTSVCheckbox.checked;
-        Log(
-          `Config change: global.cardFormatterShowTSV = ${showTSVCheckbox.checked}`,
-          "info"
-        );
-        updateOutputModeState();
-        SettingsUI._persist();
-      });
-      showTSVLabel.append(
-        showTSVCheckbox,
-        document.createTextNode("Show TSV Copy Button")
-      );
-      showTSVField.appendChild(showTSVLabel);
-      showGoogleSheetCheckbox.addEventListener("change", () => {
-        Config.global.cardFormatterShowGoogleSheet = showGoogleSheetCheckbox.checked;
-        Log(
-          `Config change: global.cardFormatterShowGoogleSheet = ${showGoogleSheetCheckbox.checked}`,
-          "info"
-        );
-        updateOutputModeState();
-        SettingsUI._persist();
-      });
-      showGoogleSheetLabel.append(
-        showGoogleSheetCheckbox,
-        document.createTextNode("Show Send to Google Sheet Button")
-      );
-      showGoogleSheetField.appendChild(showGoogleSheetLabel);
-      showBRefCheckbox.addEventListener("change", () => {
-        Config.global.cardFormatterShowBRef = showBRefCheckbox.checked;
-        Log(
-          `Config change: global.cardFormatterShowBRef = ${showBRefCheckbox.checked}`,
-          "info"
-        );
-        updateOutputModeState();
-        SettingsUI._persist();
-      });
-      showBRefLabel.append(
-        showBRefCheckbox,
-        document.createTextNode("Show Baseball Reference Search")
-      );
-      showBRefField.appendChild(showBRefLabel);
-      showCardLadderCheckbox.addEventListener("change", () => {
-        Config.global.cardFormatterShowCardLadder = showCardLadderCheckbox.checked;
-        Log(
-          `Config change: global.cardFormatterShowCardLadder = ${showCardLadderCheckbox.checked}`,
-          "info"
-        );
-        updateOutputModeState();
-        SettingsUI._persist();
-      });
-      showCardLadderLabel.append(
-        showCardLadderCheckbox,
-        document.createTextNode("Show Card Ladder Search")
-      );
-      showCardLadderField.appendChild(showCardLadderLabel);
-      showGoogleCheckbox.addEventListener("change", () => {
-        Config.global.cardFormatterShowGoogle = showGoogleCheckbox.checked;
-        Log(
-          `Config change: global.cardFormatterShowGoogle = ${showGoogleCheckbox.checked}`,
-          "info"
-        );
-        updateOutputModeState();
-        SettingsUI._persist();
-      });
-      showGoogleLabel.append(
-        showGoogleCheckbox,
-        document.createTextNode("Show Google Search")
-      );
-      showGoogleField.appendChild(showGoogleLabel);
-      updateOutputModeState();
-      pane.appendChild(
-        SettingsUI._buildCollapsibleSection(
-          "Player Quick Links Settings",
-          [
-            templateField,
-            tsvTemplateField,
-            ignoredTagsField,
-            tagSeparatorField,
-            tagReplacerField,
-            outputModeField,
-            linkTargetField,
-            popoverDurationField,
-            showCopyField,
-            showTSVField,
-            showGoogleSheetField,
-            googleSheetIdField,
-            googleSheetWorksheetField,
-            googleSheetWebAppUrlField,
-            showBRefField,
-            showCardLadderField,
-            showGoogleField
-          ],
-          "Configure custom copy templates, output modes (popover, inline buttons, clipboard), Google Sheets target, link opening targets, and search actions.",
-          false
-        )
-      );
-      const DISPLAY_MODES = [
-        { value: "both", label: "Icon & Text" },
-        { value: "icon", label: "Icon Only" },
-        { value: "text", label: "Text Only" }
-      ];
-      const displayFieldsConfig = [
-        {
-          key: "toolbarButtonDisplay",
-          label: "Toolbar Button Display",
-          title: "Choose whether toolbar shortcut buttons show icons, text, or both.",
-          onUpdate: () => {
-            Toolbar.applyDisplayMode();
-            Toolbar.renderCenterContext();
-            Toolbar.renderPins();
-          }
-        },
-        {
-          key: "pinButtonDisplay",
-          label: "Pinned Set Button Display",
-          title: "Choose whether buttons in pinned set dropdowns show icons, text, or both.",
-          onUpdate: () => Toolbar.renderPins()
-        },
-        {
-          key: "setButtonDisplay",
-          label: "Injected Set Button Display",
-          title: "Choose whether buttons injected beside set links on pages show icons, text, or both.",
-          onUpdate: () => reinjectSetActions()
-        }
-      ];
-      const displayNodes = displayFieldsConfig.map(
-        ({ key, label: fieldLabelText, title: fieldTitleText, onUpdate }) => {
-          const field = document.createElement("div");
-          field.className = "tk-settings-field";
-          const fieldLabel = document.createElement("label");
-          fieldLabel.textContent = fieldLabelText;
-          const select = document.createElement("select");
-          select.title = fieldTitleText;
-          DISPLAY_MODES.forEach(({ value, label: optLabel }) => {
-            const opt = document.createElement("option");
-            opt.value = value;
-            opt.textContent = optLabel;
-            if ((Config.global[key] || "both") === value) opt.selected = true;
-            select.appendChild(opt);
-          });
-          select.addEventListener("change", () => {
-            Config.global[key] = select.value;
-            Log(`Config change: global.${key} = ${select.value}`, "info");
-            if (onUpdate) onUpdate();
-            SettingsUI._persist();
-          });
-          field.appendChild(fieldLabel);
-          field.appendChild(select);
-          return field;
-        }
-      );
-      const posField = document.createElement("div");
-      posField.className = "tk-settings-field";
-      const posLabel = document.createElement("label");
-      posLabel.textContent = "Quantity Counter Position";
-      const posSelect = document.createElement("select");
-      posSelect.title = "Select position for Collection Quantity Counter widget.";
-      [
-        { value: "bottom-right", label: "Bottom-Right Corner (Overlay)" },
-        { value: "bottom-left", label: "Bottom-Left Corner (Overlay)" },
-        { value: "toolbar", label: "SCToolkit Toolbar" }
-      ].forEach(({ value, label }) => {
-        const opt = document.createElement("option");
-        opt.value = value;
-        opt.textContent = label;
-        if ((Config.global.quantityCounterPosition || "bottom-right") === value)
-          opt.selected = true;
-        posSelect.appendChild(opt);
-      });
-      posSelect.addEventListener("change", () => {
-        Config.global.quantityCounterPosition = posSelect.value;
-        Log(
-          `Config change: global.quantityCounterPosition = ${posSelect.value}`,
-          "info"
-        );
-        SettingsUI._persist();
-      });
-      posField.append(posLabel, posSelect);
-      pane.appendChild(
-        SettingsUI._buildCollapsibleSection(
-          "Button Display Settings",
-          [...displayNodes, posField],
-          "Choose whether buttons show icons, text, or both across toolbars and page set links.",
-          false
-        )
-      );
-      pane.appendChild(SettingsUI._buildXmlPanel());
-      const help = document.createElement("div");
-      help.id = "tk-settings-help";
-      help.style.marginTop = "16px";
-      help.innerHTML = `Module, action, route-pattern, and threshold changes apply on next page load. The log level change above applies immediately to this page’s console output.<br><br>Version: ${SettingsUI._version()}<br>Documentation and issue tracker: <a href="https://github.com/djntechnic/SCToolkit" target="_blank" rel="noopener noreferrer">github.com/djntechnic/SCToolkit</a>`;
-      pane.appendChild(help);
-      return pane;
-    },
-    _buildXmlPanel: () => {
-      const btnGroup = document.createElement("div");
-      btnGroup.style.display = "flex";
-      btnGroup.style.gap = "8px";
-      btnGroup.style.marginTop = "4px";
-      const exportBtn = createBtn("tk-xml-export", "Export XML", () => {
-        try {
-          const xml = configToXml(Config);
-          const blob = new Blob([xml], { type: "application/xml;charset=utf-8" });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = `sctoolkit-settings-v${Config.schemaVersion || 3}.xml`;
-          a.click();
-          URL.revokeObjectURL(url);
-          showToast({ variant: "success", message: "Settings exported to XML." });
-        } catch (err) {
-          showToast({
-            variant: "error",
-            message: `XML export failed: ${err.message}`
-          });
-        }
-      });
-      const fileInput = document.createElement("input");
-      fileInput.type = "file";
-      fileInput.accept = ".xml,text/xml,application/xml";
-      fileInput.style.display = "none";
-      fileInput.addEventListener("change", async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        try {
-          const xmlText = await file.text();
-          const imported = xmlToConfig(xmlText);
-          Config.schemaVersion = imported.schemaVersion;
-          Config.global = imported.global;
-          Config.modules = imported.modules;
-          syncExportConfig();
-          applyTheme();
-          SettingsStore.save(Config);
-          Log("Settings successfully imported from XML file.", "info");
-          showToast({
-            message: "Settings imported from XML! Reloading page...",
-            variant: "success"
-          });
-          setTimeout(() => window.location.reload(), 1e3);
-        } catch (err) {
-          showToast({
-            message: `Import failed: ${err.message}`,
-            variant: "error"
-          });
-        }
-        fileInput.value = "";
-      });
-      const importBtn = createBtn("tk-xml-import", "Import XML", () => {
-        fileInput.value = "";
-        fileInput.click();
-      });
-      btnGroup.appendChild(exportBtn);
-      btnGroup.appendChild(importBtn);
-      btnGroup.appendChild(fileInput);
-      return SettingsUI._buildCollapsibleSection(
-        "XML Import / Export Settings",
-        [btnGroup],
-        "Backup all SCToolkit settings (globals, module states, sub-actions, route rules) to XML or restore from file.",
-        true
-      );
-    },
-    /**
-     * What the script currently thinks about this page.
-     *
-     * Contract-check results, active-module resolution, and the block timestamp
-     * previously only ever reached the console — which meant that when a user
-     * reported "the filter didn't appear", nobody could tell whether the module
-     * had run at all.
-     */
-    _buildDiagnosticsPane: () => {
-      const pane = document.createElement("div");
-      pane.id = "tk-settings-diagnostics";
-      const title = document.createElement("div");
-      title.className = "tk-settings-section-title";
-      title.textContent = "Diagnostics";
-      pane.appendChild(title);
-      const active = resolveModules().map((m) => m.name);
-      const lastBlock = getValue(BLOCK_TS_KEY, 0);
-      const routes = Object.keys(Routes).filter((key) => {
-        try {
-          return Routes[key]();
-        } catch {
-          return false;
-        }
-      });
-      const themeFormatted = (Config.global.theme || "auto").charAt(0).toUpperCase() + (Config.global.theme || "auto").slice(1);
-      const resolvedTheme = document.documentElement.getAttribute("data-sctk-theme") || "";
-      const resolvedFormatted = resolvedTheme ? resolvedTheme.charAt(0).toUpperCase() + resolvedTheme.slice(1) : "";
-      const rows = [
-        ["Version", SettingsUI._version()],
-        ["URL", window.location.pathname + window.location.search],
-        ["Matched Routes", routes.length ? routes.join(", ") : "none"],
-        [
-          "Active Modules",
-          active.length ? `${active.length}: ${active.join(", ")}` : "none on this page"
-        ],
-        [
-          "Last Block Detected",
-          lastBlock ? new Date(lastBlock).toLocaleString() : "never"
-        ],
-        [
-          "Theme",
-          `${themeFormatted}${resolvedFormatted ? ` (Resolved: ${resolvedFormatted})` : ""}`
-        ]
-      ];
-      const table = document.createElement("dl");
-      table.className = "tk-diag-list";
-      rows.forEach(([label, value]) => {
-        const dt = document.createElement("dt");
-        dt.textContent = label;
-        const dd = document.createElement("dd");
-        dd.textContent = value;
-        table.append(dt, dd);
-      });
-      pane.appendChild(table);
-      pane.appendChild(SettingsUI._buildDiagnosticsTestPanel());
-      pane.appendChild(SettingsUI._buildContractPanel());
-      pane.appendChild(SettingsUI._buildCachePanel());
-      return pane;
-    },
-    /**
-     * Render diagnostic self-test results for CSV escaping, Pacing state, and route matching.
-     */
-    _buildDiagnosticsTestPanel: () => {
-      const field = document.createElement("div");
-      field.className = "tk-settings-field";
-      const label = document.createElement("label");
-      label.textContent = "Diagnostic Self-Tests";
-      field.appendChild(label);
-      const testResults = DiagnosticTests.run();
-      const list = document.createElement("ul");
-      list.className = "tk-contract-list";
-      testResults.forEach(({ name, pass, detail }) => {
-        const item = document.createElement("li");
-        item.className = pass ? "ok" : "bad";
-        item.textContent = `${pass ? "PASS" : "FAIL"} · ${name} · ${detail}`;
-        list.appendChild(item);
-      });
-      field.appendChild(list);
-      return field;
-    },
-    /**
-     * Every DOM assumption checked on this page, and whether it held.
-     *
-     * This is the answer to "the feature didn't appear". A failing row names the
-     * selector that did not match, which turns a vague report into a
-     * selector-drift issue someone can act on.
-     */
-    _buildContractPanel: () => {
-      const field = document.createElement("div");
-      field.className = "tk-settings-field";
-      const label = document.createElement("label");
-      label.textContent = "Page Contract Checks";
-      field.appendChild(label);
-      const checks = getContractResults();
-      if (checks.length === 0) {
-        const none = document.createElement("div");
-        none.className = "tk-settings-hint";
-        none.textContent = "No checks ran — no modules are active on this page.";
-        field.appendChild(none);
-        return field;
-      }
-      const list = document.createElement("ul");
-      list.className = "tk-contract-list";
-      checks.forEach(({ moduleId, label: text, ok }) => {
-        const item = document.createElement("li");
-        item.className = ok ? "ok" : "bad";
-        item.textContent = `${ok ? "OK" : "MISSING"} · ${moduleId} · ${text}`;
-        list.appendChild(item);
-      });
-      field.appendChild(list);
-      const failed = checks.filter((c) => !c.ok).length;
-      if (failed > 0) {
-        const hint = document.createElement("div");
-        hint.className = "tk-settings-hint";
-        hint.textContent = `${failed} check(s) failed. If a feature is missing, this is why — please open a selector-drift issue and paste these lines.`;
-        field.appendChild(hint);
-      }
-      return field;
-    },
-    /**
-     * Cache occupancy plus a purge control.
-     *
-     * Surfacing the numbers matters: a cache that silently serves a stale export
-     * is indistinguishable from a bug unless the user can see it exists and empty
-     * it.
-     */
-    _buildCachePanel: () => {
-      const field = document.createElement("div");
-      field.className = "tk-settings-field";
-      const label = document.createElement("label");
-      label.textContent = "Cached Exports";
-      const summary = document.createElement("div");
-      summary.className = "tk-settings-hint";
-      const refresh = () => {
-        const { sets, rows } = stats(Config.global.exportCacheTtlHours);
-        summary.textContent = sets === 0 ? "Nothing cached. Completed exports are stored here and reused within the lifetime above." : `${sets} set(s), ${rows} row(s) stored. Re-exporting any of them makes no requests.`;
-      };
-      refresh();
-      const purge = createBtn("tk-cache-purge", "Clear Cache", () => {
-        clear();
-        refresh();
-        showToast({ message: "Export cache cleared.", variant: "success" });
-      });
-      field.appendChild(label);
-      field.appendChild(summary);
-      field.appendChild(purge);
-      return field;
-    },
-    /**
-     * @param {{label: string, key: string, min: number, max: number, step: number,
-     *   unit: string, hint: string}} spec
-     */
-    _buildRangeField: ({ label: labelText, key, min, max, step, unit, hint }) => {
-      const field = document.createElement("div");
-      field.className = "tk-settings-field";
-      const label = document.createElement("label");
-      const valueSpan = document.createElement("span");
-      valueSpan.className = "tk-field-value";
-      valueSpan.textContent = `${Config.global[key]}${unit}`;
-      label.append(`${labelText}: `, valueSpan);
-      const input = document.createElement("input");
-      input.type = "range";
-      input.min = String(min);
-      input.max = String(max);
-      input.step = String(step);
-      input.value = String(Config.global[key]);
-      if (hint) input.title = hint;
-      input.setAttribute("aria-label", labelText);
-      input.addEventListener("input", () => {
-        valueSpan.textContent = `${input.value}${unit}`;
-      });
-      input.addEventListener("change", () => {
-        Config.global[key] = Number(input.value);
-        syncExportConfig();
-        if (key === "settingsSaveDebounceMs") SettingsUI._rebuildPersist();
-        Log(`Config change: global.${key} = ${Config.global[key]}`, "info");
-        SettingsUI._persist();
-      });
-      field.appendChild(label);
-      field.appendChild(input);
-      if (hint) {
-        const hintEl = document.createElement("div");
-        hintEl.className = "tk-settings-hint";
-        hintEl.textContent = hint;
-        field.appendChild(hintEl);
-      }
-      return field;
-    },
     _buildRegexPane: () => {
       const pane = document.createElement("div");
       pane.id = "tk-settings-regex-tester";
       pane.className = "tk-tester-pane";
-      const title = document.createElement("div");
-      title.className = "tk-settings-section-title";
-      title.textContent = "RegEx Expression Builder & Tester";
-      pane.appendChild(title);
       const desc = document.createElement("div");
       desc.className = "tk-settings-hint";
       desc.textContent = "Build, test, and evaluate regular expressions in real-time with pattern presets, flag toggles, visual match highlighting, and capture group details.";
@@ -10692,10 +11467,7 @@ button.tk-add-btn {
       const patternInputWrap = document.createElement("div");
       patternInputWrap.className = "tk-tester-row-input";
       const patternLabel = document.createElement("label");
-      patternLabel.style.display = "block";
-      patternLabel.style.fontSize = "10.5px";
-      patternLabel.style.fontWeight = "700";
-      patternLabel.style.marginBottom = "3px";
+      patternLabel.className = "tk-tester-label";
       patternLabel.textContent = "RegEx Pattern";
       const patternInput = document.createElement("input");
       patternInput.type = "text";
@@ -10753,7 +11525,6 @@ button.tk-add-btn {
       pane.appendChild(presetsWrap);
       const subjectWrap = document.createElement("div");
       subjectWrap.className = "tk-settings-field";
-      subjectWrap.style.marginBottom = "6px";
       const subjectLabel = document.createElement("label");
       subjectLabel.textContent = "Test Subject / URL";
       const subjectInput = document.createElement("textarea");
@@ -10780,11 +11551,10 @@ button.tk-add-btn {
       pane.appendChild(highlightBox);
       const groupsTitle = document.createElement("div");
       groupsTitle.className = "tk-route-editor-title";
-      groupsTitle.style.marginTop = "6px";
       groupsTitle.textContent = "Capture Groups Breakdown";
       pane.appendChild(groupsTitle);
       const groupsContainer = document.createElement("div");
-      groupsContainer.style.overflowX = "auto";
+      groupsContainer.className = "tk-tester-scroll";
       pane.appendChild(groupsContainer);
       function updateRegex() {
         const patStr = patternInput.value.trim();
@@ -10879,17 +11649,12 @@ button.tk-add-btn {
       const pane = document.createElement("div");
       pane.id = "tk-settings-route-tester";
       pane.className = "tk-tester-pane";
-      const title = document.createElement("div");
-      title.className = "tk-settings-section-title";
-      title.textContent = "URL Route Match Tester";
-      pane.appendChild(title);
       const desc = document.createElement("div");
       desc.className = "tk-settings-hint";
       desc.textContent = "Test any page URL against all module route matching rules to evaluate which modules will run on that page.";
       pane.appendChild(desc);
       const urlWrap = document.createElement("div");
       urlWrap.className = "tk-settings-field";
-      urlWrap.style.marginBottom = "6px";
       const urlLabel = document.createElement("label");
       urlLabel.textContent = "Target Page URL";
       const urlRow = document.createElement("div");
@@ -10902,7 +11667,6 @@ button.tk-add-btn {
       const useCurrentBtn = document.createElement("button");
       useCurrentBtn.type = "button";
       useCurrentBtn.className = "tk-route-add-btn";
-      useCurrentBtn.style.marginTop = "0";
       useCurrentBtn.textContent = "Current Page";
       useCurrentBtn.addEventListener("click", () => {
         if (typeof window !== "undefined") {
@@ -10947,10 +11711,7 @@ button.tk-add-btn {
       });
       pane.appendChild(samplesWrap);
       const cardsContainer = document.createElement("div");
-      cardsContainer.style.display = "flex";
-      cardsContainer.style.flexDirection = "column";
-      cardsContainer.style.gap = "8px";
-      cardsContainer.style.marginTop = "8px";
+      cardsContainer.className = "tk-route-cards";
       pane.appendChild(cardsContainer);
       function updateRouteTester() {
         const testUrl = urlInput.value.trim();
@@ -11027,12 +11788,15 @@ button.tk-add-btn {
   };
   var GLOBAL_SECTIONS = [
     {
+      id: "pacing",
       title: "Network Pacing & Rate Limits",
       description: "Configure request spacing, random jitter, cross-tab serialization, and adaptive server strain thresholds.",
       fields: [
         {
           label: "Export Base Delay",
           key: "exportBaseDelayMs",
+          section: "network",
+          applies: "reload",
           min: 500,
           max: 5e3,
           step: 50,
@@ -11042,6 +11806,8 @@ button.tk-add-btn {
         {
           label: "Export Jitter",
           key: "exportJitterMaxMs",
+          section: "network",
+          applies: "reload",
           min: 0,
           max: 2e3,
           step: 50,
@@ -11051,6 +11817,8 @@ button.tk-add-btn {
         {
           label: "Pagination Throttle Start Page",
           key: "paginationThrottleStartPage",
+          section: "network",
+          applies: "reload",
           min: 1,
           max: 50,
           step: 1,
@@ -11060,6 +11828,8 @@ button.tk-add-btn {
         {
           label: "Pacing Strain Penalty Step",
           key: "pacingPenaltyStepMs",
+          section: "network",
+          applies: "reload",
           min: 100,
           max: 2e3,
           step: 50,
@@ -11069,6 +11839,8 @@ button.tk-add-btn {
         {
           label: "Pacing Strain Penalty Ceiling",
           key: "pacingPenaltyCapMs",
+          section: "network",
+          applies: "reload",
           min: 1e3,
           max: 3e4,
           step: 500,
@@ -11078,6 +11850,8 @@ button.tk-add-btn {
         {
           label: "Pacing Slow Response Latency",
           key: "pacingSlowResponseMs",
+          section: "network",
+          applies: "reload",
           min: 1e3,
           max: 1e4,
           step: 250,
@@ -11087,6 +11861,8 @@ button.tk-add-btn {
         {
           label: "Pacing Latency Sample Window",
           key: "pacingSampleWindow",
+          section: "network",
+          applies: "reload",
           min: 3,
           max: 50,
           step: 1,
@@ -11096,6 +11872,8 @@ button.tk-add-btn {
         {
           label: "Pacing Strain Relief Step",
           key: "pacingReliefStepMs",
+          section: "network",
+          applies: "reload",
           min: 10,
           max: 500,
           step: 10,
@@ -11105,6 +11883,8 @@ button.tk-add-btn {
         {
           label: "Cross-Tab Throttle Wait Slice",
           key: "throttleMaxSliceMs",
+          section: "network",
+          applies: "reload",
           min: 50,
           max: 1e3,
           step: 25,
@@ -11114,6 +11894,8 @@ button.tk-add-btn {
         {
           label: "Hierarchy Export Min Delay",
           key: "exportHierarchyMinDelayMs",
+          section: "network",
+          applies: "reload",
           min: 1e3,
           max: 3e4,
           step: 500,
@@ -11123,6 +11905,8 @@ button.tk-add-btn {
         {
           label: "Hierarchy Export Max Delay",
           key: "exportHierarchyMaxDelayMs",
+          section: "network",
+          applies: "reload",
           min: 1e3,
           max: 6e4,
           step: 500,
@@ -11132,12 +11916,15 @@ button.tk-add-btn {
       ]
     },
     {
+      id: "retry",
       title: "Retry & Safety Safeguards",
       description: "Manage retry backoffs, request timeouts, pagination limits, and anti-scraping cooldown protection.",
       fields: [
         {
           label: "Max Retries Per Page",
           key: "exportMaxRetries",
+          section: "network",
+          applies: "reload",
           min: 0,
           max: 8,
           step: 1,
@@ -11147,6 +11934,8 @@ button.tk-add-btn {
         {
           label: "Retry Backoff — Base",
           key: "exportBackoffBaseMs",
+          section: "network",
+          applies: "reload",
           min: 250,
           max: 5e3,
           step: 250,
@@ -11156,6 +11945,8 @@ button.tk-add-btn {
         {
           label: "Retry Backoff — Cap",
           key: "exportBackoffCapMs",
+          section: "network",
+          applies: "reload",
           min: 2e3,
           max: 6e4,
           step: 1e3,
@@ -11165,6 +11956,8 @@ button.tk-add-btn {
         {
           label: "Pagination Safety Ceiling",
           key: "exportMaxPages",
+          section: "network",
+          applies: "reload",
           min: 20,
           max: 500,
           step: 10,
@@ -11174,6 +11967,8 @@ button.tk-add-btn {
         {
           label: "Request Timeout",
           key: "exportRequestTimeoutMs",
+          section: "network",
+          applies: "reload",
           min: 5e3,
           max: 12e4,
           step: 5e3,
@@ -11183,6 +11978,8 @@ button.tk-add-btn {
         {
           label: "Anti-Scraping Cooldown",
           key: "exportBlockCooldownMinutes",
+          section: "network",
+          applies: "reload",
           min: 0,
           max: 30,
           step: 1,
@@ -11192,12 +11989,15 @@ button.tk-add-btn {
       ]
     },
     {
+      id: "cache",
       title: "Local Storage & Caching",
       description: "Configure local browser cache retention, TTL, and storage limits for exported sets.",
       fields: [
         {
           label: "Export Cache Lifetime",
           key: "exportCacheTtlHours",
+          section: "network",
+          applies: "reload",
           min: 0,
           max: 168,
           step: 1,
@@ -11207,6 +12007,8 @@ button.tk-add-btn {
         {
           label: "Export Cache Max Entries",
           key: "exportCacheMaxEntries",
+          section: "network",
+          applies: "reload",
           min: 5,
           max: 100,
           step: 5,
@@ -11216,6 +12018,8 @@ button.tk-add-btn {
         {
           label: "Export Cache Max Rows",
           key: "exportCacheMaxRows",
+          section: "network",
+          applies: "reload",
           min: 1e3,
           max: 1e5,
           step: 1e3,
@@ -11225,12 +12029,15 @@ button.tk-add-btn {
       ]
     },
     {
+      id: "uiperf",
       title: "UI & Performance Settings",
       description: "Customize UI toast notifications, page component delays, debounces, and batch rendering chunk sizes.",
       fields: [
         {
           label: "Toast Display Duration",
           key: "toastDurationMs",
+          section: "general",
+          applies: "live",
           min: 1500,
           max: 1e4,
           step: 250,
@@ -11240,6 +12047,8 @@ button.tk-add-btn {
         {
           label: "Toast Stack Limit",
           key: "toastStackLimit",
+          section: "general",
+          applies: "live",
           min: 1,
           max: 10,
           step: 1,
@@ -11249,6 +12058,8 @@ button.tk-add-btn {
         {
           label: "Checklist Filter Debounce",
           key: "checklistFilterDebounceMs",
+          section: "perf",
+          applies: "reload",
           min: 0,
           max: 500,
           step: 25,
@@ -11258,6 +12069,8 @@ button.tk-add-btn {
         {
           label: "Pagination Loader Delay",
           key: "paginationLoaderDelayMs",
+          section: "perf",
+          applies: "reload",
           min: 300,
           max: 3e3,
           step: 100,
@@ -11267,6 +12080,8 @@ button.tk-add-btn {
         {
           label: "Add Multiples Focus Deadline",
           key: "addMultiplesFocusDeadlineMs",
+          section: "perf",
+          applies: "reload",
           min: 300,
           max: 5e3,
           step: 100,
@@ -11276,6 +12091,8 @@ button.tk-add-btn {
         {
           label: "Set List Enhancer Chunk Size",
           key: "setListEnhancerChunkSize",
+          section: "perf",
+          applies: "reload",
           min: 5,
           max: 100,
           step: 5,
@@ -11285,6 +12102,8 @@ button.tk-add-btn {
         {
           label: "Settings Save Debounce",
           key: "settingsSaveDebounceMs",
+          section: "perf",
+          applies: "live",
           min: 100,
           max: 2e3,
           step: 100,
@@ -11294,6 +12113,8 @@ button.tk-add-btn {
         {
           label: "Card Formatter Popover Duration",
           key: "cardFormatterPopoverDurationMs",
+          section: "quicklinks",
+          applies: "live",
           min: 1e3,
           max: 1e4,
           step: 500,
@@ -11466,9 +12287,9 @@ button.tk-add-btn {
     document.addEventListener("keydown", (e) => {
       if (e.key !== "k" && e.key !== "K") return;
       if (!e.ctrlKey && !e.metaKey) return;
-      const el2 = document.activeElement;
-      const typing = el2 && (el2.tagName === "INPUT" || el2.tagName === "TEXTAREA" || el2.isContentEditable);
-      if (typing && el2.id !== "tk-palette-input") return;
+      const el3 = document.activeElement;
+      const typing = el3 && (el3.tagName === "INPUT" || el3.tagName === "TEXTAREA" || el3.isContentEditable);
+      if (typing && el3.id !== "tk-palette-input") return;
       e.preventDefault();
       if (isOpen()) closePalette();
       else openPalette(deps);

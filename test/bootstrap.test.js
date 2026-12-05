@@ -171,7 +171,7 @@ test('the settings pane exposes the cache and timeout controls', async () => {
   const doc = dom.window.document;
   doc.getElementById('tk-settings-trigger').click();
 
-  const labels = Array.from(doc.querySelectorAll('#tk-settings-global label'), (l) => l.textContent);
+  const labels = Array.from(doc.querySelectorAll('#tk-settings-panel label'), (l) => l.textContent);
   assert.ok(labels.some((t) => /^Request Timeout/i.test(t)), 'timeout slider missing');
   assert.ok(labels.some((t) => /^Export Cache Lifetime/i.test(t)), 'cache TTL slider missing');
   assert.ok(doc.getElementById('tk-cache-purge'), 'cache purge button missing');

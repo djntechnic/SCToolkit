@@ -12,18 +12,29 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Default badge order**: `PIN` now sits before `CSV` with the other actions. Saved v3 configs on the default order are moved; custom orders are kept.
 - **Light-theme hues** darkened (teal, violet, magenta, amber, green, red) to pass text contrast on white.
 - **Config schema** is now v4.
+- **Settings dialog**: Tabs replaced by a sidebar of sections in two groups, Toolkit and Developer (collapsed by default), with search across every section (`/` to focus). The open section is remembered for the session. Controls are switches, segmented buttons and slider-plus-number fields; all colours come from design tokens.
+- **Settings save feedback**: The per-save toast is gone. The footer shows *Saved* for changes that apply at once and *Saved · reload the page to apply* with a Reload button for the rest.
+- **Toast duration** is chosen from 2, 3, 4, 6, 8 or 10 s (a saved value off that list is kept).
 
 ### Added
 - **Status pill**: `#tk-status` shows a state (`ready`, `working`, `warn`, `blocked`, `error`) with a dot or spinner. The state is inferred from the status text by anchored rules in `STATUS_RULES`, or passed as a new optional fourth argument to `setStatus`. The spinner respects reduced motion.
 - **Status announcements**: A polite live region announces status state changes (a run starting or ending), not every progress tick.
 - **Icon-mode tooltip**: In icon-only display, toolbar controls show their name at once on hover and keyboard focus; Escape, click and scroll hide it.
 - **Cluster dividers** between badge groups and hotlinks in the toolbar.
+- **Request pacing presets** (Polite, Balanced, Fast) in Network & exports, with a Custom state that names the value that made it custom.
+- **Reset section** in the settings footer, with confirmation; it restores only the open section.
+- **Modules filter** (All, On this page, Off) and an *Active on this page* marker; the sidebar shows how many modules are on.
+- **Badge rows** can be reordered from the keyboard (Alt+Up/Down on the grip) as well as by dragging.
+- **Diagnostics › Copy report** copies page facts, self-tests and contract checks (no settings values).
 
 ### Fixed
 - **Contrast**: Dark-theme blue and borders, and the light-theme accent text, now meet WCAG AA against their backgrounds.
 - **Accessible names**: Icon-only hotlinks, link badges and the Pins button now carry an `aria-label`.
 - **Display mode switch** now re-renders the Pins button and updates the bar without a reload.
 - **Migration** no longer throws when `hotlinks` or `toolbarBadges` were imported from XML as strings.
+- **XML backup round trip**: Exported lists (`hotlinks`, `toolbarBadges`, `setLinkBadges`, `pins`) were written as `[object Object],…` and could not be restored. They are now written as JSON with `type="json"`, and strings that look like numbers or booleans or carry spaces (such as a one-space tag separator) are marked `type="string"`. On import, a list setting that is not a list keeps its default with a warning.
+- **Settings dialog**: Undefined colour tokens left some surfaces unstyled; settings that apply live no longer say a reload is needed.
+- **Quick Add grid** styles are injected with the toolbar instead of with the settings dialog, so the grid is styled before the dialog is first opened.
 
 ## [0.2.0-beta] — 2026-12-05
 

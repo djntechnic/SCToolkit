@@ -326,3 +326,49 @@ test('migrate v3 → v4: string-valued arrays from an XML import do not throw', 
   assert.doesNotThrow(() => SettingsStore.migrate(stored));
   assert.doesNotThrow(() => xmlToConfig(configToXml({ ...SettingsStore.cloneDefaults(), schemaVersion: 3 })));
 });
+
+test('configToXml and xmlToConfig: list settings survive the round trip', () => {
+  const original = SettingsStore.cloneDefaults();
+  original.global.toolbarBadges.reverse();
+  original.global.toolbarBadges[0].enabled = false;
+  original.global.toolbarBadges[1].text = 'Mine & <yours>';
+  original.global.setLinkBadges = original.global.setLinkBadges.slice(0, 3);
+  original.global.hotlinks.push({
+    id: 'custom_1', text: 'Docs', url: '/Help.cfm?a=1&b="2"', tooltip: 'Help',
+    placement: original.global.hotlinks.length + 1, enabled: true, target: 'background'
+  });
+
+  const xml = configToXml(original);
+  assert.ok(!xml.includes('[object Object]'), 'arrays must not be stringified');
+  assert.match(xml, /<toolbarBadges type="json">/);
+
+  const parsed = xmlToConfig(xml);
+  assert.deepEqual(parsed.global.toolbarBadges, original.global.toolbarBadges);
+  assert.deepEqual(parsed.global.hotlinks, original.global.hotlinks);
+  // mergeWithDefaults appends badges missing from a list; the order the user chose stays first.
+  assert.deepEqual(parsed.global.setLinkBadges.slice(0, 3), original.global.setLinkBadges);
+});
+
+test('configToXml and xmlToConfig: strings that look like numbers or booleans stay strings', () => {
+  const original = SettingsStore.cloneDefaults();
+  original.global.cardFormatterGoogleSheetId = '12345';
+  original.global.cardFormatterTagSeparator = ' ';
+  original.global.cardFormatterIgnoredTags = 'true';
+
+  const parsed = xmlToConfig(configToXml(original));
+  assert.equal(parsed.global.cardFormatterGoogleSheetId, '12345');
+  assert.equal(parsed.global.cardFormatterTagSeparator, ' ');
+  assert.equal(parsed.global.cardFormatterIgnoredTags, 'true');
+  assert.equal(parsed.global.toastDurationMs, original.global.toastDurationMs);
+  assert.equal(typeof parsed.global.toastDurationMs, 'number');
+});
+
+test('xmlToConfig: an untyped file with stringified lists falls back to the default lists', () => {
+  const legacy = '<?xml version="1.0"?><sctoolkit-settings schemaVersion="4"><global>' +
+    '<theme>dark</theme><toolbarBadges>[object Object],[object Object]</toolbarBadges>' +
+    '<hotlinks>[object Object]</hotlinks></global><modules></modules></sctoolkit-settings>';
+  const parsed = xmlToConfig(legacy);
+  assert.equal(parsed.global.theme, 'dark');
+  assert.deepEqual(parsed.global.toolbarBadges, DEFAULT_CONFIG.global.toolbarBadges);
+  assert.deepEqual(parsed.global.hotlinks, DEFAULT_CONFIG.global.hotlinks);
+});
