@@ -6,6 +6,25 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- **Toolbar refresh**: The top toolbar uses design tokens for type, spacing, control size and z-index; controls share one 28px height and 16px icons; badges are neutral with a colored icon and a tinted hover; hotlinks, the Pins button and the settings gear share one neutral style. The center row scrolls horizontally instead of wrapping and keeps the set label readable.
+- **Icons**: New icons for Checklist (`listCheck`), Year (`calYear`), Multi (`listPlus`), CSV (`fileCsv`), Hierarchy (`sitemap`), Pins (`bookmarks`) and the Top/Bottom hotlinks (`toTop`, `toBottom`); `bolt` and `gem` redrawn. Icon stroke width now follows `--tk-icon-stroke`.
+- **Default badge order**: `PIN` now sits before `CSV` with the other actions. Saved v3 configs on the default order are moved; custom orders are kept.
+- **Light-theme hues** darkened (teal, violet, magenta, amber, green, red) to pass text contrast on white.
+- **Config schema** is now v4.
+
+### Added
+- **Status pill**: `#tk-status` shows a state (`ready`, `working`, `warn`, `blocked`, `error`) with a dot or spinner. The state is inferred from the status text by anchored rules in `STATUS_RULES`, or passed as a new optional fourth argument to `setStatus`. The spinner respects reduced motion.
+- **Status announcements**: A polite live region announces status state changes (a run starting or ending), not every progress tick.
+- **Icon-mode tooltip**: In icon-only display, toolbar controls show their name at once on hover and keyboard focus; Escape, click and scroll hide it.
+- **Cluster dividers** between badge groups and hotlinks in the toolbar.
+
+### Fixed
+- **Contrast**: Dark-theme blue and borders, and the light-theme accent text, now meet WCAG AA against their backgrounds.
+- **Accessible names**: Icon-only hotlinks, link badges and the Pins button now carry an `aria-label`.
+- **Display mode switch** now re-renders the Pins button and updates the bar without a reload.
+- **Migration** no longer throws when `hotlinks` or `toolbarBadges` were imported from XML as strings.
+
 ## [0.2.0-beta] — 2026-12-05
 
 ### Added

@@ -41,6 +41,28 @@ test('renderBadgeSet: toolbar order, with the export action last', () => {
   assert.deepEqual(labels(el), ['CHK', 'YEAR', 'INS', 'PAR', 'FS', 'MULTI', 'WANT', 'CSV', 'HIERARCHY']);
 });
 
+test('renderBadgeSet: with a pin handler, PIN sits with the actions before CSV', () => {
+  const el = renderBadgeSet(container(), '4001', { onPin: () => {}, onExport: () => {}, onExportHierarchy: () => {} });
+  assert.deepEqual(labels(el), ['CHK', 'YEAR', 'INS', 'PAR', 'FS', 'MULTI', 'WANT', 'PIN', 'CSV', 'HIERARCHY']);
+});
+
+test('renderBadgeSet: each badge carries its cluster for the toolbar dividers', () => {
+  const el = renderBadgeSet(container(), '4001', { onPin: () => {}, onExport: () => {}, onExportHierarchy: () => {} });
+  assert.deepEqual(
+    Array.from(el.children, (c) => c.dataset.cluster),
+    ['nav', 'nav', 'nav', 'nav', 'collect', 'collect', 'collect', 'action', 'action', 'action']
+  );
+});
+
+test('createBadge: an icon-only link is named by aria-label; a labelled one is not', () => {
+  const iconOnly = createBadge('CHECKLIST', '4001', null, 'icon');
+  assert.equal(iconOnly.tagName, 'A');
+  assert.equal(iconOnly.getAttribute('aria-label'), BADGES.CHECKLIST.title);
+
+  const withText = createBadge('CHECKLIST', '4001', null, 'both');
+  assert.equal(withText.hasAttribute('aria-label'), false, 'visible text already names it');
+});
+
 test('renderBadgeSet: set-link order leads with checklist', () => {
   const el = renderBadgeSet(container(), '4001', {
     include: SET_LINK_BADGES,

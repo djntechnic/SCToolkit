@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 
-import { DEFAULT_CONFIG, SettingsStore, testUrlMatch, configToXml, xmlToConfig } from '../src/core/config.js';
+import { DEFAULT_CONFIG, SettingsStore, migrateToV4, testUrlMatch, configToXml, xmlToConfig } from '../src/core/config.js';
 
 const dom = new JSDOM();
 globalThis.DOMParser = dom.window.DOMParser;
@@ -233,3 +233,96 @@ test('migrate: auto-heals stored toolbarBadges by merging missing default badges
   assert.equal(result.global.toolbarBadges.length, 10);
 });
 
+
+// --- schema v4 migration ------------------------------------------------------
+
+const V3_DEFAULT_BADGES = ['CHECKLIST', 'PIN', 'YEAR', 'INSERTS', 'PARALLELS', 'FOR_SALE', 'MULTI', 'WANTLIST', 'CSV', 'HIERARCHY'];
+const V4_DEFAULT_BADGES = ['CHECKLIST', 'YEAR', 'INSERTS', 'PARALLELS', 'FOR_SALE', 'MULTI', 'WANTLIST', 'PIN', 'CSV', 'HIERARCHY'];
+const keysOf = (list) => list.map((b) => (typeof b === 'string' ? b : b.key));
+const v3Hotlinks = () => [
+  { id: 'top', url: '#top', text: 'Top', icon: 'chevronUp', enabled: true },
+  { id: 'bottom', url: '#bottom', text: 'Bottom', icon: 'chevronDown', enabled: true },
+  { id: 'search', url: 'https://www.tcdb.com/AdvancedSearch.cfm', text: 'Search', icon: 'search', enabled: true },
+  { id: 'year', url: '/ViewAllC.cfm', text: 'Year', icon: 'calendar', enabled: true }
+];
+
+test('defaults (v4): PIN sits before CSV and built-in hotlinks use the new icons', () => {
+  assert.equal(DEFAULT_CONFIG.schemaVersion, 4);
+  assert.deepEqual(keysOf(DEFAULT_CONFIG.global.toolbarBadges), V4_DEFAULT_BADGES);
+  assert.deepEqual(DEFAULT_CONFIG.global.hotlinks.map((h) => h.icon), ['toTop', 'toBottom', 'search', 'calYear']);
+});
+
+test('migrate v3 → v4: the untouched v3 default badge order moves PIN before CSV', () => {
+  const result = SettingsStore.migrate({
+    schemaVersion: 3,
+    modules: {},
+    global: { toolbarBadges: V3_DEFAULT_BADGES.map((key) => ({ key, enabled: key !== 'MULTI' })) }
+  });
+  assert.deepEqual(keysOf(result.global.toolbarBadges), V4_DEFAULT_BADGES);
+  assert.equal(result.global.toolbarBadges.find((b) => b.key === 'MULTI').enabled, false, 'enabled flags kept');
+});
+
+test('migrate v3 → v4: a list healed by mergeWithDefaults (PIN/YEAR appended) counts as untouched', () => {
+  const core = ['CHECKLIST', 'INSERTS', 'PARALLELS', 'FOR_SALE', 'MULTI', 'WANTLIST', 'CSV', 'HIERARCHY'];
+  [['PIN', 'YEAR'], ['YEAR', 'PIN']].forEach((tail) => {
+    const list = [...core, ...tail].map((key) => ({ key, enabled: key !== 'YEAR' }));
+    const global = migrateToV4({ toolbarBadges: list });
+    assert.deepEqual(keysOf(global.toolbarBadges), V4_DEFAULT_BADGES, `tail ${tail.join(',')}`);
+    assert.equal(global.toolbarBadges.find((b) => b.key === 'YEAR').enabled, false, 'enabled flags kept');
+  });
+
+  // End to end: an eight-badge list from before PIN and YEAR existed.
+  const result = SettingsStore.migrate({
+    schemaVersion: 3,
+    modules: {},
+    global: { toolbarBadges: core.map((key) => ({ key, enabled: true })) }
+  });
+  assert.deepEqual(keysOf(result.global.toolbarBadges), V4_DEFAULT_BADGES);
+});
+
+test('migrate v3 → v4: a user-reordered badge list is left alone', () => {
+  const custom = ['HIERARCHY', 'CSV', 'PIN', 'CHECKLIST', 'YEAR', 'INSERTS', 'PARALLELS', 'FOR_SALE', 'MULTI', 'WANTLIST'];
+  const result = SettingsStore.migrate({
+    schemaVersion: 3,
+    modules: {},
+    global: { toolbarBadges: custom.map((key) => ({ key, enabled: true })) }
+  });
+  assert.deepEqual(keysOf(result.global.toolbarBadges), custom);
+});
+
+test('migrate v3 → v4: built-in hotlinks still on the old default icon get the new one', () => {
+  const result = SettingsStore.migrate({ schemaVersion: 3, modules: {}, global: { hotlinks: v3Hotlinks() } });
+  assert.deepEqual(result.global.hotlinks.map((h) => h.icon), ['toTop', 'toBottom', 'search', 'calYear']);
+});
+
+test('migrate v3 → v4: a custom hotlink icon is kept', () => {
+  const hotlinks = v3Hotlinks();
+  hotlinks[0].icon = 'star';
+  hotlinks[3].icon = 'pin';
+  const stored = { schemaVersion: 3, modules: {}, global: { hotlinks } };
+  const result = SettingsStore.migrate(stored);
+  assert.deepEqual(result.global.hotlinks.map((h) => h.icon), ['star', 'toBottom', 'search', 'pin']);
+  assert.equal(stored.global.hotlinks[1].icon, 'chevronDown', 'the stored input is not mutated');
+});
+
+test('migrate v4: a v4 config is not migrated again', () => {
+  // A v4 user who deliberately went back to the old icons and order keeps them.
+  const result = SettingsStore.migrate({
+    schemaVersion: 4,
+    modules: {},
+    global: { hotlinks: v3Hotlinks(), toolbarBadges: V3_DEFAULT_BADGES.map((key) => ({ key, enabled: true })) }
+  });
+  assert.deepEqual(keysOf(result.global.toolbarBadges), V3_DEFAULT_BADGES);
+  assert.equal(result.global.hotlinks[0].icon, 'chevronUp');
+});
+
+test('migrate v3 → v4: string-valued arrays from an XML import do not throw', () => {
+  // configToXml stringifies arrays, so an XML import hands migrate() strings.
+  const stored = {
+    schemaVersion: 3,
+    modules: {},
+    global: { hotlinks: '[object Object],[object Object]', toolbarBadges: '[object Object]' }
+  };
+  assert.doesNotThrow(() => SettingsStore.migrate(stored));
+  assert.doesNotThrow(() => xmlToConfig(configToXml({ ...SettingsStore.cloneDefaults(), schemaVersion: 3 })));
+});

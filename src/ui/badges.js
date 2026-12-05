@@ -10,17 +10,22 @@ import { resolveSportFromDocument, resolveYearFromDocument } from '../net/setHie
 /**
  * Badge definitions. A definition with `getUrl` renders as an anchor; one
  * without renders as a keyboard-operable `role="button"` span.
+ *
+ * `cluster` groups toolbar badges (`nav`, `collect`, `action`) so the toolbar
+ * can draw a divider wherever the group changes, in any configured order.
  */
 export const BADGES = {
   CHECKLIST: {
-    icon: 'list',
+    icon: 'listCheck',
+    cluster: 'nav',
     text: 'CHK',
     cssClass: 'tk-badge-link-c',
     title: 'View Set Checklist',
     getUrl: (sid) => `/Checklist.cfm/sid/${sid}`
   },
   YEAR: {
-    icon: 'calendar',
+    icon: 'calYear',
+    cluster: 'nav',
     text: 'YEAR',
     cssClass: 'tk-badge-link-y',
     title: 'View All Sets for Year in Collection',
@@ -32,6 +37,7 @@ export const BADGES = {
   },
   INSERTS: {
     icon: 'bolt',
+    cluster: 'nav',
     text: 'INS',
     cssClass: 'tk-badge-link-i',
     title: 'View Insert Sets',
@@ -39,6 +45,7 @@ export const BADGES = {
   },
   PARALLELS: {
     icon: 'gem',
+    cluster: 'nav',
     text: 'PAR',
     cssClass: 'tk-badge-link-p',
     title: 'View Parallel Sets',
@@ -46,13 +53,15 @@ export const BADGES = {
   },
   FOR_SALE: {
     icon: 'tag',
+    cluster: 'collect',
     text: 'FS',
     cssClass: 'tk-badge-link-fs',
     title: 'Add For Sale / For Trade Items',
     getUrl: (sid) => `/ViewCollectionForSaleTrade.cfm/sid/${sid}`
   },
   MULTI: {
-    icon: 'layers',
+    icon: 'listPlus',
+    cluster: 'collect',
     text: 'MULTI',
     cssClass: 'tk-badge-link-fsm',
     title: 'Add For Sale / For Trade Items',
@@ -60,19 +69,22 @@ export const BADGES = {
   },
   WANTLIST: {
     icon: 'star',
+    cluster: 'collect',
     text: 'WANT',
     cssClass: 'tk-badge-link-w',
     title: 'View Collection Wantlist',
     getUrl: (sid) => `/ViewCollectionWantlist.cfm/sid/${sid}`
   },
   CSV: {
-    icon: 'download',
+    icon: 'fileCsv',
+    cluster: 'action',
     text: 'CSV',
     cssClass: 'tk-badge-action',
     title: 'Export Set Checklist to CSV'
   },
   PIN: {
     icon: 'pin',
+    cluster: 'action',
     text: 'PIN',
     cssClass: 'tk-badge-action',
     title: 'Pin this set to the Global Toolbar'
@@ -84,7 +96,8 @@ export const BADGES = {
     title: 'Remove Pin'
   },
   HIERARCHY: {
-    icon: 'downloadHierarchy',
+    icon: 'sitemap',
+    cluster: 'action',
     text: 'HIERARCHY',
     cssClass: 'tk-badge-action-h',
     title: 'Export Set Hierarchy'
@@ -94,8 +107,8 @@ export const BADGES = {
 /** The seven navigation shortcuts, without the actions. */
 export const SHORTCUT_KEYS = ['CHECKLIST', 'YEAR', 'INSERTS', 'PARALLELS', 'FOR_SALE', 'MULTI', 'WANTLIST'];
 
-/** Toolbar order: navigation shortcuts, then the export action. */
-export const TOOLBAR_BADGES = ['CHECKLIST', 'PIN', 'YEAR', 'INSERTS', 'PARALLELS', 'FOR_SALE', 'MULTI', 'WANTLIST', 'CSV', 'HIERARCHY'];
+/** Toolbar order: navigation, then collection, then the actions (PIN before CSV). */
+export const TOOLBAR_BADGES = ['CHECKLIST', 'YEAR', 'INSERTS', 'PARALLELS', 'FOR_SALE', 'MULTI', 'WANTLIST', 'PIN', 'CSV', 'HIERARCHY'];
 
 /** Set-link order: checklist leads, followed by actions and set shortcuts. */
 export const SET_LINK_BADGES = ['CHECKLIST', 'PIN', 'CSV', 'HIERARCHY', 'YEAR', 'INSERTS', 'PARALLELS', 'FOR_SALE', 'MULTI', 'WANTLIST'];
@@ -156,6 +169,8 @@ export function createBadge(badgeKey, sid = null, onClickOverride = null, displa
     link.innerHTML = inner;
     link.className = `sctk-badge ${config.cssClass}`;
     link.title = badgeTitle;
+    // An icon-only link has no text, and its icon is aria-hidden.
+    if (!showText) link.setAttribute('aria-label', badgeTitle);
 
     if (targetMode === 'background') {
       link.target = '_blank';
@@ -221,7 +236,9 @@ export function renderBadgeSet(container, sid, {
 
     const overrides = typeof item === 'object' ? item : {};
     const badge = createBadge(key, sid, isAction ? handlers[key] : null, displayMode, parentSid, overrides);
-    if (badge) container.appendChild(badge);
+    if (!badge) return;
+    if (BADGES[key].cluster) badge.dataset.cluster = BADGES[key].cluster;
+    container.appendChild(badge);
   });
 
   return container;

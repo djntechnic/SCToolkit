@@ -28,7 +28,7 @@ export const EXPORT_CONFIG = {
 };
 
 export const DEFAULT_CONFIG = {
-  schemaVersion: 3,
+  schemaVersion: 4,
   modules: {
     inputOptimization: { enabled: true, urlMatch: [], actions: {} },
     checklistEnhancer: {
@@ -221,13 +221,13 @@ export const DEFAULT_CONFIG = {
     defaultCollectionId: 6,
     toolbarBadges: [
       { key: "CHECKLIST", enabled: true },
-      { key: "PIN", enabled: true },
       { key: "YEAR", enabled: true },
       { key: "INSERTS", enabled: true },
       { key: "PARALLELS", enabled: true },
       { key: "FOR_SALE", enabled: true },
       { key: "MULTI", enabled: true },
       { key: "WANTLIST", enabled: true },
+      { key: "PIN", enabled: true },
       { key: "CSV", enabled: true },
       { key: "HIERARCHY", enabled: true },
     ],
@@ -251,7 +251,7 @@ export const DEFAULT_CONFIG = {
         tooltip: "Scroll to top of page",
         placement: 1,
         enabled: true,
-        icon: "chevronUp",
+        icon: "toTop",
         action: "scrollToTop",
         target: "inline",
       },
@@ -262,7 +262,7 @@ export const DEFAULT_CONFIG = {
         tooltip: "Scroll to bottom of page",
         placement: 2,
         enabled: true,
-        icon: "chevronDown",
+        icon: "toBottom",
         action: "scrollToBottom",
         target: "inline",
       },
@@ -283,13 +283,87 @@ export const DEFAULT_CONFIG = {
         tooltip: "View All Sets for Year in Collection",
         placement: 4,
         enabled: true,
-        icon: "calendar",
+        icon: "calYear",
         action: "viewAllC",
         target: "inline",
       },
     ],
   },
 };
+
+/** v3 → v4 hotlink icon swaps: `[oldDefault, newDefault]` per built-in id. */
+const V4_HOTLINK_ICONS = Object.freeze({
+  top: ["chevronUp", "toTop"],
+  bottom: ["chevronDown", "toBottom"],
+  year: ["calendar", "calYear"],
+});
+
+/** The v3 default toolbar badge order (PIN second). */
+const V3_DEFAULT_BADGE_ORDER = Object.freeze([
+  "CHECKLIST", "PIN", "YEAR", "INSERTS", "PARALLELS",
+  "FOR_SALE", "MULTI", "WANTLIST", "CSV", "HIERARCHY",
+]);
+
+/** Keys that `mergeWithDefaults` appended to older eight-badge lists. */
+const HEALABLE_BADGE_KEYS = Object.freeze(["PIN", "YEAR"]);
+
+/** @param {string|{key?: string}} b @returns {string|undefined} */
+const badgeKey = (b) => (typeof b === "string" ? b : b?.key);
+
+/**
+ * True for the v3 default order, and for that order with PIN and/or YEAR
+ * taken out of their slots and appended after HIERARCHY by the auto-heal in
+ * `mergeWithDefaults`. Any other order is a user choice.
+ *
+ * @param {string[]} keys
+ * @returns {boolean}
+ */
+function isUntouchedDefaultOrder(keys) {
+  const cut = keys.indexOf("HIERARCHY") + 1;
+  if (cut === 0) return false;
+  const tail = keys.slice(cut);
+  if (!tail.every((k) => HEALABLE_BADGE_KEYS.includes(k))) return false;
+  if (new Set(tail).size !== tail.length) return false;
+  const expectedHead = V3_DEFAULT_BADGE_ORDER.filter((k) => !tail.includes(k));
+  return keys.slice(0, cut).join() === expectedHead.join();
+}
+
+/**
+ * Schema v3 → v4. Rewrites only values that still equal the v3 defaults, so
+ * user customizations survive:
+ *  - built-in hotlinks still on the old default icon get the new one;
+ *  - an untouched (or auto-healed) default badge order gets the v4 order,
+ *    which moves PIN before CSV, keeping each item's `enabled` flag.
+ *
+ * A value that is not an array (an XML import stringifies arrays) is skipped
+ * rather than thrown on.
+ *
+ * @param {object} global a merged `config.global`; updated in place
+ * @returns {object} the same object
+ */
+export function migrateToV4(global) {
+  if (!global || typeof global !== "object") return global;
+
+  if (Array.isArray(global.hotlinks)) {
+    global.hotlinks = global.hotlinks.map((hl) => {
+      const rule = hl && V4_HOTLINK_ICONS[hl.id];
+      return rule && hl.icon === rule[0] ? { ...hl, icon: rule[1] } : hl;
+    });
+  }
+
+  const list = global.toolbarBadges;
+  if (!Array.isArray(list)) return global;
+
+  const keys = list.map(badgeKey);
+  const v4Order = DEFAULT_CONFIG.global.toolbarBadges.map(badgeKey);
+  if (isUntouchedDefaultOrder(keys)) {
+    const byKey = new Map(list.map((b) => [badgeKey(b), b]));
+    global.toolbarBadges = v4Order.map((k) => byKey.get(k));
+  } else if (keys.join() !== v4Order.join()) {
+    Log("Custom toolbar badge order kept; PIN not moved.", "info");
+  }
+  return global;
+}
 
 export const SettingsStore = {
   STORAGE_KEY: "tk_config_v1",
@@ -332,7 +406,9 @@ export const SettingsStore = {
         `Migrating stored config from schema v${version} to v${current}.`,
         "info",
       );
-      return SettingsStore.mergeWithDefaults(stored);
+      const merged = SettingsStore.mergeWithDefaults(stored);
+      if (version < 4) migrateToV4(merged.global);
+      return merged;
     }
 
     Log(
