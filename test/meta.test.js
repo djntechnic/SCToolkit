@@ -24,6 +24,14 @@ test('banner declares the auto-update endpoints', () => {
   }
 });
 
+test('update endpoints and the README install link use the default branch', () => {
+  const readme = readFileSync(fileURLToPath(new URL('../README.md', import.meta.url)), 'utf8');
+  const urls = `${banner}
+${readme}`.match(/https:\/\/raw\.githubusercontent\.com\/[^\s)]+/g);
+  assert.ok(urls.length >= 3);
+  urls.forEach((url) => assert.match(url, /\/SCToolkit\/master\/dist\//));
+});
+
 test('banner does not declare grants the script never uses', () => {
   assert.doesNotMatch(banner, /@grant\s+GM_addStyle/);
 });

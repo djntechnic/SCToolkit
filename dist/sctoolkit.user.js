@@ -7,8 +7,8 @@
 // @license      MIT
 // @homepageURL  https://github.com/djntechnic/SCToolkit
 // @supportURL   https://github.com/djntechnic/SCToolkit/issues
-// @updateURL    https://raw.githubusercontent.com/djntechnic/SCToolkit/main/dist/sctoolkit.user.js
-// @downloadURL  https://raw.githubusercontent.com/djntechnic/SCToolkit/main/dist/sctoolkit.user.js
+// @updateURL    https://raw.githubusercontent.com/djntechnic/SCToolkit/master/dist/sctoolkit.user.js
+// @downloadURL  https://raw.githubusercontent.com/djntechnic/SCToolkit/master/dist/sctoolkit.user.js
 // @match        *://*.tcdb.com/*
 // @match        *://tcdb.com/*
 // @grant        GM_setValue
