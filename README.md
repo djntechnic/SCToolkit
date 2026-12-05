@@ -9,8 +9,8 @@ A userscript toolkit for sports card database browsing: instant table & set list
 ## Quick Start & Installation
 
 1. Install a userscript manager — [Tampermonkey](https://www.tampermonkey.net/) is the reference target.
-2. Open **[dist/sctoolkit.user.js](https://raw.githubusercontent.com/djntechnic/SCToolkit/main/dist/sctoolkit.user.js)** — Tampermonkey will prompt to install/update.
-3. Updates arrive automatically via `@updateURL` pointing to the main branch repository.
+2. Open **[dist/sctoolkit.user.js](https://raw.githubusercontent.com/djntechnic/SCToolkit/master/dist/sctoolkit.user.js)** — Tampermonkey will prompt to install/update.
+3. Updates arrive automatically via `@updateURL` pointing to the `master` branch of the repository.
 
 ---
 

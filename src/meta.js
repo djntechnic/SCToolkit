@@ -12,7 +12,7 @@
 
 import { APP_VERSION } from './core/version.js';
 
-const RAW_BASE = 'https://raw.githubusercontent.com/djntechnic/SCToolkit/main/dist';
+const RAW_BASE = 'https://raw.githubusercontent.com/djntechnic/SCToolkit/master/dist';
 
 /**
  * Build the `==UserScript==` metadata block.
