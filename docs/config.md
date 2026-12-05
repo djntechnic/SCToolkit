@@ -10,7 +10,7 @@ SCToolkit manages settings through a live singleton object (`Config`) backed by 
 
 Key architectural principles of SCToolkit configuration:
 
-1. **Live Mutability**: The Settings Modal mutates `Config` in place. Modifications to route patterns, theme choices, display modes, or pacing thresholds take effect immediately without requiring a full page refresh.
+1. **Live Mutability**: The Settings dialog mutates `Config` in place and saves after a short debounce (`settingsSaveDebounceMs`); closing the dialog, pressing *Reload page* or leaving the page writes a pending change at once. Some settings apply at once (theme, button display, badges, hotlinks, toasts, logging); the rest are read when a module starts and apply on the next page load. The dialog footer says which: *Saved*, or *Saved · reload the page to apply* with a Reload button. See [§5](#5-settings-dialog).
 2. **Schema Versioning & Automatic Migration**: Saved settings include a `schemaVersion` identifier. When updating SCToolkit versions, `SettingsStore.migrate()` automatically upgrades older schemas (merging user preferences onto new defaults) while pruning obsolete parameters.
 3. **Module Route Decoupling**: Modules do not hardcode route checks inside their execution loops. Instead, module execution is gated strictly by `Config.modules[moduleId].urlMatch` regex rules, allowing users to re-route or disable features directly from the Settings UI.
 
@@ -232,3 +232,53 @@ SCToolkit persists configuration under Tampermonkey storage key `tk_config_v1`.
    - Prunes deprecated keys from storage to prevent orphaned settings.
    - **v3 → v4** (`migrateToV4`): hotlinks still on the old default icons (`chevronUp`, `chevronDown`, `calendar`) move to `toTop`, `toBottom`, `calYear`; custom icons are kept. A `toolbarBadges` order still at the v3 default (allowing for `PIN`/`YEAR` appended at the end by later merges) moves `PIN` before `CSV`; any other custom order is kept and an info line is logged. Values that are not arrays (for example from an XML import) are skipped without error.
 3. **Reset Safety Guard**: If stored data is corrupt or from an incompatible future schema, settings gracefully reset to defaults.
+
+---
+
+## 5. Settings Dialog
+
+The dialog opens from the toolbar gear or the command palette (`Ctrl+K` → *Open Settings*). A sidebar lists sections in two groups; **Developer** starts collapsed. The sidebar search filters every section at once (press `/` to focus it, `Escape` to clear it). The open section and the Developer group's state are remembered for the browser session (`sessionStorage` keys `sctk.settings.section` and `sctk.settings.devOpen`).
+
+Sections are declared in `src/ui/settingsSections.js` (`SETTINGS_SECTIONS`). The 28 numeric settings are declared once in `GLOBAL_SECTIONS` (`src/ui/settings.js`); each field names the section that shows it (`section`) and whether it applies live or on reload (`applies`).
+
+### 5.1 Where each setting lives
+
+| Section | Reset section restores | Keys (live unless marked *reload*) |
+| --- | --- | --- |
+| Toolkit › General | the keys listed | `theme`, `toastDurationMs`, `toastStackLimit`; *reload*: `quantityCounterPosition` |
+| Toolkit › Toolbar & badges | the keys listed | `toolbarButtonDisplay`, `pinButtonDisplay`, `setButtonDisplay`, `toolbarBadges`, `setLinkBadges`, `hotlinks` |
+| Toolkit › Quick links | the keys listed | `cardFormatterPopoverDurationMs`; *reload*: every other `cardFormatter*` key (templates, tags, output mode, link target, the six Show switches, Google Sheets ID, worksheet and web app URL) |
+| Toolkit › Modules | `enabled` and `actions` of every module | *reload*: `Config.modules[id].enabled`, `.actions` |
+| Toolkit › Network & exports | the 20 keys listed | *reload*: `exportBaseDelayMs`, `exportJitterMaxMs`, `paginationThrottleStartPage`, `pacingPenaltyStepMs`, `pacingPenaltyCapMs`, `pacingSlowResponseMs`, `pacingSampleWindow`, `pacingReliefStepMs`, `throttleMaxSliceMs`, `exportHierarchyMinDelayMs`, `exportHierarchyMaxDelayMs`, `exportMaxRetries`, `exportBackoffBaseMs`, `exportBackoffCapMs`, `exportMaxPages`, `exportRequestTimeoutMs`, `exportBlockCooldownMinutes`, `exportCacheTtlHours`, `exportCacheMaxEntries`, `exportCacheMaxRows`. *Clear cache* acts at once. |
+| Toolkit › Backup & restore | — | XML export and import (all settings) |
+| Developer › Routes | `urlMatch` of every module | *reload*: `Config.modules[id].urlMatch` |
+| Developer › RegEx tester | — | none (scratch pad) |
+| Developer › Route tester | — | none (reads routes) |
+| Developer › Logging | the keys listed | `logLevel`, `timezone`, `timestampFormat` |
+| Developer › Performance | the keys listed | `settingsSaveDebounceMs`; *reload*: `checklistFilterDebounceMs`, `paginationLoaderDelayMs`, `addMultiplesFocusDeadlineMs`, `setListEnhancerChunkSize` |
+| Developer › Diagnostics | — | none (read-only report; *Copy report* copies page facts and test results, no settings values) |
+
+`pins` is not edited in the dialog; it is included in the XML backup. **Reset section** asks for confirmation and restores only the active section's values from `DEFAULT_CONFIG`.
+
+### 5.2 Request pacing presets
+
+Network & exports offers presets over four keys. The preset is derived from the values, never stored; any other combination shows as **Custom**, with a notice naming the first value that matches no preset.
+
+| Preset | `exportBaseDelayMs` | `exportJitterMaxMs` | `exportHierarchyMinDelayMs` | `exportHierarchyMaxDelayMs` |
+| --- | --- | --- | --- | --- |
+| Polite | 2000 | 1000 | 15000 | 25000 |
+| Balanced (default) | 1000 | 700 | 10000 | 15000 |
+| Fast | 600 | 300 | 6000 | 9000 |
+
+### 5.3 XML backup format
+
+*Export XML* writes `sctoolkit-settings-v<schemaVersion>.xml`. Each setting is one element; a `type` attribute keeps values that plain text would lose:
+
+| Value | Written as | Read back as |
+| --- | --- | --- |
+| Array or object in `<global>` (`hotlinks`, `toolbarBadges`, `setLinkBadges`, `pins`) | `type="json"`, JSON text | parsed JSON; invalid JSON keeps the default and logs a warning |
+| String that looks like a number or boolean, or has leading/trailing spaces (e.g. a tag separator of `" "`) | `type="string"` | the exact text |
+| Any other number, boolean or string | no attribute | inferred: `true`/`false` → boolean, numeric → number, else string |
+
+Module routes and actions are written as `<rule>` and `<action>` elements, as before. Files written before this change have no `type` attributes and import as before, except that a list setting stored as text (the old `[object Object],…` output) now keeps its default with a warning instead of breaking the toolbar.
+

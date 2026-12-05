@@ -10,21 +10,38 @@
  *   2. the toolbar, because modules mount buttons and status text into it;
  *   3. settings, which anchors its trigger next to the status readout;
  *   4. modules, resolved against the current URL.
+ *
+ * Before any of that, the copy claims the page: a second installed copy stops
+ * there instead of mounting a second toolbar.
  */
 
+import { claimPage } from './core/bootGuard.js';
 import { initConfig } from './core/config.js';
 import { Log } from './core/log.js';
 import { resolveModules } from './core/registry.js';
 import { EXPORT_BUTTON_IDS } from './modules/csvExportEngine.js';
 import { Utils } from './core/utils.js';
+import { getAppVersion } from './core/version.js';
 import { SettingsUI } from './ui/settings.js';
 import { initTheme } from './ui/theme.js';
 import { initPalette } from './ui/palette.js';
 import { enableAction, setStatus } from './ui/status.js';
 import { showToast } from './ui/toast.js';
-import { Toolbar } from './ui/toolbar.js';
+import { TOOLBAR_ID, Toolbar } from './ui/toolbar.js';
 
 async function boot() {
+  // Synchronous up to the first await, so of two copies booting on the same
+  // DOMContentLoaded, the second always sees the first one's claim.
+  const claim = claimPage(document, getAppVersion(), [TOOLBAR_ID]);
+  if (!claim.claimed) {
+    const other = claim.runningVersion ? `v${claim.runningVersion}` : 'an earlier release';
+    console.warn(
+      `[SCToolkit] ${other} is already running on this page, so v${getAppVersion()} did not start. ` +
+        'Disable the extra copy in your userscript manager.'
+    );
+    return;
+  }
+
   initConfig();
   // Before any chrome is built, so nothing renders in the wrong palette first.
   initTheme();

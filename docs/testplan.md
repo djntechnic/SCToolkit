@@ -85,7 +85,7 @@ testable yet.
 | Settings → Modules & Routes | Add a route pattern to Checklist Enhancer, reload, and confirm the filter appears on the newly matched page. |
 | Upgrade from an earlier install | Existing module toggles, route patterns, and thresholds survive the schema bump; a stored `inlineActionCells` key is gone from storage. |
 | Single card / person pages | Context label and shortcut badges correct. |
-| Any page | Ctrl+K palette opens, filters, and runs a command; Settings tabs incl. Diagnostics; theme follows the system and the manual override applies without reload; the toolbar never covers page content at any width; full keyboard traversal with visible focus; screen-reader labels on icon-only controls. |
+| Any page | Ctrl+K palette opens, filters, and runs a command; Settings sections incl. Diagnostics; theme follows the system and the manual override applies without reload; the toolbar never covers page content at any width; full keyboard traversal with visible focus; screen-reader labels on icon-only controls. |
 | Narrow window | Shrink to ~500px: the toolbar stays one row and page content is never covered. |
 | Touch device | Pin dropdowns open on tap and close on an outside tap — they must not open on hover and stick. |
 | Two tabs at once | Simultaneous exports interleave at the configured global rate, not double rate. |
@@ -94,5 +94,5 @@ testable yet.
 
 ## Migration check
 
-Install v0.2.0-beta over an existing profile: pins survive, stored config
+Install v0.3.0-beta over an existing profile: pins survive, stored config
 migrates without reset, Settings reflects prior values.

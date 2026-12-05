@@ -454,7 +454,17 @@ export const SettingsStore = {
     const global = { ...merged.global };
 
     Object.keys(storedGlobal).forEach((key) => {
-      if (validGlobalKeys.has(key)) {
+      if (
+        Array.isArray(DEFAULT_CONFIG.global[key]) &&
+        !Array.isArray(storedGlobal[key])
+      ) {
+        // An XML file written before typed values stores lists as
+        // "[object Object],…"; keeping that string would break every reader.
+        Log(
+          `Stored global setting '${key}' is not a list — default kept.`,
+          "warn",
+        );
+      } else if (validGlobalKeys.has(key)) {
         global[key] = storedGlobal[key];
       } else {
         Log(
@@ -580,6 +590,28 @@ function escapeXml(str) {
 }
 
 /**
+ * The `type` attribute a global value needs so `xmlToConfig` reads it back
+ * unchanged, or `null` when the untyped inference already gets it right.
+ *
+ * Arrays and objects are written as JSON: `String()` turned the badge and
+ * hotlink lists into "[object Object],…", which no import could restore.
+ * Strings that would be inferred as a number or boolean, or that carry
+ * leading/trailing whitespace the reader trims, are marked as strings.
+ *
+ * @param {*} value
+ * @returns {"json"|"string"|null}
+ */
+function xmlValueType(value) {
+  if (value !== null && typeof value === "object") return "json";
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (trimmed !== value) return "string";
+  if (trimmed === "true" || trimmed === "false") return "string";
+  if (trimmed !== "" && !isNaN(Number(trimmed))) return "string";
+  return null;
+}
+
+/**
  * Serialize configuration object to XML string.
  * @param {object} config
  * @returns {string}
@@ -592,7 +624,10 @@ export function configToXml(config) {
   xml += "  <global>\n";
   if (config.global) {
     Object.entries(config.global).forEach(([k, v]) => {
-      xml += `    <${k}>${escapeXml(v)}</${k}>\n`;
+      const type = xmlValueType(v);
+      const text = type === "json" ? JSON.stringify(v) : String(v);
+      const attr = type ? ` type="${type}"` : "";
+      xml += `    <${k}${attr}>${escapeXml(text)}</${k}>\n`;
     });
   }
   xml += "  </global>\n";
@@ -662,6 +697,23 @@ export function xmlToConfig(xmlText) {
   if (globalNode) {
     Array.from(globalNode.children).forEach((child) => {
       const key = child.tagName;
+      const type = child.getAttribute("type");
+      if (type === "json") {
+        try {
+          config.global[key] = JSON.parse(child.textContent);
+        } catch {
+          Log(
+            `XML import: '${key}' is not valid JSON — default kept.`,
+            "warn",
+          );
+        }
+        return;
+      }
+      if (type === "string") {
+        config.global[key] = child.textContent;
+        return;
+      }
+      // Untyped: files written before typed values, or plain scalars.
       const valText = child.textContent.trim();
       if (valText === "true" || valText === "false") {
         config.global[key] = valText === "true";

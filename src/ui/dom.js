@@ -53,16 +53,40 @@ export function createBtn(id, text, onClick, disabled = false) {
 /**
  * Trailing-edge debounce.
  *
+ * The returned function also has `flush()`, which runs a pending call at once
+ * (and does nothing when none is pending), and `cancel()`, which drops it.
+ *
  * @param {Function} fn
  * @param {number} waitMs
- * @returns {(...args: any[]) => void}
+ * @returns {((...args: any[]) => void) & {flush: () => void, cancel: () => void}}
  */
 export function debounce(fn, waitMs) {
   let timer = null;
-  return (...args) => {
+  let pendingArgs = null;
+  const debounced = (...args) => {
     clearTimeout(timer);
-    timer = setTimeout(() => fn(...args), waitMs);
+    pendingArgs = args;
+    timer = setTimeout(() => {
+      const callArgs = pendingArgs;
+      timer = null;
+      pendingArgs = null;
+      fn(...callArgs);
+    }, waitMs);
   };
+  debounced.flush = () => {
+    if (timer === null) return;
+    clearTimeout(timer);
+    const callArgs = pendingArgs;
+    timer = null;
+    pendingArgs = null;
+    fn(...callArgs);
+  };
+  debounced.cancel = () => {
+    clearTimeout(timer);
+    timer = null;
+    pendingArgs = null;
+  };
+  return debounced;
 }
 
 /**

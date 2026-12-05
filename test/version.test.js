@@ -9,6 +9,6 @@ test('APP_VERSION: valid semantic version string', () => {
 });
 
 test('getAppVersion: consistently returns APP_VERSION as authoritative version', () => {
-  assert.equal(getAppVersion(), '0.2.0-beta');
-  assert.equal(APP_VERSION, '0.2.0-beta');
+  assert.equal(getAppVersion(), '0.3.0-beta');
+  assert.equal(APP_VERSION, '0.3.0-beta');
 });
