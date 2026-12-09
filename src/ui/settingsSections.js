@@ -82,6 +82,16 @@ export const SETTINGS_SECTIONS = Object.freeze([
     ],
   },
   {
+    id: "feedback",
+    group: "toolkit",
+    label: "Feedback",
+    summary: "Random positive feedback messages drafted on MemberFeedback.",
+    keywords: ["feedback", "positive", "comment", "message", "pool", "transaction", "random"],
+    builder: "_buildFeedbackSection",
+    reset: "global",
+    keys: ["positiveFeedbackMessages"],
+  },
+  {
     id: "modules",
     group: "toolkit",
     label: "Modules",

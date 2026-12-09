@@ -46,6 +46,7 @@ export const Routes = {
   // EditItems1 is the signed-in member's side of a trade, EditItems2 the partner's.
   isTransactionEditItems: () => Routes.isTransactions() && /^edititems[12]$/.test(transactionMode(window)),
   isTransactionRemoveItems: () => Routes.isTransactions() && transactionMode(window) === 'removeitems',
+  isMemberFeedbackAdd: () => path().includes('/memberfeedback.cfm') && transactionMode(window) === 'add',
   isCollection: () =>
     path().includes('collection') &&
     !path().includes('addmultiples') &&

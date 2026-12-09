@@ -1749,6 +1749,89 @@ export const SettingsUI = {
     return pane;
   },
 
+  _buildFeedbackSection: () => {
+    const pane = el("div", "tk-section-pane");
+    const countPill = SettingsUI._pill({ text: "", tone: "muted" });
+    const wrap = el("div", "tk-feedback-list");
+    const listEl = el("div", "tk-badge-rows");
+    listEl.setAttribute("role", "list");
+    wrap.appendChild(listEl);
+
+    const getMessages = () => {
+      if (!Array.isArray(Config.global.positiveFeedbackMessages)) {
+        Config.global.positiveFeedbackMessages = clone(DEFAULT_CONFIG.global.positiveFeedbackMessages) || [];
+      }
+      return Config.global.positiveFeedbackMessages;
+    };
+
+    const updateCount = () => {
+      const nonEmpty = getMessages().filter((m) => String(m || "").trim().length > 0).length;
+      countPill.textContent = `${nonEmpty} message${nonEmpty === 1 ? "" : "s"}`;
+    };
+
+    const rebuild = () => {
+      listEl.replaceChildren();
+      const messages = getMessages();
+      updateCount();
+
+      messages.forEach((msg, idx) => {
+        const row = el("div", "tk-feedback-row");
+        row.setAttribute("role", "listitem");
+        row.dataset.search = String(msg || "").toLowerCase();
+
+        const input = el("input", "tk-input");
+        input.type = "text";
+        input.value = msg;
+        input.placeholder = "Enter a positive feedback message...";
+        input.setAttribute("aria-label", `Feedback message ${idx + 1}`);
+        input.addEventListener("input", () => {
+          messages[idx] = input.value;
+          row.dataset.search = input.value.toLowerCase();
+          updateCount();
+          SettingsUI._commit("live");
+        });
+
+        const removeBtn = el("button", "tk-btn tk-feedback-remove");
+        removeBtn.type = "button";
+        removeBtn.title = "Remove message";
+        removeBtn.setAttribute("aria-label", `Remove feedback message ${idx + 1}`);
+        removeBtn.innerHTML = icon("x");
+        removeBtn.addEventListener("click", () => {
+          messages.splice(idx, 1);
+          SettingsUI._commit("live");
+          rebuild();
+        });
+
+        row.append(input, removeBtn);
+        listEl.appendChild(row);
+      });
+
+      const addBtn = el("button", "tk-btn tk-badge-add");
+      addBtn.type = "button";
+      addBtn.innerHTML = `${icon("plus")}<span>Add message</span>`;
+      addBtn.addEventListener("click", () => {
+        messages.push("");
+        SettingsUI._commit("live");
+        rebuild();
+        const inputs = listEl.querySelectorAll("input.tk-input");
+        inputs[inputs.length - 1]?.focus();
+      });
+      listEl.appendChild(addBtn);
+    };
+
+    rebuild();
+
+    const group = SettingsUI._group({
+      title: "Positive feedback messages",
+      description: "One message is picked at random when drafting feedback on MemberFeedback.cfm.",
+      rows: [wrap],
+      aside: countPill,
+    });
+    group.dataset.key = "positiveFeedbackMessages";
+    pane.appendChild(group);
+    return pane;
+  },
+
   _buildModulesPane: () => {
     const pane = el("div", "tk-modules-pane");
     pane.id = "tk-settings-modules";

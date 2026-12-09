@@ -8,13 +8,18 @@ import {
   CONFLICT_TTL_MS,
   captureTransactionWarnings,
   collectPackingSlip,
+  draftPositiveFeedback,
+  evaluateFeedbackControl,
   evaluatePackingSlipState,
   highlightEditItems,
   highlightRemoveItems,
   hasMailingInfo,
   loadConflicts,
+  pickPositiveFeedbackMessage,
+  resolvePartnerUsername,
   resolveTransactionId
 } from '../src/modules/transactionEnhancer.js';
+import { Config, DEFAULT_CONFIG } from '../src/core/config.js';
 import { resolveModules } from '../src/core/registry.js';
 import { Routes } from '../src/core/routes.js';
 
@@ -300,4 +305,95 @@ test('no stored record means no changes', () => {
   const doc = page(real('remove-items'), `${BASE}?MODE=RemoveItems`);
   assert.equal(highlightRemoveItems(doc, memoryStorage()), 0);
   assert.equal(doc.getElementById('sctk-tx-select-conflicts'), null);
+});
+
+// --- give feedback ----------------------------------------------------------
+
+const feedbackButton = (doc) => doc.getElementById('sctk-give-feedback-btn');
+const memberFeedbackHtml = () =>
+  readFileSync(fileURLToPath(new URL('./fixtures/MemberFeedback.cfm', import.meta.url)), 'utf8');
+
+test('MemberFeedback.cfm?MODE=ADD route and module resolution', () => {
+  const url = 'https://www.tcdb.com/MemberFeedback.cfm/mikerox?MODE=ADD';
+  page('', url);
+  assert.equal(Routes.isMemberFeedbackAdd(), true);
+  assert.ok(resolveModules(url).some((m) => m.id === 'transactionEnhancer'));
+
+  page('', 'https://www.tcdb.com/MemberFeedback.cfm/mikerox');
+  assert.equal(Routes.isMemberFeedbackAdd(), false);
+});
+
+test('Give Feedback button sits to the right of Generate Packing Slip only when Mailing Info is present', () => {
+  const doc = overviewWithMailingInfo();
+  evaluatePackingSlipState(doc);
+  evaluateFeedbackControl(doc);
+  evaluateFeedbackControl(doc);
+
+  assert.equal(doc.querySelectorAll('#sctk-give-feedback-btn').length, 1);
+  const btn = feedbackButton(doc);
+  assert.deepEqual([...btn.classList], ['btn', 'btn-sm', 'btn-primary']);
+  assert.equal(btn.textContent, 'Give Feedback');
+  assert.equal(btn.previousElementSibling, slipButton(doc));
+
+  const noMailing = page(real('overview'));
+  evaluatePackingSlipState(noMailing);
+  evaluateFeedbackControl(noMailing);
+  assert.equal(feedbackButton(noMailing), null);
+
+  const editItems = page(real('edit-items'), `${BASE}?MODE=EditItems1&TransactionID=1144353`);
+  evaluateFeedbackControl(editItems);
+  assert.equal(feedbackButton(editItems), null);
+});
+
+test('clicking Give Feedback opens MemberFeedback.cfm/{partner}?MODE=ADD in a background tab', () => {
+  const doc = overviewWithMailingInfo();
+  assert.equal(resolvePartnerUsername(doc), 'partner_user');
+  evaluatePackingSlipState(doc);
+  evaluateFeedbackControl(doc);
+
+  const opened = [];
+  global.GM_openInTab = (url, opts) => { opened.push({ url, opts }); };
+  try {
+    feedbackButton(doc).click();
+  } finally {
+    delete global.GM_openInTab;
+  }
+
+  assert.equal(opened.length, 1);
+  assert.equal(opened[0].url, 'https://www.tcdb.com/MemberFeedback.cfm/partner_user?MODE=ADD');
+  assert.equal(opened[0].opts.active, false);
+  assert.equal(opened[0].opts.loadInBackground, true);
+});
+
+test('draftPositiveFeedback selects Positive, enables submit, populates comment, and never submits', () => {
+  const doc = page(memberFeedbackHtml(), 'https://www.tcdb.com/MemberFeedback.cfm/mikerox?MODE=ADD');
+  let submitted = false;
+  doc.getElementById('CFForm_1').addEventListener('submit', (e) => {
+    e.preventDefault();
+    submitted = true;
+  });
+
+  const pool = ['Great trade!', 'Smooth transaction!'];
+  const drafted = draftPositiveFeedback(doc, pool);
+  assert.equal(drafted, true);
+  assert.equal(doc.getElementById('ratingPositive').checked, true);
+  assert.equal(doc.getElementById('submit_button').disabled, false);
+  assert.ok(pool.includes(doc.querySelector('textarea[name="Comment"]').value));
+  assert.equal(submitted, false);
+
+  // Calling again does not overwrite existing rating/comment.
+  doc.querySelector('textarea[name="Comment"]').value = 'Edited by user';
+  assert.equal(draftPositiveFeedback(doc, pool), false);
+  assert.equal(doc.querySelector('textarea[name="Comment"]').value, 'Edited by user');
+});
+
+test('pickPositiveFeedbackMessage falls back to DEFAULT_CONFIG when configured pool is empty', () => {
+  const prev = Config.global.positiveFeedbackMessages;
+  try {
+    Config.global.positiveFeedbackMessages = ['  ', ''];
+    const msg = pickPositiveFeedbackMessage();
+    assert.ok(DEFAULT_CONFIG.global.positiveFeedbackMessages.includes(msg));
+  } finally {
+    Config.global.positiveFeedbackMessages = prev;
+  }
 });

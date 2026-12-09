@@ -28,7 +28,7 @@ export const EXPORT_CONFIG = {
 };
 
 export const DEFAULT_CONFIG = {
-  schemaVersion: 4,
+  schemaVersion: 5,
   modules: {
     inputOptimization: { enabled: true, urlMatch: [], actions: {} },
     checklistEnhancer: {
@@ -153,9 +153,13 @@ export const DEFAULT_CONFIG = {
     },
     transactionEnhancer: {
       enabled: true,
-      urlMatch: [{ pattern: "/yourtransactions\\.cfm", exclude: false }],
+      urlMatch: [
+        { pattern: "/yourtransactions\\.cfm", exclude: false },
+        { pattern: "/memberfeedback\\.cfm", exclude: false },
+      ],
       actions: {
         packingSlipControl: true,
+        feedbackControl: true,
         conflictHighlighter: true,
       },
     },
@@ -219,6 +223,18 @@ export const DEFAULT_CONFIG = {
     pinButtonDisplay: "both",
     setButtonDisplay: "both",
     defaultCollectionId: 6,
+    positiveFeedbackMessages: [
+      "Smooth transaction, cards arrived safely and well-packaged. Thanks!",
+      "Great trade! Everything arrived in great shape. Would trade again.",
+      "Fast shipping and great communication. Thank you!",
+      "Cards arrived quickly and securely packaged. Pleasure trading with you!",
+      "Awesome transaction from start to finish. Thanks for the trade!",
+      "Everything arrived as described. Would gladly transact again!",
+      "Quick, easy trade and careful packaging. Much appreciated!",
+      "Great member to deal with — smooth and prompt transaction!",
+      "Cards arrived safely. Thanks for another great trade on TCDB!",
+      "Prompt shipping and well protected. Thank you for the transaction!",
+    ],
     toolbarBadges: [
       { key: "CHECKLIST", enabled: true },
       { key: "YEAR", enabled: true },
@@ -365,6 +381,21 @@ export function migrateToV4(global) {
   return global;
 }
 
+/**
+ * Bring a v4 config to v5: add the MemberFeedback route rule to
+ * transactionEnhancer so existing users' stored urlMatch arrays receive it.
+ *
+ * @param {object} config
+ * @returns {object}
+ */
+export function migrateToV5(config) {
+  const rules = config?.modules?.transactionEnhancer?.urlMatch;
+  if (Array.isArray(rules) && !rules.some((r) => r?.pattern === "/memberfeedback\\.cfm")) {
+    rules.push({ pattern: "/memberfeedback\\.cfm", exclude: false });
+  }
+  return config;
+}
+
 export const SettingsStore = {
   STORAGE_KEY: "tk_config_v1",
 
@@ -408,6 +439,7 @@ export const SettingsStore = {
       );
       const merged = SettingsStore.mergeWithDefaults(stored);
       if (version < 4) migrateToV4(merged.global);
+      if (version < 5) migrateToV5(merged);
       return merged;
     }
 

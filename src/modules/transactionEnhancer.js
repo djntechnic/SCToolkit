@@ -11,9 +11,10 @@
  *     side of the trade) and Remove Items steps.
  */
 
-import { Config } from '../core/config.js';
+import { Config, DEFAULT_CONFIG } from '../core/config.js';
 import { Log } from '../core/log.js';
 import { Routes, resolveTransactionId, transactionMode } from '../core/routes.js';
+import { Utils } from '../core/utils.js';
 import { showToast } from '../ui/toast.js';
 
 export { resolveTransactionId };
@@ -316,6 +317,117 @@ export function evaluatePackingSlipState(doc) {
     : 'Preview and print a packing slip for the items you are sending';
 }
 
+// --- give feedback ----------------------------------------------------------
+
+/**
+ * Resolve the trade partner's username from the transaction overview page.
+ *
+ * @param {Document} doc
+ * @returns {string|null}
+ */
+export function resolvePartnerUsername(doc) {
+  const me = signedInUser(doc).toLowerCase();
+  const sendingSide = Array.from(doc.querySelectorAll('strong'))
+    .map((strong) => collapse(strong.textContent).match(/^(.+?) sending:$/i)?.[1])
+    .find((user) => user && (!me || user.toLowerCase() !== me));
+  if (sendingSide) return sendingSide;
+
+  for (const anchor of doc.querySelectorAll('a[href*="/MemberFeedback.cfm/"]')) {
+    if (anchor.closest('.modal')) continue;
+    const match = anchor.getAttribute('href')?.match(/\/MemberFeedback\.cfm\/([^/?#]+)/i);
+    if (!match) continue;
+    const user = decodeURIComponent(match[1]);
+    if (user && (!me || user.toLowerCase() !== me)) return user;
+  }
+  return null;
+}
+
+/**
+ * Add the Give Feedback button to the right of Generate Packing Slip when
+ * Mailing Info is present on the transaction overview.
+ *
+ * @param {Document} doc
+ */
+export function evaluateFeedbackControl(doc) {
+  if (!isOverview(doc) || !resolveTransactionId(doc)) return;
+
+  const existing = doc.getElementById('sctk-give-feedback-btn');
+  if (!hasMailingInfo(doc)) {
+    existing?.remove();
+    return;
+  }
+  if (existing) return;
+
+  const cell = headerCell(doc);
+  if (!cell) {
+    Log('Transaction Enhancer: Transactions header line not found.', 'warn');
+    return;
+  }
+
+  const button = el(doc, 'button', {
+    type: 'button',
+    id: 'sctk-give-feedback-btn',
+    className: 'btn btn-sm btn-primary',
+    textContent: 'Give Feedback',
+    title: 'Open Member Feedback for your trade partner in a background tab'
+  });
+  button.addEventListener('click', () => {
+    const username = resolvePartnerUsername(doc);
+    if (!username) {
+      Log('Transaction Enhancer: partner username not found for feedback.', 'warn');
+      showToast({ message: 'Cannot open feedback: partner username not found.', variant: 'error' });
+      return;
+    }
+    Utils.openInTab(`https://www.tcdb.com/MemberFeedback.cfm/${encodeURIComponent(username)}?MODE=ADD`, true);
+  });
+  cell.append(' ', button);
+}
+
+/**
+ * Pick a random non-empty positive feedback message, falling back to defaults.
+ *
+ * @param {string[]} [messages]
+ * @returns {string}
+ */
+export function pickPositiveFeedbackMessage(messages = Config.global.positiveFeedbackMessages) {
+  const configured = Array.isArray(messages)
+    ? messages.map((m) => String(m || '').trim()).filter(Boolean)
+    : [];
+  const pool = configured.length > 0 ? configured : DEFAULT_CONFIG.global.positiveFeedbackMessages;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+/**
+ * Pre-select Positive and draft a random comment on MemberFeedback.cfm?MODE=ADD
+ * without submitting the form.
+ *
+ * @param {Document} doc
+ * @param {string[]} [messages]
+ * @returns {boolean} true if a draft was applied
+ */
+export function draftPositiveFeedback(doc, messages = Config.global.positiveFeedbackMessages) {
+  if (transactionMode(doc) !== 'add') return false;
+
+  const positiveRadio = doc.getElementById('ratingPositive');
+  const commentBox = doc.querySelector('textarea[name="Comment"]');
+  if (!positiveRadio || !commentBox) return false;
+
+  if (doc.querySelector('input[name="Rating"]:checked') || commentBox.value.trim().length > 0) {
+    return false;
+  }
+
+  positiveRadio.click();
+  if (!positiveRadio.checked) positiveRadio.checked = true;
+
+  const submitBtn = doc.getElementById('submit_button');
+  if (submitBtn) submitBtn.disabled = false;
+
+  commentBox.value = pickPositiveFeedbackMessage(messages);
+  const EventCtor = doc.defaultView?.Event || Event;
+  commentBox.dispatchEvent(new EventCtor('input', { bubbles: true }));
+  return true;
+}
+
 // --- conflict memory --------------------------------------------------------
 
 function sessionStore() {
@@ -474,6 +586,11 @@ export function initTransactionEnhancer() {
   const actions = Config.modules.transactionEnhancer?.actions || {};
   const txId = resolveTransactionId(document);
 
+  if (Routes.isMemberFeedbackAdd()) {
+    if (actions.feedbackControl) draftPositiveFeedback(document);
+    return;
+  }
+
   if (Routes.isTransactionEditItems()) {
     if (actions.conflictHighlighter) highlightEditItems(document, txId);
   } else if (Routes.isTransactionRemoveItems()) {
@@ -481,5 +598,6 @@ export function initTransactionEnhancer() {
   } else {
     if (actions.conflictHighlighter) captureTransactionWarnings(document, txId);
     if (actions.packingSlipControl) evaluatePackingSlipState(document);
+    if (actions.feedbackControl) evaluateFeedbackControl(document);
   }
 }
