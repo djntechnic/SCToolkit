@@ -451,7 +451,7 @@
     hierarchyMaxDelayMs: 15e3
   };
   var DEFAULT_CONFIG = {
-    schemaVersion: 4,
+    schemaVersion: 5,
     modules: {
       inputOptimization: { enabled: true, urlMatch: [], actions: {} },
       checklistEnhancer: {
@@ -576,9 +576,13 @@
       },
       transactionEnhancer: {
         enabled: true,
-        urlMatch: [{ pattern: "/yourtransactions\\.cfm", exclude: false }],
+        urlMatch: [
+          { pattern: "/yourtransactions\\.cfm", exclude: false },
+          { pattern: "/memberfeedback\\.cfm", exclude: false }
+        ],
         actions: {
           packingSlipControl: true,
+          feedbackControl: true,
           conflictHighlighter: true
         }
       }
@@ -639,6 +643,18 @@
       pinButtonDisplay: "both",
       setButtonDisplay: "both",
       defaultCollectionId: 6,
+      positiveFeedbackMessages: [
+        "Smooth transaction, cards arrived safely and well-packaged. Thanks!",
+        "Great trade! Everything arrived in great shape. Would trade again.",
+        "Fast shipping and great communication. Thank you!",
+        "Cards arrived quickly and securely packaged. Pleasure trading with you!",
+        "Awesome transaction from start to finish. Thanks for the trade!",
+        "Everything arrived as described. Would gladly transact again!",
+        "Quick, easy trade and careful packaging. Much appreciated!",
+        "Great member to deal with — smooth and prompt transaction!",
+        "Cards arrived safely. Thanks for another great trade on TCDB!",
+        "Prompt shipping and well protected. Thank you for the transaction!"
+      ],
       toolbarBadges: [
         { key: "CHECKLIST", enabled: true },
         { key: "YEAR", enabled: true },
@@ -758,6 +774,13 @@
     }
     return global;
   }
+  function migrateToV5(config) {
+    const rules = config?.modules?.transactionEnhancer?.urlMatch;
+    if (Array.isArray(rules) && !rules.some((r) => r?.pattern === "/memberfeedback\\.cfm")) {
+      rules.push({ pattern: "/memberfeedback\\.cfm", exclude: false });
+    }
+    return config;
+  }
   var SettingsStore = {
     STORAGE_KEY: "tk_config_v1",
     cloneDefaults: () => JSON.parse(JSON.stringify(DEFAULT_CONFIG)),
@@ -796,6 +819,7 @@
         );
         const merged = SettingsStore.mergeWithDefaults(stored);
         if (version < 4) migrateToV4(merged.global);
+        if (version < 5) migrateToV5(merged);
         return merged;
       }
       Log(
@@ -1438,6 +1462,7 @@
     // EditItems1 is the signed-in member's side of a trade, EditItems2 the partner's.
     isTransactionEditItems: () => Routes.isTransactions() && /^edititems[12]$/.test(transactionMode(window)),
     isTransactionRemoveItems: () => Routes.isTransactions() && transactionMode(window) === "removeitems",
+    isMemberFeedbackAdd: () => path().includes("/memberfeedback.cfm") && transactionMode(window) === "add",
     isCollection: () => path().includes("collection") && !path().includes("addmultiples") && !path().includes("printyourcollection") && !window.location.search.toLowerCase().includes("mode=print"),
     isCollectionBrowse: () => path().includes("collectionbrowse.cfm") && !path().includes("collectionbrowsep.cfm") && !path().includes("collectionbrowset.cfm"),
     isCollectionBrowseP: () => path().includes("collectionbrowsep.cfm"),
@@ -3835,6 +3860,9 @@ button.tk-add-btn {
 .tk-mini-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tk-mini-label { font-size: var(--tk-text-xs); font-weight: 600; color: var(--tk-text-muted); }
 .tk-badge-add { align-self: flex-start; margin: var(--tk-space-2) var(--tk-space-3); }
+.tk-feedback-row { display: flex; align-items: center; gap: var(--tk-space-2); padding: var(--tk-space-2) var(--tk-space-3); border-bottom: 1px solid var(--tk-border-subtle); }
+.tk-feedback-row .tk-input { flex: 1; }
+.tk-feedback-remove { flex-shrink: 0; padding: 0 var(--tk-space-2); }
 
 /* Modules */
 .tk-modules-filter { margin-bottom: var(--tk-space-3); }
@@ -8735,6 +8763,72 @@ button.tk-add-btn {
     button.setAttribute("aria-disabled", String(blocked));
     button.title = blocked ? "The packing slip unlocks when this transaction shows Mailing Info." : "Preview and print a packing slip for the items you are sending";
   }
+  function resolvePartnerUsername(doc) {
+    const me = signedInUser(doc).toLowerCase();
+    const sendingSide = Array.from(doc.querySelectorAll("strong")).map((strong) => collapse(strong.textContent).match(/^(.+?) sending:$/i)?.[1]).find((user) => user && (!me || user.toLowerCase() !== me));
+    if (sendingSide) return sendingSide;
+    for (const anchor of doc.querySelectorAll('a[href*="/MemberFeedback.cfm/"]')) {
+      if (anchor.closest(".modal")) continue;
+      const match = anchor.getAttribute("href")?.match(/\/MemberFeedback\.cfm\/([^/?#]+)/i);
+      if (!match) continue;
+      const user = decodeURIComponent(match[1]);
+      if (user && (!me || user.toLowerCase() !== me)) return user;
+    }
+    return null;
+  }
+  function evaluateFeedbackControl(doc) {
+    if (!isOverview(doc) || !resolveTransactionId(doc)) return;
+    const existing = doc.getElementById("sctk-give-feedback-btn");
+    if (!hasMailingInfo(doc)) {
+      existing?.remove();
+      return;
+    }
+    if (existing) return;
+    const cell = headerCell(doc);
+    if (!cell) {
+      Log("Transaction Enhancer: Transactions header line not found.", "warn");
+      return;
+    }
+    const button = el(doc, "button", {
+      type: "button",
+      id: "sctk-give-feedback-btn",
+      className: "btn btn-sm btn-primary",
+      textContent: "Give Feedback",
+      title: "Open Member Feedback for your trade partner in a background tab"
+    });
+    button.addEventListener("click", () => {
+      const username = resolvePartnerUsername(doc);
+      if (!username) {
+        Log("Transaction Enhancer: partner username not found for feedback.", "warn");
+        showToast({ message: "Cannot open feedback: partner username not found.", variant: "error" });
+        return;
+      }
+      Utils.openInTab(`https://www.tcdb.com/MemberFeedback.cfm/${encodeURIComponent(username)}?MODE=ADD`, true);
+    });
+    cell.append(" ", button);
+  }
+  function pickPositiveFeedbackMessage(messages = Config.global.positiveFeedbackMessages) {
+    const configured = Array.isArray(messages) ? messages.map((m) => String(m || "").trim()).filter(Boolean) : [];
+    const pool = configured.length > 0 ? configured : DEFAULT_CONFIG.global.positiveFeedbackMessages;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  function draftPositiveFeedback(doc, messages = Config.global.positiveFeedbackMessages) {
+    if (transactionMode(doc) !== "add") return false;
+    const positiveRadio = doc.getElementById("ratingPositive");
+    const commentBox = doc.querySelector('textarea[name="Comment"]');
+    if (!positiveRadio || !commentBox) return false;
+    if (doc.querySelector('input[name="Rating"]:checked') || commentBox.value.trim().length > 0) {
+      return false;
+    }
+    positiveRadio.click();
+    if (!positiveRadio.checked) positiveRadio.checked = true;
+    const submitBtn = doc.getElementById("submit_button");
+    if (submitBtn) submitBtn.disabled = false;
+    commentBox.value = pickPositiveFeedbackMessage(messages);
+    const EventCtor = doc.defaultView?.Event || Event;
+    commentBox.dispatchEvent(new EventCtor("input", { bubbles: true }));
+    return true;
+  }
   function sessionStore() {
     try {
       return window.sessionStorage;
@@ -8849,6 +8943,10 @@ button.tk-add-btn {
   function initTransactionEnhancer() {
     const actions = Config.modules.transactionEnhancer?.actions || {};
     const txId = resolveTransactionId(document);
+    if (Routes.isMemberFeedbackAdd()) {
+      if (actions.feedbackControl) draftPositiveFeedback(document);
+      return;
+    }
     if (Routes.isTransactionEditItems()) {
       if (actions.conflictHighlighter) highlightEditItems(document, txId);
     } else if (Routes.isTransactionRemoveItems()) {
@@ -8856,6 +8954,7 @@ button.tk-add-btn {
     } else {
       if (actions.conflictHighlighter) captureTransactionWarnings(document, txId);
       if (actions.packingSlipControl) evaluatePackingSlipState(document);
+      if (actions.feedbackControl) evaluateFeedbackControl(document);
     }
   }
 
@@ -8967,11 +9066,12 @@ button.tk-add-btn {
     {
       id: "transactionEnhancer",
       name: "Transaction Enhancer",
-      description: "Packing slip (enabled once Mailing Info appears) on transaction pages, and highlighting of cards already requested in another trade on the Edit Items and Remove Items steps.",
+      description: "Packing slip and Give Feedback button (when Mailing Info appears) on transaction pages, positive feedback auto-drafting on MemberFeedback, and highlighting of conflicting trade items.",
       init: initTransactionEnhancer,
       isAsync: false,
       actionLabels: {
         packingSlipControl: "Generate Packing Slip Button",
+        feedbackControl: "Give Feedback Button & Auto-Draft",
         conflictHighlighter: "Highlight Conflicting Trade Items"
       }
     }
@@ -9136,6 +9236,16 @@ button.tk-add-btn {
         "cardFormatterShowCardLadder",
         "cardFormatterShowGoogle"
       ]
+    },
+    {
+      id: "feedback",
+      group: "toolkit",
+      label: "Feedback",
+      summary: "Random positive feedback messages drafted on MemberFeedback.",
+      keywords: ["feedback", "positive", "comment", "message", "pool", "transaction", "random"],
+      builder: "_buildFeedbackSection",
+      reset: "global",
+      keys: ["positiveFeedbackMessages"]
     },
     {
       id: "modules",
@@ -10777,6 +10887,78 @@ button.tk-add-btn {
       pane.appendChild(SettingsUI._group({ title: "Buttons shown", rows: buttonRows }));
       pane.appendChild(sheetsGroup);
       updateOutputModeState();
+      return pane;
+    },
+    _buildFeedbackSection: () => {
+      const pane = el2("div", "tk-section-pane");
+      const countPill = SettingsUI._pill({ text: "", tone: "muted" });
+      const wrap = el2("div", "tk-feedback-list");
+      const listEl = el2("div", "tk-badge-rows");
+      listEl.setAttribute("role", "list");
+      wrap.appendChild(listEl);
+      const getMessages = () => {
+        if (!Array.isArray(Config.global.positiveFeedbackMessages)) {
+          Config.global.positiveFeedbackMessages = clone(DEFAULT_CONFIG.global.positiveFeedbackMessages) || [];
+        }
+        return Config.global.positiveFeedbackMessages;
+      };
+      const updateCount = () => {
+        const nonEmpty = getMessages().filter((m) => String(m || "").trim().length > 0).length;
+        countPill.textContent = `${nonEmpty} message${nonEmpty === 1 ? "" : "s"}`;
+      };
+      const rebuild = () => {
+        listEl.replaceChildren();
+        const messages = getMessages();
+        updateCount();
+        messages.forEach((msg, idx) => {
+          const row = el2("div", "tk-feedback-row");
+          row.setAttribute("role", "listitem");
+          row.dataset.search = String(msg || "").toLowerCase();
+          const input = el2("input", "tk-input");
+          input.type = "text";
+          input.value = msg;
+          input.placeholder = "Enter a positive feedback message...";
+          input.setAttribute("aria-label", `Feedback message ${idx + 1}`);
+          input.addEventListener("input", () => {
+            messages[idx] = input.value;
+            row.dataset.search = input.value.toLowerCase();
+            updateCount();
+            SettingsUI._commit("live");
+          });
+          const removeBtn = el2("button", "tk-btn tk-feedback-remove");
+          removeBtn.type = "button";
+          removeBtn.title = "Remove message";
+          removeBtn.setAttribute("aria-label", `Remove feedback message ${idx + 1}`);
+          removeBtn.innerHTML = icon("x");
+          removeBtn.addEventListener("click", () => {
+            messages.splice(idx, 1);
+            SettingsUI._commit("live");
+            rebuild();
+          });
+          row.append(input, removeBtn);
+          listEl.appendChild(row);
+        });
+        const addBtn = el2("button", "tk-btn tk-badge-add");
+        addBtn.type = "button";
+        addBtn.innerHTML = `${icon("plus")}<span>Add message</span>`;
+        addBtn.addEventListener("click", () => {
+          messages.push("");
+          SettingsUI._commit("live");
+          rebuild();
+          const inputs = listEl.querySelectorAll("input.tk-input");
+          inputs[inputs.length - 1]?.focus();
+        });
+        listEl.appendChild(addBtn);
+      };
+      rebuild();
+      const group = SettingsUI._group({
+        title: "Positive feedback messages",
+        description: "One message is picked at random when drafting feedback on MemberFeedback.cfm.",
+        rows: [wrap],
+        aside: countPill
+      });
+      group.dataset.key = "positiveFeedbackMessages";
+      pane.appendChild(group);
       return pane;
     },
     _buildModulesPane: () => {

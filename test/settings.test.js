@@ -236,3 +236,30 @@ test('a pending change is written at once when the dialog closes and on pagehide
   }
   await closeDialog(dom);
 });
+
+test('Feedback tab under Toolkit lets users add, edit, remove, and reset positive feedback messages', async () => {
+  const { dom, doc } = openDialog();
+  doc.querySelector('.tk-nav-link[data-section="feedback"]').click();
+  const section = doc.getElementById('tk-settings-section-feedback');
+  assert.equal(section.hidden, false);
+
+  const initialCount = DEFAULT_CONFIG.global.positiveFeedbackMessages.length;
+  assert.equal(section.querySelectorAll('.tk-feedback-row').length, initialCount);
+
+  section.querySelector('.tk-badge-add').click();
+  const inputs = section.querySelectorAll('.tk-feedback-row input.tk-input');
+  assert.equal(inputs.length, initialCount + 1);
+  inputs[initialCount].value = 'Custom trade message!';
+  inputs[initialCount].dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+  assert.equal(Config.global.positiveFeedbackMessages[initialCount], 'Custom trade message!');
+
+  section.querySelectorAll('.tk-feedback-remove')[initialCount].click();
+  assert.equal(Config.global.positiveFeedbackMessages.length, initialCount);
+
+  section.querySelectorAll('.tk-feedback-remove')[0].click();
+  assert.equal(Config.global.positiveFeedbackMessages.length, initialCount - 1);
+
+  SettingsUI._resetSection('feedback');
+  assert.deepEqual(Config.global.positiveFeedbackMessages, DEFAULT_CONFIG.global.positiveFeedbackMessages);
+  await closeDialog(dom);
+});

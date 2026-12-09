@@ -15,9 +15,9 @@ import { DEFAULT_CONFIG } from '../src/core/config.js';
 
 const fieldSpec = (key) => GLOBAL_SECTIONS.flatMap((g) => g.fields).find((f) => f.key === key);
 
-test('SETTINGS_SECTIONS: twelve sections with unique ids in known groups', () => {
+test('SETTINGS_SECTIONS: thirteen sections with unique ids in known groups', () => {
   const ids = SETTINGS_SECTIONS.map((s) => s.id);
-  assert.equal(ids.length, 12);
+  assert.equal(ids.length, 13);
   assert.equal(new Set(ids).size, ids.length);
   const groups = new Set(SETTINGS_GROUPS.map((g) => g.id));
   SETTINGS_SECTIONS.forEach((s) => assert.ok(groups.has(s.group), `${s.id} has unknown group ${s.group}`));

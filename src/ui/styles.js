@@ -641,6 +641,9 @@ export const SETTINGS_CSS = `
 .tk-mini-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tk-mini-label { font-size: var(--tk-text-xs); font-weight: 600; color: var(--tk-text-muted); }
 .tk-badge-add { align-self: flex-start; margin: var(--tk-space-2) var(--tk-space-3); }
+.tk-feedback-row { display: flex; align-items: center; gap: var(--tk-space-2); padding: var(--tk-space-2) var(--tk-space-3); border-bottom: 1px solid var(--tk-border-subtle); }
+.tk-feedback-row .tk-input { flex: 1; }
+.tk-feedback-remove { flex-shrink: 0; padding: 0 var(--tk-space-2); }
 
 /* Modules */
 .tk-modules-filter { margin-bottom: var(--tk-space-3); }

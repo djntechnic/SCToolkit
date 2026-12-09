@@ -144,11 +144,12 @@ export const ModuleRegistry = [
   {
     id: 'transactionEnhancer',
     name: 'Transaction Enhancer',
-    description: 'Packing slip (enabled once Mailing Info appears) on transaction pages, and highlighting of cards already requested in another trade on the Edit Items and Remove Items steps.',
+    description: 'Packing slip and Give Feedback button (when Mailing Info appears) on transaction pages, positive feedback auto-drafting on MemberFeedback, and highlighting of conflicting trade items.',
     init: initTransactionEnhancer,
     isAsync: false,
     actionLabels: {
       packingSlipControl: 'Generate Packing Slip Button',
+      feedbackControl: 'Give Feedback Button & Auto-Draft',
       conflictHighlighter: 'Highlight Conflicting Trade Items'
     }
   }
