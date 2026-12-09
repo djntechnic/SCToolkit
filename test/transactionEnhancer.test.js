@@ -310,8 +310,17 @@ test('no stored record means no changes', () => {
 // --- give feedback ----------------------------------------------------------
 
 const feedbackButton = (doc) => doc.getElementById('sctk-give-feedback-btn');
-const memberFeedbackHtml = () =>
-  readFileSync(fileURLToPath(new URL('./fixtures/MemberFeedback.cfm', import.meta.url)), 'utf8');
+const memberFeedbackHtml = () => `
+  <form name="CFForm_1" id="CFForm_1" action="?ACTION=ADD" method="post">
+    <div class="btn-group" role="group" aria-label="Rating">
+      <input type="radio" class="btn-check" name="Rating" id="ratingNegative" value="0">
+      <input type="radio" class="btn-check" name="Rating" id="ratingNeutral" value="">
+      <input type="radio" class="btn-check" name="Rating" id="ratingPositive" value="100">
+    </div>
+    <textarea name="Comment" rows="6" class="form-control"></textarea>
+    <button type="submit" class="btn btn-primary" id="submit_button" name="submit" disabled>Submit Feedback</button>
+  </form>
+`;
 
 test('MemberFeedback.cfm?MODE=ADD route and module resolution', () => {
   const url = 'https://www.tcdb.com/MemberFeedback.cfm/mikerox?MODE=ADD';
