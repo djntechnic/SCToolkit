@@ -183,7 +183,124 @@ export const ICONS = {
     strokeWidth: 2,
     body: '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>',
   },
+  // Hotlink icon library additions. Custom hotlinks pick from
+  // HOTLINK_ICON_LIBRARY below.
+  link: {
+    size: 12,
+    strokeWidth: 2,
+    body: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  },
+  home: {
+    size: 12,
+    strokeWidth: 2,
+    body: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  },
+  user: {
+    size: 12,
+    strokeWidth: 2,
+    body: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  },
+  mail: {
+    size: 12,
+    strokeWidth: 2,
+    body: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+  },
+  transactions: {
+    size: 12,
+    strokeWidth: 2,
+    body: '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
+  },
+  compare: {
+    size: 12,
+    strokeWidth: 2,
+    body: '<circle cx="5" cy="6" r="3"/><path d="M12 6h5a2 2 0 0 1 2 2v7"/><path d="m15 9-3-3 3-3"/><circle cx="19" cy="18" r="3"/><path d="M12 18H7a2 2 0 0 1-2-2V9"/><path d="m9 15 3 3-3 3"/>',
+  },
+  package: {
+    size: 12,
+    strokeWidth: 2,
+    body: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="m7.5 4.27 9 5.15"/>',
+  },
+  dollar: {
+    size: 12,
+    strokeWidth: 2,
+    body: '<circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/>',
+  },
+  chart: {
+    size: 12,
+    strokeWidth: 2,
+    body: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+  },
+  heart: {
+    size: 12,
+    strokeWidth: 2,
+    body: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+  },
 };
+
+/**
+ * Icons a custom hotlink can use, in picker order. `name` is a key of
+ * `ICONS` and is what `hotlink.icon` stores; `label` is the Title Case name
+ * shown as the picker button's tooltip and accessible name.
+ *
+ * @type {ReadonlyArray<{name: string, label: string}>}
+ */
+export const HOTLINK_ICON_LIBRARY = Object.freeze([
+  { name: "bookmarks", label: "Bookmark" },
+  { name: "link", label: "Link" },
+  { name: "home", label: "Home" },
+  { name: "user", label: "Profile" },
+  { name: "mail", label: "Messages" },
+  { name: "transactions", label: "Transactions" },
+  { name: "compare", label: "Matching" },
+  { name: "package", label: "Package" },
+  { name: "dollar", label: "Prices" },
+  { name: "chart", label: "Report" },
+  { name: "listCheck", label: "Checklist" },
+  { name: "star", label: "Star" },
+  { name: "heart", label: "Heart" },
+  { name: "tag", label: "Tag" },
+  { name: "layers", label: "Layers" },
+  { name: "flag", label: "Flag" },
+  { name: "calYear", label: "Calendar" },
+  { name: "search", label: "Search" },
+  { name: "toTop", label: "To Top" },
+  { name: "toBottom", label: "To Bottom" },
+].map(Object.freeze));
+
+/** Icon for a custom hotlink whose URL suggests nothing more specific. */
+export const DEFAULT_HOTLINK_ICON = "bookmarks";
+
+/**
+ * URL patterns that pick a starting icon for a custom hotlink saved without
+ * one. First match wins; tested against the URL only.
+ */
+const HOTLINK_URL_ICONS = Object.freeze([
+  [/TradeMatching/i, "compare"],
+  [/Transaction/i, "transactions"],
+  [/Message|Mail/i, "mail"],
+  [/Profile|Member/i, "user"],
+  [/Price|ForSale|Sale/i, "dollar"],
+  [/WantList/i, "star"],
+  [/Search/i, "search"],
+]);
+
+/**
+ * The icon a hotlink shows: its stored `icon` when that names a real icon,
+ * else `builtinDefault`, else one suggested by its URL, else
+ * `DEFAULT_HOTLINK_ICON`. Nothing is written back to the config.
+ *
+ * @param {{icon?: string, url?: string}|null|undefined} hotlink
+ * @param {string|null} [builtinDefault] default for a built-in hotlink id
+ * @returns {string} a key of `ICONS`
+ */
+export function resolveHotlinkIcon(hotlink, builtinDefault = null) {
+  const stored = hotlink?.icon;
+  if (typeof stored === "string" && Object.hasOwn(ICONS, stored)) return stored;
+  if (builtinDefault && Object.hasOwn(ICONS, builtinDefault)) return builtinDefault;
+  const url = typeof hotlink?.url === "string" ? hotlink.url : "";
+  const match = HOTLINK_URL_ICONS.find(([pattern]) => pattern.test(url));
+  return match ? match[1] : DEFAULT_HOTLINK_ICON;
+}
 
 /** DOM id of the injected sprite, so a second injection can be skipped. */
 export const SPRITE_ID = "sctk-icon-sprite";

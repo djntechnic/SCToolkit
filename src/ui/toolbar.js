@@ -13,7 +13,7 @@ import { CurrentRun, cancelCurrentExport, exportSetCSV } from '../net/setExport.
 import { exportSingleParentSetHierarchy, resolveSportFromDocument, resolveYearFromDocument } from '../net/setHierarchyExport.js';
 import { createBadge, renderBadgeSet, getToolbarBadges } from './badges.js';
 import { createBtn, injectStyle } from './dom.js';
-import { icon, installIconSprite } from './icons.js';
+import { icon, installIconSprite, resolveHotlinkIcon } from './icons.js';
 import { TOOLBAR_CSS } from './styles.js';
 import { initDropdown, initDropdownDismissal } from './dropdown.js';
 import { showToast } from './toast.js';
@@ -427,7 +427,10 @@ function fillCenterContext(container) {
         }
       }
 
-      const iconName = hl.icon || HOTLINK_ICON_DEFAULTS[hl.id] || null;
+      // Every hotlink has an icon: its own, its built-in default, or one
+      // suggested by its URL. Custom hotlinks saved before the icon picker
+      // existed therefore follow the Icon / Text / Both setting too.
+      const iconName = resolveHotlinkIcon(hl, HOTLINK_ICON_DEFAULTS[hl.id]);
       const hasIcon = Boolean(iconName);
       const hasText = Boolean(hl.text && hl.text.trim());
 

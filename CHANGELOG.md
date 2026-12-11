@@ -6,8 +6,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **Hotlink icons**: Each custom hotlink has an Icon picker in its expanded editor, with 20 icons: Bookmark, Link, Home, Profile, Messages, Transactions, Matching, Package, Prices, Report, Checklist, Star, Heart, Tag, Layers, Flag, Calendar, Search, To Top and To Bottom. The choice is saved in the hotlink's existing `icon` field, so backups import and export it unchanged.
+- **Icons**: `link`, `home`, `user`, `mail`, `transactions`, `compare`, `package`, `dollar`, `chart`, `heart`.
+
 ### Changed
 - **Title Case for UI labels**: Settings section names, headings, field labels, buttons, dropdown options, pills and accessible names now use Title Case (for example *Toolbar & Badges*, *Quick Links*, *Network & Exports*, *Reset Section*, *Copy Report*). The same applies to the toolbar status readout (*Export Blocked (Cooldown)*, *Nothing to Export*), the command palette, icon-only button tooltips, and the packing slip's headings and footer labels. Hints, help text, placeholders and toast messages stay in sentence case. Display text only: no setting keys, stored values or IDs changed. A Settings test now fails if a dialog label is not Title Case.
+
+### Fixed
+- **Settings › Toolbar & Badges**: Selecting text in a badge or hotlink field no longer drags the whole row. A row can only be dragged when pressed outside its fields (the grip, icon or name); Alt+Up and Alt+Down still move it. Text dropped on a row no longer reorders the list.
+- **Custom hotlinks follow Toolbar Buttons › Icon / Text / Both.** A hotlink saved without an icon now shows one picked from its URL (transactions, trade matching, messages, profile, prices, want list, search) or the Bookmark icon, instead of falling back to text in Icon mode. Nothing is written to your saved settings until you pick an icon.
 
 ## [0.4.0-beta] — 2026-12-11
 

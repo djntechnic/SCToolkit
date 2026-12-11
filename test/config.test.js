@@ -358,7 +358,7 @@ test('configToXml and xmlToConfig: list settings survive the round trip', () => 
   original.global.setLinkBadges = original.global.setLinkBadges.slice(0, 3);
   original.global.hotlinks.push({
     id: 'custom_1', text: 'Docs', url: '/Help.cfm?a=1&b="2"', tooltip: 'Help',
-    placement: original.global.hotlinks.length + 1, enabled: true, target: 'background'
+    placement: original.global.hotlinks.length + 1, enabled: true, target: 'background', icon: 'mail'
   });
 
   const xml = configToXml(original);

@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 
-import { ICONS, SPRITE_ID, buildSprite, icon, installIconSprite, symbolId } from '../src/ui/icons.js';
+import {
+  DEFAULT_HOTLINK_ICON, HOTLINK_ICON_LIBRARY, ICONS, SPRITE_ID, buildSprite, icon, installIconSprite, resolveHotlinkIcon, symbolId
+} from '../src/ui/icons.js';
 import { BADGES } from '../src/ui/badges.js';
 
 test('the sprite defines a symbol for every icon', () => {
@@ -94,4 +96,28 @@ test('the toolbar refresh icons exist alongside the ones they replace', () => {
     'chevronUp', 'chevronDown', 'calendar', 'list', 'layers', 'download', 'downloadHierarchy'].forEach((name) => {
     assert.ok(ICONS[name], `missing icon '${name}'`);
   });
+});
+
+test('the hotlink icon library has 10 to 20 distinct icons that exist, with Title Case labels', () => {
+  assert.ok(HOTLINK_ICON_LIBRARY.length >= 10 && HOTLINK_ICON_LIBRARY.length <= 20, `${HOTLINK_ICON_LIBRARY.length} icons`);
+  const names = HOTLINK_ICON_LIBRARY.map((i) => i.name);
+  assert.equal(new Set(names).size, names.length, 'no duplicates');
+  HOTLINK_ICON_LIBRARY.forEach(({ name, label }) => {
+    assert.ok(ICONS[name], `library names missing icon '${name}'`);
+    label.split(' ').forEach((word) => assert.match(word, /^[A-Z]/, `'${label}' is not Title Case`));
+  });
+  assert.ok(names.includes(DEFAULT_HOTLINK_ICON));
+  ['transactions', 'compare', 'mail'].forEach((n) => assert.ok(names.includes(n), `library lacks '${n}'`));
+});
+
+test('resolveHotlinkIcon: stored icon, then built-in default, then URL suggestion, then the default', () => {
+  assert.equal(resolveHotlinkIcon({ icon: 'star', url: '/Messages.cfm' }), 'star');
+  assert.equal(resolveHotlinkIcon({ icon: 'nope', url: '/Messages.cfm' }), 'mail', 'an unknown stored name is ignored');
+  assert.equal(resolveHotlinkIcon({ icon: 'constructor' }), DEFAULT_HOTLINK_ICON, 'prototype keys are not icons');
+  assert.equal(resolveHotlinkIcon({ url: '#top' }, 'toTop'), 'toTop');
+  assert.equal(resolveHotlinkIcon({ url: 'https://www.tcdb.com/YourTransactions.cfm' }), 'transactions');
+  assert.equal(resolveHotlinkIcon({ url: 'https://www.tcdb.com/TradeMatching.cfm' }), 'compare');
+  assert.equal(resolveHotlinkIcon({ url: 'https://www.tcdb.com/Messages.cfm' }), 'mail');
+  assert.equal(resolveHotlinkIcon({ url: '/' }), DEFAULT_HOTLINK_ICON);
+  assert.equal(resolveHotlinkIcon(undefined), DEFAULT_HOTLINK_ICON);
 });
