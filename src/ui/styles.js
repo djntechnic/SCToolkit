@@ -626,7 +626,7 @@ export const SETTINGS_CSS = `
 .tk-footer-actions, .tk-reset-confirm { display: inline-flex; align-items: center; gap: var(--tk-space-2); }
 .tk-reset-confirm-text { font-size: var(--tk-text-sm); font-weight: 600; }
 
-/* Toolbar & badges */
+/* Toolbar & Badges */
 .tk-badge-list { display: flex; flex-direction: column; }
 .tk-group-card > .tk-badge-list { padding: var(--tk-space-1) 0; }
 .tk-badge-rows { display: flex; flex-direction: column; }

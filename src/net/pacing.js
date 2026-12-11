@@ -122,5 +122,5 @@ export const Pacing = {
    *
    * @returns {string} empty when pacing is nominal
    */
-  describe: () => (Pacing.penaltyMs > 0 ? ` (pacing +${Pacing.penaltyMs}ms)` : '')
+  describe: () => (Pacing.penaltyMs > 0 ? ` (Pacing +${Pacing.penaltyMs}ms)` : '')
 };

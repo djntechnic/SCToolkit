@@ -10,7 +10,7 @@ SCToolkit manages settings through a live singleton object (`Config`) backed by 
 
 Key architectural principles of SCToolkit configuration:
 
-1. **Live Mutability**: The Settings dialog mutates `Config` in place and saves after a short debounce (`settingsSaveDebounceMs`); closing the dialog, pressing *Reload page* or leaving the page writes a pending change at once. Some settings apply at once (theme, button display, badges, hotlinks, toasts, logging); the rest are read when a module starts and apply on the next page load. The dialog footer says which: *Saved*, or *Saved · reload the page to apply* with a Reload button. See [§5](#5-settings-dialog).
+1. **Live Mutability**: The Settings dialog mutates `Config` in place and saves after a short debounce (`settingsSaveDebounceMs`); closing the dialog, pressing *Reload Page* or leaving the page writes a pending change at once. Some settings apply at once (theme, button display, badges, hotlinks, toasts, logging); the rest are read when a module starts and apply on the next page load. The dialog footer says which: *Saved*, or *Saved · reload the page to apply* with a Reload button. See [§5](#5-settings-dialog).
 2. **Schema Versioning & Automatic Migration**: Saved settings include a `schemaVersion` identifier. When updating SCToolkit versions, `SettingsStore.migrate()` automatically upgrades older schemas (merging user preferences onto new defaults) while pruning obsolete parameters.
 3. **Module Route Decoupling**: Modules do not hardcode route checks inside their execution loops. Instead, module execution is gated strictly by `Config.modules[moduleId].urlMatch` regex rules, allowing users to re-route or disable features directly from the Settings UI.
 
@@ -243,26 +243,26 @@ Sections are declared in `src/ui/settingsSections.js` (`SETTINGS_SECTIONS`). The
 
 ### 5.1 Where each setting lives
 
-| Section | Reset section restores | Keys (live unless marked *reload*) |
+| Section | Reset Section restores | Keys (live unless marked *reload*) |
 | --- | --- | --- |
 | Toolkit › General | the keys listed | `theme`, `toastDurationMs`, `toastStackLimit`; *reload*: `quantityCounterPosition` |
-| Toolkit › Toolbar & badges | the keys listed | `toolbarButtonDisplay`, `pinButtonDisplay`, `setButtonDisplay`, `toolbarBadges`, `setLinkBadges`, `hotlinks` |
-| Toolkit › Quick links | the keys listed | `cardFormatterPopoverDurationMs`; *reload*: every other `cardFormatter*` key (templates, tags, output mode, link target, the six Show switches, Google Sheets ID, worksheet and web app URL) |
+| Toolkit › Toolbar & Badges | the keys listed | `toolbarButtonDisplay`, `pinButtonDisplay`, `setButtonDisplay`, `toolbarBadges`, `setLinkBadges`, `hotlinks` |
+| Toolkit › Quick Links | the keys listed | `cardFormatterPopoverDurationMs`; *reload*: every other `cardFormatter*` key (templates, tags, output mode, link target, the six Show switches, Google Sheets ID, worksheet and web app URL) |
 | Toolkit › Modules | `enabled` and `actions` of every module | *reload*: `Config.modules[id].enabled`, `.actions` |
-| Toolkit › Network & exports | the 20 keys listed | *reload*: `exportBaseDelayMs`, `exportJitterMaxMs`, `paginationThrottleStartPage`, `pacingPenaltyStepMs`, `pacingPenaltyCapMs`, `pacingSlowResponseMs`, `pacingSampleWindow`, `pacingReliefStepMs`, `throttleMaxSliceMs`, `exportHierarchyMinDelayMs`, `exportHierarchyMaxDelayMs`, `exportMaxRetries`, `exportBackoffBaseMs`, `exportBackoffCapMs`, `exportMaxPages`, `exportRequestTimeoutMs`, `exportBlockCooldownMinutes`, `exportCacheTtlHours`, `exportCacheMaxEntries`, `exportCacheMaxRows`. *Clear cache* acts at once. |
-| Toolkit › Backup & restore | — | XML export and import (all settings) |
+| Toolkit › Network & Exports | the 20 keys listed | *reload*: `exportBaseDelayMs`, `exportJitterMaxMs`, `paginationThrottleStartPage`, `pacingPenaltyStepMs`, `pacingPenaltyCapMs`, `pacingSlowResponseMs`, `pacingSampleWindow`, `pacingReliefStepMs`, `throttleMaxSliceMs`, `exportHierarchyMinDelayMs`, `exportHierarchyMaxDelayMs`, `exportMaxRetries`, `exportBackoffBaseMs`, `exportBackoffCapMs`, `exportMaxPages`, `exportRequestTimeoutMs`, `exportBlockCooldownMinutes`, `exportCacheTtlHours`, `exportCacheMaxEntries`, `exportCacheMaxRows`. *Clear Cache* acts at once. |
+| Toolkit › Backup & Restore | — | XML export and import (all settings) |
 | Developer › Routes | `urlMatch` of every module | *reload*: `Config.modules[id].urlMatch` |
-| Developer › RegEx tester | — | none (scratch pad) |
-| Developer › Route tester | — | none (reads routes) |
+| Developer › RegEx Tester | — | none (scratch pad) |
+| Developer › Route Tester | — | none (reads routes) |
 | Developer › Logging | the keys listed | `logLevel`, `timezone`, `timestampFormat` |
 | Developer › Performance | the keys listed | `settingsSaveDebounceMs`; *reload*: `checklistFilterDebounceMs`, `paginationLoaderDelayMs`, `addMultiplesFocusDeadlineMs`, `setListEnhancerChunkSize` |
-| Developer › Diagnostics | — | none (read-only report; *Copy report* copies page facts and test results, no settings values) |
+| Developer › Diagnostics | — | none (read-only report; *Copy Report* copies page facts and test results, no settings values) |
 
-`pins` is not edited in the dialog; it is included in the XML backup. **Reset section** asks for confirmation and restores only the active section's values from `DEFAULT_CONFIG`.
+`pins` is not edited in the dialog; it is included in the XML backup. **Reset Section** asks for confirmation and restores only the active section's values from `DEFAULT_CONFIG`.
 
 ### 5.2 Request pacing presets
 
-Network & exports offers presets over four keys. The preset is derived from the values, never stored; any other combination shows as **Custom**, with a notice naming the first value that matches no preset.
+Network & Exports offers presets over four keys. The preset is derived from the values, never stored; any other combination shows as **Custom**, with a notice naming the first value that matches no preset.
 
 | Preset | `exportBaseDelayMs` | `exportJitterMaxMs` | `exportHierarchyMinDelayMs` | `exportHierarchyMaxDelayMs` |
 | --- | --- | --- | --- | --- |

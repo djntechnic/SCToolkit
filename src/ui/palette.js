@@ -92,13 +92,13 @@ export function buildCommands({ href = window.location.href, pins = Pins.all() }
     SHORTCUT_KEYS.forEach((key) => {
       const badge = BADGES[key];
       commands.push({
-        label: `This set: ${badge.title}`,
+        label: `This Set: ${badge.title}`,
         hint: 'current set',
         run: () => { window.location.href = badge.getUrl(currentSid); }
       });
     });
     commands.push({
-      label: 'This set: Export checklist to CSV',
+      label: 'This Set: Export Checklist to CSV',
       hint: 'current set',
       run: () => {
         const fullUrl = Utils.toFullUrl(`/Checklist.cfm/sid/${currentSid}/`);
@@ -154,13 +154,13 @@ export function openPalette(deps = {}) {
   panel.id = 'tk-palette-panel';
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-modal', 'true');
-  panel.setAttribute('aria-label', 'SCToolkit command palette');
+  panel.setAttribute('aria-label', 'SCToolkit Command Palette');
 
   const input = document.createElement('input');
   input.type = 'text';
   input.id = 'tk-palette-input';
   input.placeholder = 'Search sets and actions...';
-  input.setAttribute('aria-label', 'Search sets and actions');
+  input.setAttribute('aria-label', 'Search Sets and Actions');
   input.autocomplete = 'off';
 
   const list = document.createElement('div');

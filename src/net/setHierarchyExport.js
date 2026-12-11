@@ -29,7 +29,7 @@ export async function runExportSetHierarchyCSV(url) {
   const remainingMin = cooldownRemainingMinutes();
   if (remainingMin > 0) {
     Log(`Export refused: anti-scraping cooldown active (${remainingMin} min remaining).`, 'warn', 'client');
-    setStatus('Export blocked (cooldown)');
+    setStatus('Export Blocked (Cooldown)');
     showToast({
       message: `Export paused — an anti-scraping block was detected recently. Try again in ~${remainingMin} min.`,
       variant: 'error'
@@ -50,10 +50,10 @@ export async function runExportSetHierarchyCSV(url) {
   const sport = rawSport.charAt(0).toUpperCase() + rawSport.slice(1);
   const year = decodeURIComponent(yearMatch[1]);
 
-  setStatus('Parsing parent sets...');
+  setStatus('Parsing Parent Sets...');
   const parentSets = parseViewAllSets(document, year);
   if (parentSets.length === 0) {
-    setStatus('No parent sets found');
+    setStatus('No Parent Sets Found');
     showToast({ message: 'No parent sets matching hierarchy requirements found on this page.', variant: 'warn' });
     return;
   }
@@ -114,7 +114,7 @@ export async function runExportSetHierarchyCSV(url) {
             const longPauseMinText = Math.round(sleepMs / 1000 / 60);
             const logMsg = `Pacing safeguard: Triggering a long pause of ${longPauseMinText} minutes to prevent rate-limiting...`;
             Log(logMsg, 'warn');
-            setStatus(`Pausing for ${longPauseMinText} min...`);
+            setStatus(`Pausing for ${longPauseMinText} Min...`);
             progress.update(`Pause (${longPauseMinText}m)`);
           } else {
             // Scale delay over time: increase by 2% per request made
@@ -191,7 +191,7 @@ export async function runExportSetHierarchyCSV(url) {
     if (isPartial || error instanceof AbortedError || controller.signal.aborted) {
       const filename = `${year}_${sport}_SetHierarchy.csv`;
       CSV.download(CSV.toCSV(csvRows), filename);
-      setStatus('Export cancelled (partial delivered)');
+      setStatus('Export Cancelled (Partial Delivered)');
       progress.finish(`Cancelled — ${csvRows.length - 1} records downloaded.`, 'warning');
     } else if (error instanceof BlockedError) {
       const parentId = parentSets[networkRequestsMade - 1]?.setId || '';
@@ -200,11 +200,11 @@ export async function runExportSetHierarchyCSV(url) {
       if (csvRows.length > 1) {
         const filename = `${year}_${sport}_SetHierarchy.csv`;
         CSV.download(CSV.toCSV(csvRows), filename);
-        setStatus('Export blocked (partial delivered)');
+        setStatus('Export Blocked (Partial Delivered)');
         progress.finish(`Blocked — ${csvRows.length - 1} records downloaded.`, 'error');
       } else {
         progress.finish('Stopped — the site returned a challenge.', 'error');
-        setStatus('Export blocked');
+        setStatus('Export Blocked');
       }
     } else {
       Log(`Set Hierarchy Export Failed: ${error.message}`, 'error', 'client');
@@ -361,7 +361,7 @@ export async function runExportSingleParentSetHierarchy(setId, setName, { sport,
   const remainingMin = cooldownRemainingMinutes();
   if (remainingMin > 0) {
     Log(`Export refused: anti-scraping cooldown active (${remainingMin} min remaining).`, 'warn', 'client');
-    setStatus('Export blocked (cooldown)');
+    setStatus('Export Blocked (Cooldown)');
     showToast({
       message: `Export paused — an anti-scraping block was detected recently. Try again in ~${remainingMin} min.`,
       variant: 'error'
@@ -434,7 +434,7 @@ export async function runExportSingleParentSetHierarchy(setId, setName, { sport,
       const setNameNoSpaces = setName.replace(/\s+/g, '');
       const filename = `${year}_${sport}_${setNameNoSpaces}_SetHierarchy.csv`;
       CSV.download(CSV.toCSV(csvRows), filename);
-      setStatus('Export cancelled (partial delivered)');
+      setStatus('Export Cancelled (Partial Delivered)');
       progress.finish('Cancelled — partial downloaded.', 'warning');
     } else if (error instanceof BlockedError) {
       const lastUrl = `/Inserts.cfm/sid/${setId}/`;
@@ -443,11 +443,11 @@ export async function runExportSingleParentSetHierarchy(setId, setName, { sport,
         const setNameNoSpaces = setName.replace(/\s+/g, '');
         const filename = `${year}_${sport}_${setNameNoSpaces}_SetHierarchy.csv`;
         CSV.download(CSV.toCSV(csvRows), filename);
-        setStatus('Export blocked (partial delivered)');
+        setStatus('Export Blocked (Partial Delivered)');
         progress.finish('Blocked — partial downloaded.', 'error');
       } else {
         progress.finish('Stopped — the site returned a challenge.', 'error');
-        setStatus('Export blocked');
+        setStatus('Export Blocked');
       }
     } else {
       Log(`Set Hierarchy Export Failed: ${error.message}`, 'error', 'client');

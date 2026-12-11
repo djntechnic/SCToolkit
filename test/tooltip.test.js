@@ -8,7 +8,7 @@ import { Tooltip, TOOLTIP_ID } from '../src/ui/tooltip.js';
 function toolbar(display) {
   const dom = new JSDOM(`<!doctype html><body>
     <div id="sctk-toolbar" data-display="${display}">
-      <div id="tk-pinned"><div class="tk-dropdown"><button class="tk-dropbtn" title="View pinned sets for 2024"></button>
+      <div id="tk-pinned"><div class="tk-dropdown"><button class="tk-dropbtn" title="View Pinned Sets for 2024"></button>
         <div class="tk-dropdown-content"><a class="sctk-badge" title="In a menu">x</a></div></div></div>
       <div id="tk-center-context">
         <a class="sctk-badge" title="View Set Checklist" aria-label="View Set Checklist"></a>

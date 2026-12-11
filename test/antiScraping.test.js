@@ -226,7 +226,7 @@ test('Pacing: the sample window is bounded', () => {
 test('Pacing: a penalty is surfaced for the status readout', () => {
   Pacing.reset();
   Pacing.penalize();
-  assert.match(Pacing.describe(), /pacing \+\d+ms/);
+  assert.match(Pacing.describe(), /Pacing \+\d+ms/);
   Pacing.reset();
 });
 

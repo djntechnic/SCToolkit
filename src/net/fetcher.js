@@ -213,7 +213,7 @@ export async function fetchPageWithRetry(fetchUrl, pageIndex, { onStatus = () =>
         backoff = computeBackoff(attempt, EXPORT_CONFIG.backoffBaseMs, EXPORT_CONFIG.backoffCapMs);
       }
       Log(`HTTP ${response.status} rate limit on page ${pageIndex} (${fullUrl}) (attempt ${attempt}). Backing off ${backoff}ms.`, 'warn', 'server');
-      onStatus(`Throttled — retrying in ${Math.round(backoff / 1000)}s...`);
+      onStatus(`Throttled — Retrying in ${Math.round(backoff / 1000)}s...`);
       await interruptibleSleep(backoff, signal);
       continue;
     }

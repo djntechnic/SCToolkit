@@ -264,19 +264,19 @@ function installFilter(mainContent) {
     <strong>Filter Items:</strong>
     <div id="tk-checklist-filter-container">
       <input type="text" id="tk-checklist-filter" placeholder="${placeholderText}"
-             title="Type to filter active listing items in real time" aria-label="Filter items">
-      <button type="button" id="tk-checklist-filter-clear" title="Clear filter" aria-label="Clear filter" style="display: none;">
+             title="Type to filter active listing items in real time" aria-label="Filter Items">
+      <button type="button" id="tk-checklist-filter-clear" title="Clear Filter" aria-label="Clear Filter" style="display: none;">
         ${icon('x')}
       </button>
     </div>
-    <button type="button" id="tk-checklist-filter-select-all" class="sctk-btn" title="Select all visible matching items" aria-label="Select all visible items" style="display: none;">
+    <button type="button" id="tk-checklist-filter-select-all" class="sctk-btn" title="Select all visible matching items" aria-label="Select All Visible Items" style="display: none;">
       Select All
     </button>
     <span id="tk-filter-count" aria-live="polite"></span>
-    <button type="button" id="tk-checklist-filter-copy-friendly" class="sctk-btn" title="Copy formatted text" aria-label="Copy formatted text" style="${showCopyFriendly ? 'display: inline-flex;' : 'display: none;'}">
+    <button type="button" id="tk-checklist-filter-copy-friendly" class="sctk-btn" title="Copy Formatted Text" aria-label="Copy Formatted Text" style="${showCopyFriendly ? 'display: inline-flex;' : 'display: none;'}">
       ${icon('copy')}
     </button>
-    <button type="button" id="tk-checklist-filter-copy-tsv" class="sctk-btn" title="Copy tab-separated values (TSV)" aria-label="Copy tab-separated values (TSV)" style="${showCopyTSV ? 'display: inline-flex;' : 'display: none;'}">
+    <button type="button" id="tk-checklist-filter-copy-tsv" class="sctk-btn" title="Copy Tab-Separated Values (TSV)" aria-label="Copy Tab-Separated Values (TSV)" style="${showCopyTSV ? 'display: inline-flex;' : 'display: none;'}">
       ${icon('tsv')}
     </button>
   `;

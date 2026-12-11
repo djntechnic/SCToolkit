@@ -699,8 +699,8 @@ export const FormattedCopyPopover = {
       copyBtn.type = "button";
       copyBtn.className = "sctk-btn";
       copyBtn.innerHTML = icon("copy");
-      copyBtn.title = "Copy formatted text";
-      copyBtn.setAttribute("aria-label", "Copy formatted text");
+      copyBtn.title = "Copy Formatted Text";
+      copyBtn.setAttribute("aria-label", "Copy Formatted Text");
 
       copyBtn.addEventListener("click", () => {
         const writePromise = win.navigator?.clipboard?.writeText
@@ -728,8 +728,8 @@ export const FormattedCopyPopover = {
       tsvBtn.type = "button";
       tsvBtn.className = "sctk-btn";
       tsvBtn.innerHTML = icon("tsv");
-      tsvBtn.title = "Copy tab-separated values (TSV)";
-      tsvBtn.setAttribute("aria-label", "Copy tab-separated values (TSV)");
+      tsvBtn.title = "Copy Tab-Separated Values (TSV)";
+      tsvBtn.setAttribute("aria-label", "Copy Tab-Separated Values (TSV)");
 
       tsvBtn.addEventListener("click", () => {
         const tsvTemplate =
@@ -967,8 +967,8 @@ export function renderInlineQuickLinks(doc = document) {
       copyBtn.type = "button";
       copyBtn.className = "sctk-inline-btn sctk-inline-btn-copy";
       copyBtn.innerHTML = icon("copy");
-      copyBtn.title = "Copy formatted text";
-      copyBtn.setAttribute("aria-label", "Copy formatted text");
+      copyBtn.title = "Copy Formatted Text";
+      copyBtn.setAttribute("aria-label", "Copy Formatted Text");
 
       copyBtn.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -999,8 +999,8 @@ export function renderInlineQuickLinks(doc = document) {
       tsvBtn.type = "button";
       tsvBtn.className = "sctk-inline-btn sctk-inline-btn-tsv";
       tsvBtn.innerHTML = icon("tsv");
-      tsvBtn.title = "Copy tab-separated values (TSV)";
-      tsvBtn.setAttribute("aria-label", "Copy tab-separated values (TSV)");
+      tsvBtn.title = "Copy Tab-Separated Values (TSV)";
+      tsvBtn.setAttribute("aria-label", "Copy Tab-Separated Values (TSV)");
 
       tsvBtn.addEventListener("click", (e) => {
         e.stopPropagation();

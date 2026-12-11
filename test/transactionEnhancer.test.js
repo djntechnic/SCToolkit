@@ -170,9 +170,9 @@ test('the slip is laid out as a company packing slip', () => {
   assert.match(text('.sctk-slip-meta'), /1143344/);
   assert.match(text('.sctk-slip-from'), /Ship From.*Alex Example.*456 Example Ave/);
   assert.match(text('.sctk-slip-to'), /Ship To.*Pat Partner.*123 Sample St/);
-  assert.match(text('.sctk-slip-sending'), /Enclosed.*partner_user receives.*Bryce Harper/);
-  assert.match(text('.sctk-slip-sending'), /Total cards: 2/);
-  assert.match(text('.sctk-slip-receiving'), /example_user receives.*Alex Faedo/);
+  assert.match(text('.sctk-slip-sending'), /Enclosed in This Package: partner_user Receives.*Bryce Harper/);
+  assert.match(text('.sctk-slip-sending'), /Line Items: 2 · Total Cards: 2/);
+  assert.match(text('.sctk-slip-receiving'), /In Exchange: example_user Receives.*Alex Faedo/);
   assert.doesNotMatch(text('.sctk-slip-sending'), /Alex Faedo/);
 });
 
