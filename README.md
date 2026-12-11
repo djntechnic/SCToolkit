@@ -28,7 +28,7 @@ A userscript toolkit for sports card database browsing: instant table & set list
 | **Set Dropdown Search Enhancer** | Collection Pages | Intercepts native `#setSearch` input on collection pages with substring (`includes`) and OR condition matching. |
 | **Keyboard-First Data Entry** | Add Multiples & Form Inputs | Converts `Enter` to `Tab` navigation across inputs and auto-scrolls focused fields into the middle 80% viewport zone. |
 | **Paced Multi-Page Export Engine** | Set Checklists, Collections, Print Views | Multi-page checklist CSV exporter with rate limiting, exponential backoff, anti-scraping protection, and 24h caching. |
-| **Interactive Settings Modal** | Toolbar Gear Icon / `Ctrl+K` | Sidebar of sections with search across all settings: General, Toolbar & badges, Quick links, Modules, Network & exports (pacing presets), Backup & restore, plus a collapsed Developer group (Routes, RegEx and Route testers, Logging, Performance, Diagnostics). The footer says when a change needs a page reload. |
+| **Interactive Settings Modal** | Toolbar Gear Icon / `Ctrl+K` | Sidebar of sections with search across all settings: General, Toolbar & Badges, Quick Links, Modules, Network & Exports (pacing presets), Backup & Restore, plus a collapsed Developer group (Routes, RegEx and Route Testers, Logging, Performance, Diagnostics). The footer says when a change needs a page reload. |
 
 ---
 
@@ -94,7 +94,7 @@ Access the Settings Modal by clicking the **gear icon** in the top toolbar or pr
 
 - **`Ctrl+K`**: Opens the Command Palette from anywhere on the site (automatically stands down when typing in input fields).
 - **`Escape`**: Closes the Command Palette, Settings Modal, or active popups.
-- **Settings sections**: Toolkit (General, Toolbar & badges, Quick links, Modules, Network & exports, Backup & restore) and Developer (Routes, RegEx tester, Route tester, Logging, Performance, Diagnostics with *Copy report*). Press `/` in the dialog to search; *Reset section* restores one section's defaults. Where each setting lives: [`docs/config.md#5-settings-dialog`](docs/config.md#5-settings-dialog).
+- **Settings sections**: Toolkit (General, Toolbar & Badges, Quick Links, Modules, Network & Exports, Backup & Restore) and Developer (Routes, RegEx Tester, Route Tester, Logging, Performance, Diagnostics with *Copy Report*). Press `/` in the dialog to search; *Reset Section* restores one section's defaults. Where each setting lives: [`docs/config.md#5-settings-dialog`](docs/config.md#5-settings-dialog).
 
 ---
 

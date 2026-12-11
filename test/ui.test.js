@@ -84,7 +84,7 @@ test('rankCommands: results are capped for a matching query too', () => {
 });
 
 test('fuzzyScore: long command labels retain positive score and are not dropped', () => {
-  const longLabel = 'This set: Export checklist to CSV (includes print run, team, and variations)';
+  const longLabel = 'This Set: Export Checklist to CSV (includes print run, team, and variations)';
   const score = fuzzyScore('export', longLabel);
   assert.ok(score > 0, `Expected score > 0, got ${score}`);
 

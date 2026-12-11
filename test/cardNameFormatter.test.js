@@ -558,8 +558,8 @@ test("FormattedCopyPopover.show: renders TSV, BRef, and Google search buttons an
   const ladderBtn = buttons[3];
   const googleBtn = buttons[4];
 
-  assert.equal(copyBtn.title, "Copy formatted text");
-  assert.equal(tsvBtn.title, "Copy tab-separated values (TSV)");
+  assert.equal(copyBtn.title, "Copy Formatted Text");
+  assert.equal(tsvBtn.title, "Copy Tab-Separated Values (TSV)");
   assert.equal(brefBtn.title, "Search Baseball Reference");
   assert.equal(ladderBtn.title, "Search Card Ladder");
   assert.equal(googleBtn.title, "Search Google");

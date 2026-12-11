@@ -144,7 +144,7 @@ function generateCSV(type) {
   if (Routes.isCollectionBrowse() || Routes.isCollectionBrowseP() || Routes.isCollectionBrowseT()) {
     const parsed = parseCollectionBrowseDocument();
     if (parsed.rows.length <= 1) {
-      setStatus('Nothing to export');
+      setStatus('Nothing to Export');
       showToast({ message: 'Nothing to export — no rows found on this page.', variant: 'error' });
       Log(`[CLIENT] Export aborted: no rows found for ${type}.`, 'warn', 'client');
       return;
@@ -159,7 +159,7 @@ function generateCSV(type) {
 
   const csvRows = collectRows();
   if (csvRows.length === 0) {
-    setStatus('Nothing to export');
+    setStatus('Nothing to Export');
     showToast({ message: 'Nothing to export — no rows found on this page.', variant: 'error' });
     Log(`[CLIENT] Export aborted: no rows found for ${type}.`, 'warn', 'client');
     return;

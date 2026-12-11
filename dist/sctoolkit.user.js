@@ -2233,7 +2233,7 @@
      *
      * @returns {string} empty when pacing is nominal
      */
-    describe: () => Pacing.penaltyMs > 0 ? ` (pacing +${Pacing.penaltyMs}ms)` : ""
+    describe: () => Pacing.penaltyMs > 0 ? ` (Pacing +${Pacing.penaltyMs}ms)` : ""
   };
 
   // src/net/throttle.js
@@ -2392,7 +2392,7 @@
           backoff = computeBackoff(attempt, EXPORT_CONFIG.backoffBaseMs, EXPORT_CONFIG.backoffCapMs);
         }
         Log(`HTTP ${response.status} rate limit on page ${pageIndex} (${fullUrl}) (attempt ${attempt}). Backing off ${backoff}ms.`, "warn", "server");
-        onStatus(`Throttled — retrying in ${Math.round(backoff / 1e3)}s...`);
+        onStatus(`Throttled — Retrying in ${Math.round(backoff / 1e3)}s...`);
         await interruptibleSleep(backoff, signal);
         continue;
       }
@@ -2524,7 +2524,7 @@
           totalDiscoveredPages = parsed.totalPages;
           if (totalDiscoveredPages > EXPORT_CONFIG.maxPages) {
             totalPages = EXPORT_CONFIG.maxPages;
-            const cappedStatus = `Export capped at ${EXPORT_CONFIG.maxPages} pages (Set has ${totalDiscoveredPages})`;
+            const cappedStatus = `Export Capped at ${EXPORT_CONFIG.maxPages} Pages (Set Has ${totalDiscoveredPages})`;
             setStatus(cappedStatus);
             Log(
               `[CLIENT] Discovered page count (${totalDiscoveredPages}) for ${fullFetchUrl} exceeds safety ceiling (${EXPORT_CONFIG.maxPages}). Capping fetch to ${EXPORT_CONFIG.maxPages} pages.`,
@@ -2559,7 +2559,7 @@
     const remainingMin = cooldownRemainingMinutes();
     if (remainingMin > 0) {
       Log(`Export refused: anti-scraping cooldown active (${remainingMin} min remaining) for ${fullTargetUrl}.`, "warn", "client");
-      setStatus("Export blocked (cooldown)");
+      setStatus("Export Blocked (Cooldown)");
       showToast({
         message: `Export paused — an anti-scraping block was detected recently. Try again in ~${remainingMin} min, or adjust the cooldown in Settings.`,
         variant: "error"
@@ -2573,7 +2573,7 @@
     if (cached) {
       const filename = downloadResult(cached, setName);
       Log(`Export served from cache for ${fullTargetUrl}: ${filename} (${cached.rows.length} rows, 0 network requests).`, "info", "client");
-      setStatus("Export Complete (cached)");
+      setStatus("Export Complete (Cached)");
       showToast({
         message: `Exported <b>${cached.rows.length}</b> cards from cache — no requests made.`,
         variant: "success"
@@ -2604,7 +2604,7 @@
       const filename = downloadResult(result, setName);
       Log(`[CLIENT] CSV file generated and download triggered: ${filename} (${result.rows.length} rows).`, "info", "client");
       if (result.isPartial) {
-        setStatus("Export cancelled (partial delivered)");
+        setStatus("Export Cancelled (Partial Delivered)");
         progress.finish(`Cancelled — ${result.rows.length} cards downloaded.`, "warning");
         return;
       }
@@ -2621,11 +2621,11 @@
         const lastUrl = fetchAllPages.lastRequestedUrl || fullTargetUrl;
         recordBlock(error.message, lastUrl);
         progress.finish("Stopped — the site returned a challenge.", "error");
-        setStatus("Export blocked");
+        setStatus("Export Blocked");
       } else if (error instanceof AbortedError) {
         Log(`Export stopped for ${fullTargetUrl}: ${error.message}`, error.byUser ? "info" : "warn", "client");
         progress.finish(error.byUser ? "Cancelled." : "Timed out.", error.byUser ? "muted" : "error");
-        setStatus(error.byUser ? "Export cancelled" : "Export timed out");
+        setStatus(error.byUser ? "Export Cancelled" : "Export Timed Out");
       } else {
         Log(`CSV Export Failed for ${fullTargetUrl}: ${error.message}`, "error", "client");
         progress.finish(`Failed: ${error.message}`, "error");
@@ -2738,7 +2738,7 @@
     const remainingMin = cooldownRemainingMinutes();
     if (remainingMin > 0) {
       Log(`Export refused: anti-scraping cooldown active (${remainingMin} min remaining).`, "warn", "client");
-      setStatus("Export blocked (cooldown)");
+      setStatus("Export Blocked (Cooldown)");
       showToast({
         message: `Export paused — an anti-scraping block was detected recently. Try again in ~${remainingMin} min.`,
         variant: "error"
@@ -2756,10 +2756,10 @@
     const rawSport = decodeURIComponent(sportMatch[1]);
     const sport = rawSport.charAt(0).toUpperCase() + rawSport.slice(1);
     const year = decodeURIComponent(yearMatch[1]);
-    setStatus("Parsing parent sets...");
+    setStatus("Parsing Parent Sets...");
     const parentSets = parseViewAllSets(document, year);
     if (parentSets.length === 0) {
-      setStatus("No parent sets found");
+      setStatus("No Parent Sets Found");
       showToast({ message: "No parent sets matching hierarchy requirements found on this page.", variant: "warn" });
       return;
     }
@@ -2807,7 +2807,7 @@
               const longPauseMinText = Math.round(sleepMs / 1e3 / 60);
               const logMsg = `Pacing safeguard: Triggering a long pause of ${longPauseMinText} minutes to prevent rate-limiting...`;
               Log(logMsg, "warn");
-              setStatus(`Pausing for ${longPauseMinText} min...`);
+              setStatus(`Pausing for ${longPauseMinText} Min...`);
               progress.update(`Pause (${longPauseMinText}m)`);
             } else {
               const scale = 1 + networkRequestsMade * 0.02;
@@ -2870,7 +2870,7 @@
       if (isPartial || error instanceof AbortedError || controller.signal.aborted) {
         const filename = `${year}_${sport}_SetHierarchy.csv`;
         CSV.download(CSV.toCSV(csvRows), filename);
-        setStatus("Export cancelled (partial delivered)");
+        setStatus("Export Cancelled (Partial Delivered)");
         progress.finish(`Cancelled — ${csvRows.length - 1} records downloaded.`, "warning");
       } else if (error instanceof BlockedError) {
         const parentId = parentSets[networkRequestsMade - 1]?.setId || "";
@@ -2879,11 +2879,11 @@
         if (csvRows.length > 1) {
           const filename = `${year}_${sport}_SetHierarchy.csv`;
           CSV.download(CSV.toCSV(csvRows), filename);
-          setStatus("Export blocked (partial delivered)");
+          setStatus("Export Blocked (Partial Delivered)");
           progress.finish(`Blocked — ${csvRows.length - 1} records downloaded.`, "error");
         } else {
           progress.finish("Stopped — the site returned a challenge.", "error");
-          setStatus("Export blocked");
+          setStatus("Export Blocked");
         }
       } else {
         Log(`Set Hierarchy Export Failed: ${error.message}`, "error", "client");
@@ -2977,7 +2977,7 @@
     const remainingMin = cooldownRemainingMinutes();
     if (remainingMin > 0) {
       Log(`Export refused: anti-scraping cooldown active (${remainingMin} min remaining).`, "warn", "client");
-      setStatus("Export blocked (cooldown)");
+      setStatus("Export Blocked (Cooldown)");
       showToast({
         message: `Export paused — an anti-scraping block was detected recently. Try again in ~${remainingMin} min.`,
         variant: "error"
@@ -3035,7 +3035,7 @@
         const setNameNoSpaces = setName.replace(/\s+/g, "");
         const filename = `${year}_${sport}_${setNameNoSpaces}_SetHierarchy.csv`;
         CSV.download(CSV.toCSV(csvRows), filename);
-        setStatus("Export cancelled (partial delivered)");
+        setStatus("Export Cancelled (Partial Delivered)");
         progress.finish("Cancelled — partial downloaded.", "warning");
       } else if (error instanceof BlockedError) {
         const lastUrl = `/Inserts.cfm/sid/${setId}/`;
@@ -3044,11 +3044,11 @@
           const setNameNoSpaces = setName.replace(/\s+/g, "");
           const filename = `${year}_${sport}_${setNameNoSpaces}_SetHierarchy.csv`;
           CSV.download(CSV.toCSV(csvRows), filename);
-          setStatus("Export blocked (partial delivered)");
+          setStatus("Export Blocked (Partial Delivered)");
           progress.finish("Blocked — partial downloaded.", "error");
         } else {
           progress.finish("Stopped — the site returned a challenge.", "error");
-          setStatus("Export blocked");
+          setStatus("Export Blocked");
         }
       } else {
         Log(`Set Hierarchy Export Failed: ${error.message}`, "error", "client");
@@ -3135,7 +3135,7 @@
       cluster: "action",
       text: "PIN",
       cssClass: "tk-badge-action",
-      title: "Pin this set to the Global Toolbar"
+      title: "Pin This Set to the Global Toolbar"
     },
     REMOVE_PIN: {
       icon: "x",
@@ -3853,7 +3853,7 @@ button.tk-add-btn {
 .tk-footer-actions, .tk-reset-confirm { display: inline-flex; align-items: center; gap: var(--tk-space-2); }
 .tk-reset-confirm-text { font-size: var(--tk-text-sm); font-weight: 600; }
 
-/* Toolbar & badges */
+/* Toolbar & Badges */
 .tk-badge-list { display: flex; flex-direction: column; }
 .tk-group-card > .tk-badge-list { padding: var(--tk-space-1) 0; }
 .tk-badge-rows { display: flex; flex-direction: column; }
@@ -4369,7 +4369,7 @@ button.tk-add-btn {
         } else {
           dropBtn.innerHTML = `${icon("bookmarks")}<span>${Utils.escape.html(year)}</span>${icon("chevronDown")}`;
         }
-        dropBtn.title = `View pinned sets for ${year}`;
+        dropBtn.title = `View Pinned Sets for ${year}`;
         dropBtn.setAttribute("aria-label", dropBtn.title);
         dropDiv.appendChild(dropBtn);
         initDropdown(dropDiv, dropBtn);
@@ -5056,8 +5056,8 @@ button.tk-add-btn {
         copyBtn.type = "button";
         copyBtn.className = "sctk-btn";
         copyBtn.innerHTML = icon("copy");
-        copyBtn.title = "Copy formatted text";
-        copyBtn.setAttribute("aria-label", "Copy formatted text");
+        copyBtn.title = "Copy Formatted Text";
+        copyBtn.setAttribute("aria-label", "Copy Formatted Text");
         copyBtn.addEventListener("click", () => {
           const writePromise = win.navigator?.clipboard?.writeText ? win.navigator.clipboard.writeText(formattedText) : Promise.resolve();
           writePromise.then(() => {
@@ -5078,8 +5078,8 @@ button.tk-add-btn {
         tsvBtn.type = "button";
         tsvBtn.className = "sctk-btn";
         tsvBtn.innerHTML = icon("tsv");
-        tsvBtn.title = "Copy tab-separated values (TSV)";
-        tsvBtn.setAttribute("aria-label", "Copy tab-separated values (TSV)");
+        tsvBtn.title = "Copy Tab-Separated Values (TSV)";
+        tsvBtn.setAttribute("aria-label", "Copy Tab-Separated Values (TSV)");
         tsvBtn.addEventListener("click", () => {
           const tsvTemplate = Config.global.cardFormatterTSVTemplate || "{Year}\\t{SetName}\\t{InsertSetName}\\t{PlayerName}\\t{PlayerTeam}\\t{Tags}\\t{PR}\\t{CardNo}";
           const tsvLine = CardMetadataExtractor.compile(
@@ -5256,8 +5256,8 @@ button.tk-add-btn {
         copyBtn.type = "button";
         copyBtn.className = "sctk-inline-btn sctk-inline-btn-copy";
         copyBtn.innerHTML = icon("copy");
-        copyBtn.title = "Copy formatted text";
-        copyBtn.setAttribute("aria-label", "Copy formatted text");
+        copyBtn.title = "Copy Formatted Text";
+        copyBtn.setAttribute("aria-label", "Copy Formatted Text");
         copyBtn.addEventListener("click", (e) => {
           e.stopPropagation();
           const writePromise = win?.navigator?.clipboard?.writeText ? win.navigator.clipboard.writeText(formatted) : Promise.resolve();
@@ -5281,8 +5281,8 @@ button.tk-add-btn {
         tsvBtn.type = "button";
         tsvBtn.className = "sctk-inline-btn sctk-inline-btn-tsv";
         tsvBtn.innerHTML = icon("tsv");
-        tsvBtn.title = "Copy tab-separated values (TSV)";
-        tsvBtn.setAttribute("aria-label", "Copy tab-separated values (TSV)");
+        tsvBtn.title = "Copy Tab-Separated Values (TSV)";
+        tsvBtn.setAttribute("aria-label", "Copy Tab-Separated Values (TSV)");
         tsvBtn.addEventListener("click", (e) => {
           e.stopPropagation();
           const tsvTemplate = Config.global.cardFormatterTSVTemplate || "{Year}\\t{SetName}\\t{InsertSetName}\\t{PlayerName}\\t{PlayerTeam}\\t{Tags}\\t{PR}\\t{CardNo}";
@@ -5616,19 +5616,19 @@ button.tk-add-btn {
     <strong>Filter Items:</strong>
     <div id="tk-checklist-filter-container">
       <input type="text" id="tk-checklist-filter" placeholder="${placeholderText}"
-             title="Type to filter active listing items in real time" aria-label="Filter items">
-      <button type="button" id="tk-checklist-filter-clear" title="Clear filter" aria-label="Clear filter" style="display: none;">
+             title="Type to filter active listing items in real time" aria-label="Filter Items">
+      <button type="button" id="tk-checklist-filter-clear" title="Clear Filter" aria-label="Clear Filter" style="display: none;">
         ${icon("x")}
       </button>
     </div>
-    <button type="button" id="tk-checklist-filter-select-all" class="sctk-btn" title="Select all visible matching items" aria-label="Select all visible items" style="display: none;">
+    <button type="button" id="tk-checklist-filter-select-all" class="sctk-btn" title="Select all visible matching items" aria-label="Select All Visible Items" style="display: none;">
       Select All
     </button>
     <span id="tk-filter-count" aria-live="polite"></span>
-    <button type="button" id="tk-checklist-filter-copy-friendly" class="sctk-btn" title="Copy formatted text" aria-label="Copy formatted text" style="${showCopyFriendly ? "display: inline-flex;" : "display: none;"}">
+    <button type="button" id="tk-checklist-filter-copy-friendly" class="sctk-btn" title="Copy Formatted Text" aria-label="Copy Formatted Text" style="${showCopyFriendly ? "display: inline-flex;" : "display: none;"}">
       ${icon("copy")}
     </button>
-    <button type="button" id="tk-checklist-filter-copy-tsv" class="sctk-btn" title="Copy tab-separated values (TSV)" aria-label="Copy tab-separated values (TSV)" style="${showCopyTSV ? "display: inline-flex;" : "display: none;"}">
+    <button type="button" id="tk-checklist-filter-copy-tsv" class="sctk-btn" title="Copy Tab-Separated Values (TSV)" aria-label="Copy Tab-Separated Values (TSV)" style="${showCopyTSV ? "display: inline-flex;" : "display: none;"}">
       ${icon("tsv")}
     </button>
   `;
@@ -7092,7 +7092,7 @@ button.tk-add-btn {
   async function assessPrintCollectionPageCount(doc = document, callbacks = {}, signal = null) {
     const remainingMin = cooldownRemainingMinutes();
     if (remainingMin > 0) {
-      setStatus("Export blocked (cooldown)");
+      setStatus("Export Blocked (Cooldown)");
       showToast({
         message: `Assessment paused — an anti-scraping block was detected recently. Try again in ~${remainingMin} min.`,
         variant: "error"
@@ -7109,7 +7109,7 @@ button.tk-add-btn {
     const aggregatedRows = [];
     let totalCards = 0;
     let totalQuantity = 0;
-    setStatus("Calculating page count...");
+    setStatus("Calculating Page Count...");
     Log("[CLIENT] Starting Print Collection page count assessment...", "info", "client");
     while (hasData) {
       if (part > maxParts) {
@@ -7197,7 +7197,7 @@ button.tk-add-btn {
   async function runExportPrintCollectionCSV(doc = document) {
     const remainingMin = cooldownRemainingMinutes();
     if (remainingMin > 0) {
-      setStatus("Export blocked (cooldown)");
+      setStatus("Export Blocked (Cooldown)");
       showToast({
         message: `Export paused — anti-scraping cooldown active (~${remainingMin} min left).`,
         variant: "error"
@@ -7230,7 +7230,7 @@ button.tk-add-btn {
         });
         const csvContent2 = CSV.toCSV(data.rows);
         CSV.download(csvContent2, filename2);
-        setStatus("Export cancelled (partial delivered)");
+        setStatus("Export Cancelled (Partial Delivered)");
         progress.finish(`Cancelled — ${data.totalCards.toLocaleString()} cards downloaded.`, "warning");
         return;
       }
@@ -7246,10 +7246,10 @@ button.tk-add-btn {
     } catch (error) {
       if (error instanceof BlockedError) {
         progress.finish("Stopped — anti-scraping challenge page received.", "error");
-        setStatus("Export blocked");
+        setStatus("Export Blocked");
       } else if (error instanceof AbortedError || controller.signal.aborted) {
         progress.finish("Cancelled.", "muted");
-        setStatus("Export cancelled");
+        setStatus("Export Cancelled");
       } else {
         progress.finish(`Export failed: ${error.message}`, "error");
         setStatus("Export Failed");
@@ -7339,7 +7339,7 @@ button.tk-add-btn {
     if (Routes.isCollectionBrowse() || Routes.isCollectionBrowseP() || Routes.isCollectionBrowseT()) {
       const parsed = parseCollectionBrowseDocument();
       if (parsed.rows.length <= 1) {
-        setStatus("Nothing to export");
+        setStatus("Nothing to Export");
         showToast({ message: "Nothing to export — no rows found on this page.", variant: "error" });
         Log(`[CLIENT] Export aborted: no rows found for ${type}.`, "warn", "client");
         return;
@@ -7352,7 +7352,7 @@ button.tk-add-btn {
     }
     const csvRows = collectRows();
     if (csvRows.length === 0) {
-      setStatus("Nothing to export");
+      setStatus("Nothing to Export");
       showToast({ message: "Nothing to export — no rows found on this page.", variant: "error" });
       Log(`[CLIENT] Export aborted: no rows found for ${type}.`, "warn", "client");
       return;
@@ -8669,7 +8669,7 @@ button.tk-add-btn {
     return el(doc, "section", { className }, [
       el(doc, "h3", { textContent: title }),
       items.length ? table : line(doc, "No cards listed."),
-      line(doc, `Line items: ${items.length} · Total cards: ${total}`, "sctk-slip-total")
+      line(doc, `Line Items: ${items.length} · Total Cards: ${total}`, "sctk-slip-total")
     ]);
   }
   function slipSheet(doc, slip) {
@@ -8694,10 +8694,10 @@ button.tk-add-btn {
         addressBox(doc, "sctk-slip-from", "Ship From", slip.from),
         addressBox(doc, "sctk-slip-to", "Ship To", slip.to)
       ]),
-      itemSection(doc, "sctk-slip-sending", `Enclosed in this package: ${slip.to.user} receives`, slip.sending),
-      itemSection(doc, "sctk-slip-receiving", `In exchange: ${slip.from.user} receives`, slip.receiving),
+      itemSection(doc, "sctk-slip-sending", `Enclosed in This Package: ${slip.to.user} Receives`, slip.sending),
+      itemSection(doc, "sctk-slip-receiving", `In Exchange: ${slip.from.user} Receives`, slip.receiving),
       el(doc, "footer", { className: "sctk-slip-footer" }, [
-        line(doc, "Packed by: ______________________     Date shipped: ______________     Tracking #: ______________________"),
+        line(doc, "Packed By: ______________________     Date Shipped: ______________     Tracking #: ______________________"),
         line(doc, `When the package arrives, please update transaction #${slip.transactionId} on ${PLATFORM_NAME}. Thank you for the trade!`)
       ])
     ]);
@@ -9391,7 +9391,7 @@ button.tk-add-btn {
     {
       id: "toolbar",
       group: "toolkit",
-      label: "Toolbar & badges",
+      label: "Toolbar & Badges",
       summary: "Button display, badge order and hotlinks.",
       keywords: ["badge", "hotlink", "icon", "text", "order", "pinned", "set link"],
       builder: "_buildToolbarSection",
@@ -9408,7 +9408,7 @@ button.tk-add-btn {
     {
       id: "quicklinks",
       group: "toolkit",
-      label: "Quick links",
+      label: "Quick Links",
       summary: "Player copy templates, output and search buttons.",
       keywords: ["copy", "template", "tsv", "google sheets", "baseball reference", "card ladder", "popover", "formatter"],
       builder: "_buildQuickLinksSection",
@@ -9454,7 +9454,7 @@ button.tk-add-btn {
     {
       id: "network",
       group: "toolkit",
-      label: "Network & exports",
+      label: "Network & Exports",
       summary: "Request pacing, retries and the export cache.",
       keywords: ["pacing", "preset", "polite", "balanced", "fast", "delay", "retry", "cache", "export", "throttle"],
       builder: "_buildNetworkSection",
@@ -9463,7 +9463,7 @@ button.tk-add-btn {
     {
       id: "backup",
       group: "toolkit",
-      label: "Backup & restore",
+      label: "Backup & Restore",
       summary: "Save every setting to an XML file or load one.",
       keywords: ["xml", "export", "import", "backup", "restore"],
       builder: "_buildBackupSection",
@@ -9481,7 +9481,7 @@ button.tk-add-btn {
     {
       id: "regex",
       group: "developer",
-      label: "RegEx tester",
+      label: "RegEx Tester",
       summary: "Try a pattern against sample text.",
       keywords: ["regex", "pattern", "test", "match"],
       builder: "_buildRegexPane",
@@ -9490,7 +9490,7 @@ button.tk-add-btn {
     {
       id: "routetest",
       group: "developer",
-      label: "Route tester",
+      label: "Route Tester",
       summary: "See which modules a URL would run.",
       keywords: ["route", "url", "match", "test"],
       builder: "_buildRouteTesterPane",
@@ -9634,9 +9634,6 @@ button.tk-add-btn {
   }
   function formatSeconds(ms) {
     return `${Number((ms / 1e3).toFixed(2))} s`;
-  }
-  function sentenceCase(label) {
-    return label.charAt(0) + label.slice(1).toLowerCase();
   }
   function clone(value) {
     return value === void 0 ? void 0 : JSON.parse(JSON.stringify(value));
@@ -9849,7 +9846,7 @@ button.tk-add-btn {
       closeBtn.type = "button";
       closeBtn.innerHTML = icon("x");
       closeBtn.title = "Close";
-      closeBtn.setAttribute("aria-label", "Close settings");
+      closeBtn.setAttribute("aria-label", "Close Settings");
       closeBtn.addEventListener("click", () => SettingsUI.close());
       header.append(mark, title, version, closeBtn);
       return header;
@@ -9864,7 +9861,7 @@ button.tk-add-btn {
       empty.id = "tk-settings-empty";
       empty.hidden = true;
       const emptyText = el2("p");
-      const clearBtn = el2("button", "tk-btn", "Clear search");
+      const clearBtn = el2("button", "tk-btn", "Clear Search");
       clearBtn.type = "button";
       clearBtn.addEventListener("click", () => {
         SettingsUI._setSearch("");
@@ -9911,14 +9908,14 @@ button.tk-add-btn {
     _buildNav: () => {
       const nav = el2("nav");
       nav.id = "tk-settings-nav";
-      nav.setAttribute("aria-label", "Settings sections");
+      nav.setAttribute("aria-label", "Settings Sections");
       const searchWrap = el2("div", "tk-nav-search");
       const search = document.createElement("input");
       search.type = "search";
       search.id = "tk-settings-search";
       search.className = "tk-input";
       search.placeholder = "Search settings";
-      search.setAttribute("aria-label", "Search settings");
+      search.setAttribute("aria-label", "Search Settings");
       search.setAttribute("aria-controls", "tk-settings-content");
       search.autocomplete = "off";
       const kbd = el2("kbd", "tk-kbd", "/");
@@ -10138,10 +10135,10 @@ button.tk-add-btn {
       cancelBtn.type = "button";
       cancelBtn.id = "tk-settings-reset-no";
       confirm.append(confirmText, confirmBtn, cancelBtn);
-      const resetBtn = el2("button", "tk-btn", "Reset section");
+      const resetBtn = el2("button", "tk-btn", "Reset Section");
       resetBtn.type = "button";
       resetBtn.id = "tk-settings-reset";
-      const reloadBtn = el2("button", "tk-btn tk-btn-primary", "Reload page");
+      const reloadBtn = el2("button", "tk-btn tk-btn-primary", "Reload Page");
       reloadBtn.type = "button";
       reloadBtn.id = "tk-settings-reload";
       reloadBtn.hidden = true;
@@ -10170,7 +10167,7 @@ button.tk-add-btn {
       footer.append(state, actions);
       return footer;
     },
-    /** Show Reset section only for sections that have something to reset. */
+    /** Show Reset Section only for sections that have something to reset. */
     _renderResetControls: () => {
       const resetBtn = document.getElementById("tk-settings-reset");
       const confirm = document.getElementById("tk-settings-reset-confirm");
@@ -10198,7 +10195,7 @@ button.tk-add-btn {
       if (!entry || entry.reset !== "global") return [];
       return [...entry.keys || [], ...SettingsUI._rangeSpecsFor(id).map((f) => f.key)];
     },
-    /** @param {string} id @returns {number} how many values Reset section restores */
+    /** @param {string} id @returns {number} how many values Reset Section restores */
     _resetCount: (id) => {
       const entry = SETTINGS_SECTIONS.find((s) => s.id === id);
       if (!entry) return 0;
@@ -10428,11 +10425,11 @@ button.tk-add-btn {
       number.min = String(min);
       number.max = String(max);
       number.step = String(step);
-      number.setAttribute("aria-label", `${label} value`);
+      number.setAttribute("aria-label", `${label} Value`);
       const unitEl = el2("span", "tk-range-unit", unit.trim());
       const dot = el2("span", "tk-modified-dot");
-      dot.title = "Changed from the default";
-      dot.setAttribute("aria-label", "Changed from the default");
+      dot.title = "Changed From Default";
+      dot.setAttribute("aria-label", "Changed From Default");
       const show2 = (value) => {
         slider.value = String(value);
         number.value = String(value);
@@ -10551,9 +10548,9 @@ button.tk-add-btn {
       const counter = SettingsUI._select({
         value: Config.global.quantityCounterPosition || "bottom-right",
         options: [
-          { value: "bottom-right", label: "Bottom-right corner" },
-          { value: "bottom-left", label: "Bottom-left corner" },
-          { value: "toolbar", label: "In the toolbar" }
+          { value: "bottom-right", label: "Bottom-Right Corner" },
+          { value: "bottom-left", label: "Bottom-Left Corner" },
+          { value: "toolbar", label: "In the Toolbar" }
         ],
         onChange: (value) => SettingsUI._setGlobal("quantityCounterPosition", value, "reload")
       });
@@ -10563,7 +10560,7 @@ button.tk-add-btn {
           rows: [
             themeRow,
             SettingsUI._fieldRow({
-              label: "Quantity counter position",
+              label: "Quantity Counter Position",
               hint: "Where the collection quantity counter sits.",
               control: counter,
               applies: "reload",
@@ -10581,7 +10578,7 @@ button.tk-add-btn {
         value: String(current2),
         options: steps.map((ms) => ({
           value: String(ms),
-          label: TOAST_DURATION_STEPS_MS.includes(ms) ? formatSeconds(ms) : `${formatSeconds(ms)} (your value)`
+          label: TOAST_DURATION_STEPS_MS.includes(ms) ? formatSeconds(ms) : `${formatSeconds(ms)} (Your Value)`
         })),
         onChange: (value) => SettingsUI._setGlobal("toastDurationMs", Number(value), "live")
       });
@@ -10601,14 +10598,14 @@ button.tk-add-btn {
           title: "Notifications",
           rows: [
             SettingsUI._fieldRow({
-              label: "Toast duration",
+              label: "Toast Duration",
               hint: durationSpec.hint,
               control: duration,
               applies: "live",
               key: "toastDurationMs"
             }),
             SettingsUI._fieldRow({
-              label: "Maximum toasts on screen",
+              label: "Maximum Toasts on Screen",
               hint: limitSpec.hint,
               control: limit,
               applies: "live",
@@ -10625,7 +10622,7 @@ button.tk-add-btn {
           title: "Keyboard",
           rows: [
             SettingsUI._fieldRow({
-              label: "Command palette",
+              label: "Command Palette",
               hint: "Opens the toolkit's command palette from any page. Cmd K on a Mac.",
               control: keycap,
               search: "shortcut ctrl k"
@@ -10640,7 +10637,7 @@ button.tk-add-btn {
       const displayFields = [
         {
           key: "toolbarButtonDisplay",
-          label: "Toolbar buttons",
+          label: "Toolbar Buttons",
           hint: "Shortcut buttons in the toolbar.",
           onUpdate: () => {
             Toolbar.applyDisplayMode();
@@ -10650,20 +10647,20 @@ button.tk-add-btn {
         },
         {
           key: "pinButtonDisplay",
-          label: "Pinned set buttons",
+          label: "Pinned Set Buttons",
           hint: "Buttons in pinned set dropdowns.",
           onUpdate: () => Toolbar.renderPins()
         },
         {
           key: "setButtonDisplay",
-          label: "Buttons beside set links",
+          label: "Buttons Beside Set Links",
           hint: "Buttons injected next to set links on pages.",
           onUpdate: () => reinjectSetActions()
         }
       ];
       pane.appendChild(
         SettingsUI._group({
-          title: "Button display",
+          title: "Button Display",
           rows: displayFields.map(
             ({ key, label, hint, onUpdate }) => SettingsUI._fieldRow({
               label,
@@ -10688,13 +10685,13 @@ button.tk-add-btn {
       );
       const lists = [
         {
-          title: "Toolbar badges",
+          title: "Toolbar Badges",
           key: "toolbarBadges",
           description: "Shortcuts shown in the toolbar for the current set. Drag a row, or focus its grip and press Alt+Up or Alt+Down.",
           onApply: () => Toolbar.renderCenterContext()
         },
         {
-          title: "Set-link badges",
+          title: "Set-Link Badges",
           key: "setLinkBadges",
           description: "Badges injected beside set links on pages.",
           onApply: () => reinjectSetActions()
@@ -10745,7 +10742,7 @@ button.tk-add-btn {
       const updateCount = () => {
         const entries = getEntries();
         const shown = entries.filter((e) => e.enabled !== false).length;
-        if (countPill) countPill.textContent = `${shown}/${entries.length} shown`;
+        if (countPill) countPill.textContent = `${shown}/${entries.length} Shown`;
       };
       const flush = () => {
         updateCount();
@@ -10873,7 +10870,7 @@ button.tk-add-btn {
               flush();
             });
           } else {
-            urlInput.value = def.getUrl ? def.getUrl("SID", "PARENT") : `${entry.key} (action)`;
+            urlInput.value = def.getUrl ? def.getUrl("SID", "PARENT") : `${entry.key} (Action)`;
             urlInput.readOnly = true;
           }
           const tooltipInput = el2("input", "tk-input");
@@ -10886,8 +10883,8 @@ button.tk-add-btn {
           const targetSelect = SettingsUI._select({
             value: entry.target || "inline",
             options: [
-              { value: "inline", label: "Same tab" },
-              { value: "background", label: "New background tab" }
+              { value: "inline", label: "Same Tab" },
+              { value: "background", label: "New Background Tab" }
             ],
             onChange: (value) => {
               entry.target = value;
@@ -10895,10 +10892,10 @@ button.tk-add-btn {
             }
           });
           details.append(
-            miniField(isHotlink ? "Link text" : "Badge text", textInput),
-            miniField(isHotlink ? "Link URL" : "Badge key / type", urlInput),
+            miniField(isHotlink ? "Link Text" : "Badge Text", textInput),
+            miniField(isHotlink ? "Link URL" : "Badge Key / Type", urlInput),
             miniField("Tooltip", tooltipInput),
-            miniField("Opens in", targetSelect)
+            miniField("Opens In", targetSelect)
           );
           row.addEventListener("dragstart", (e) => {
             e.dataTransfer.effectAllowed = "move";
@@ -10929,14 +10926,14 @@ button.tk-add-btn {
         if (isHotlink) {
           const addBtn = el2("button", "tk-btn tk-badge-add");
           addBtn.type = "button";
-          addBtn.innerHTML = `${icon("plus")}<span>Add custom hotlink</span>`;
+          addBtn.innerHTML = `${icon("plus")}<span>Add Custom Hotlink</span>`;
           addBtn.addEventListener("click", () => {
             const arr = getEntries();
             arr.push({
               id: `custom_${Date.now()}`,
               text: "Link",
               url: "/",
-              tooltip: "Custom link",
+              tooltip: "Custom Link",
               placement: arr.length + 1,
               enabled: true,
               target: "inline"
@@ -10963,37 +10960,37 @@ button.tk-add-btn {
         SettingsUI._group({
           title: "Templates",
           rows: [
-            textRow("Friendly copy template", "cardFormatterTemplate", TOKEN_HINT, {
+            textRow("Friendly Copy Template", "cardFormatterTemplate", TOKEN_HINT, {
               fallback: DEFAULT_CONFIG.global.cardFormatterTemplate
             }),
-            textRow("TSV copy template", "cardFormatterTSVTemplate", `${TOKEN_HINT}. \\t separates columns.`, {
+            textRow("TSV Copy Template", "cardFormatterTSVTemplate", `${TOKEN_HINT}. \\t separates columns.`, {
               fallback: DEFAULT_CONFIG.global.cardFormatterTSVTemplate,
               trim: false
             }),
-            textRow("Ignored tags", "cardFormatterIgnoredTags", "Comma-separated tags left out of the copy, e.g. ASR, LL, TC, CL.", {
+            textRow("Ignored Tags", "cardFormatterIgnoredTags", "Comma-separated tags left out of the copy, e.g. ASR, LL, TC, CL.", {
               fallback: DEFAULT_CONFIG.global.cardFormatterIgnoredTags
             }),
-            textRow("Tag separator", "cardFormatterTagSeparator", "Between tags in the copy. Blank means one space.", {
+            textRow("Tag Separator", "cardFormatterTagSeparator", "Between tags in the copy. Blank means one space.", {
               trim: false
             }),
-            textRow("Tag replacements", "cardFormatterTagReplacer", "Comma-separated pairs, e.g. AU: AUTO, TC: CL. The left tag is replaced by the right.", {})
+            textRow("Tag Replacements", "cardFormatterTagReplacer", "Comma-separated pairs, e.g. AU: AUTO, TC: CL. The left tag is replaced by the right.", {})
           ]
         })
       );
       const outputMode = SettingsUI._select({
         value: Config.global.cardFormatterOutputMode || "popover",
         options: [
-          { value: "popover", label: "Floating popover" },
-          { value: "inline", label: "Inline buttons" },
-          { value: "clipboard", label: "Copy to clipboard" }
+          { value: "popover", label: "Floating Popover" },
+          { value: "inline", label: "Inline Buttons" },
+          { value: "clipboard", label: "Copy to Clipboard" }
         ],
         onChange: (value) => SettingsUI._setGlobal("cardFormatterOutputMode", value, "reload")
       });
       const linkTarget = SettingsUI._select({
         value: Config.global.cardFormatterLinkTarget || "background",
         options: [
-          { value: "background", label: "New tab in the background" },
-          { value: "focus", label: "New tab, switch to it" }
+          { value: "background", label: "New Tab in the Background" },
+          { value: "focus", label: "New Tab, Switch to It" }
         ],
         onChange: (value) => SettingsUI._setGlobal("cardFormatterLinkTarget", value, "reload")
       });
@@ -11002,14 +10999,14 @@ button.tk-add-btn {
           title: "Output",
           rows: [
             SettingsUI._fieldRow({
-              label: "Output mode",
-              hint: "Copy to clipboard is only offered when Copy is the only button shown. With other buttons on, the popover is used.",
+              label: "Output Mode",
+              hint: "Copy to Clipboard is only offered when Copy is the only button shown. With other buttons on, the popover is used.",
               control: outputMode,
               applies: "reload",
               key: "cardFormatterOutputMode"
             }),
             SettingsUI._fieldRow({
-              label: "Search links open in",
+              label: "Search Links Open In",
               hint: "For Baseball Reference, Card Ladder and Google.",
               control: linkTarget,
               applies: "reload",
@@ -11024,10 +11021,10 @@ button.tk-add-btn {
         description: "Where Send to Google Sheet appends rows.",
         rows: [
           textRow("Sheet ID", "cardFormatterGoogleSheetId", "The sheet ID or the full Google Sheets URL."),
-          textRow("Worksheet name", "cardFormatterGoogleSheetWorksheet", "The tab rows are appended to.", {
+          textRow("Worksheet Name", "cardFormatterGoogleSheetWorksheet", "The tab rows are appended to.", {
             fallback: DEFAULT_CONFIG.global.cardFormatterGoogleSheetWorksheet
           }),
-          textRow("Apps Script web app URL", "cardFormatterGoogleSheetWebAppUrl", "The deployed endpoint, ending in /exec.")
+          textRow("Apps Script Web App URL", "cardFormatterGoogleSheetWebAppUrl", "The deployed endpoint, ending in /exec.")
         ]
       });
       const switches = {};
@@ -11058,7 +11055,7 @@ button.tk-add-btn {
       };
       const buttonSpecs = [
         ["cardFormatterShowCopy", "Copy", "The friendly copy button.", true],
-        ["cardFormatterShowTSV", "TSV copy", "Copies a tab-separated row.", true],
+        ["cardFormatterShowTSV", "TSV Copy", "Copies a tab-separated row.", true],
         ["cardFormatterShowGoogleSheet", "Send to Google Sheets", "Appends a row to the sheet below.", false],
         ["cardFormatterShowBRef", "Baseball Reference", "Searches the player.", true],
         ["cardFormatterShowCardLadder", "Card Ladder", "Searches the card.", true],
@@ -11079,7 +11076,7 @@ button.tk-add-btn {
         switches[key] = control;
         return SettingsUI._fieldRow({ label, hint, control, applies: "reload", key, search: "button show" });
       });
-      pane.appendChild(SettingsUI._group({ title: "Buttons shown", rows: buttonRows }));
+      pane.appendChild(SettingsUI._group({ title: "Buttons Shown", rows: buttonRows }));
       pane.appendChild(sheetsGroup);
       updateOutputModeState();
       return pane;
@@ -11099,7 +11096,7 @@ button.tk-add-btn {
       };
       const updateCount = () => {
         const nonEmpty = getMessages().filter((m) => String(m || "").trim().length > 0).length;
-        countPill.textContent = `${nonEmpty} message${nonEmpty === 1 ? "" : "s"}`;
+        countPill.textContent = `${nonEmpty} Message${nonEmpty === 1 ? "" : "s"}`;
       };
       const rebuild = () => {
         listEl.replaceChildren();
@@ -11113,7 +11110,7 @@ button.tk-add-btn {
           input.type = "text";
           input.value = msg;
           input.placeholder = "Enter a positive feedback message...";
-          input.setAttribute("aria-label", `Feedback message ${idx + 1}`);
+          input.setAttribute("aria-label", `Feedback Message ${idx + 1}`);
           input.addEventListener("input", () => {
             messages[idx] = input.value;
             row.dataset.search = input.value.toLowerCase();
@@ -11122,8 +11119,8 @@ button.tk-add-btn {
           });
           const removeBtn = el2("button", "tk-btn tk-feedback-remove");
           removeBtn.type = "button";
-          removeBtn.title = "Remove message";
-          removeBtn.setAttribute("aria-label", `Remove feedback message ${idx + 1}`);
+          removeBtn.title = "Remove Message";
+          removeBtn.setAttribute("aria-label", `Remove Feedback Message ${idx + 1}`);
           removeBtn.innerHTML = icon("x");
           removeBtn.addEventListener("click", () => {
             messages.splice(idx, 1);
@@ -11135,7 +11132,7 @@ button.tk-add-btn {
         });
         const addBtn = el2("button", "tk-btn tk-badge-add");
         addBtn.type = "button";
-        addBtn.innerHTML = `${icon("plus")}<span>Add message</span>`;
+        addBtn.innerHTML = `${icon("plus")}<span>Add Message</span>`;
         addBtn.addEventListener("click", () => {
           messages.push("");
           SettingsUI._commit("live");
@@ -11147,7 +11144,7 @@ button.tk-add-btn {
       };
       rebuild();
       const group = SettingsUI._group({
-        title: "Positive feedback messages",
+        title: "Positive Feedback Messages",
         description: "One message is picked at random when drafting feedback on MemberFeedback.cfm.",
         rows: [wrap],
         aside: countPill
@@ -11174,7 +11171,7 @@ button.tk-add-btn {
         const c = counts();
         return [
           { value: "all", label: `All (${c.all})` },
-          { value: "active", label: `On this page (${c.active})` },
+          { value: "active", label: `On This Page (${c.active})` },
           { value: "off", label: `Off (${c.off})` }
         ];
       };
@@ -11186,7 +11183,7 @@ button.tk-add-btn {
       };
       const renderFilter = () => {
         const control = SettingsUI._segmented({
-          label: "Show modules",
+          label: "Show Modules",
           options: filterOptions(),
           value: filter,
           onChange: (value) => {
@@ -11206,7 +11203,7 @@ button.tk-add-btn {
         row.dataset.module = mod.id;
         const header = el2("div", "tk-accordion-header");
         const toggle = SettingsUI._switch({
-          label: `Turn ${mod.name} on or off`,
+          label: `Turn ${mod.name} On or Off`,
           checked: Boolean(cfg.enabled),
           onChange: (on) => {
             cfg.enabled = on;
@@ -11220,7 +11217,7 @@ button.tk-add-btn {
         const headerLeft = el2("div", "tk-accordion-header-left");
         const nameLine = el2("div", "tk-module-title");
         nameLine.appendChild(el2("span", "tk-module-name", mod.name));
-        if (activeIds.has(mod.id)) nameLine.appendChild(SettingsUI._pill({ text: "Active on this page", tone: "green" }));
+        if (activeIds.has(mod.id)) nameLine.appendChild(SettingsUI._pill({ text: "Active on This Page", tone: "green" }));
         const desc = el2("div", "tk-settings-module-desc", mod.description || "");
         desc.title = mod.description || "";
         headerLeft.append(nameLine, desc);
@@ -11228,12 +11225,12 @@ button.tk-add-btn {
         const meta = el2(
           "span",
           "tk-module-meta",
-          routeCount === 0 ? "All pages" : `${routeCount} ${routeCount === 1 ? "route" : "routes"}`
+          routeCount === 0 ? "All Pages" : `${routeCount} ${routeCount === 1 ? "route" : "routes"}`
         );
         const toggleBtn = el2("button", "tk-accordion-toggle-btn");
         toggleBtn.type = "button";
         toggleBtn.setAttribute("aria-expanded", "false");
-        toggleBtn.setAttribute("aria-label", `Show details for ${mod.name}`);
+        toggleBtn.setAttribute("aria-label", `Show Details for ${mod.name}`);
         toggleBtn.innerHTML = icon("chevronDown");
         header.append(toggle, headerLeft, meta, toggleBtn);
         row.appendChild(header);
@@ -11311,14 +11308,14 @@ button.tk-add-btn {
       const ids = ModuleRegistry.map((m) => m.id).filter((id) => Config.modules[id]);
       const enabled = ids.filter((id) => Config.modules[id].enabled).length;
       badge.textContent = `${enabled}/${ids.length}`;
-      badge.setAttribute("aria-label", `${enabled} of ${ids.length} on`);
+      badge.setAttribute("aria-label", `${enabled} of ${ids.length} On`);
     },
     _buildNetworkSection: () => {
       const pane = el2("div", "tk-section-pane");
       const presetIds = ["polite", "balanced", "fast", "custom"];
       const cards = el2("div", "tk-preset-cards");
       cards.setAttribute("role", "radiogroup");
-      cards.setAttribute("aria-label", "Request pacing preset");
+      cards.setAttribute("aria-label", "Request Pacing Preset");
       const notice = el2("p", "tk-notice");
       notice.setAttribute("role", "status");
       const customBody = el2("div", "tk-custom-body");
@@ -11326,7 +11323,7 @@ button.tk-add-btn {
       const customToggle = el2("button", "tk-disclosure");
       customToggle.type = "button";
       customToggle.setAttribute("aria-controls", customBody.id);
-      customToggle.innerHTML = `${icon("chevronDown")}<span>Custom values</span>`;
+      customToggle.innerHTML = `${icon("chevronDown")}<span>Custom Values</span>`;
       const setCustomOpen = (open) => {
         customToggle.setAttribute("aria-expanded", String(open));
         customBody.classList.toggle("tk-collapsed", !open);
@@ -11386,7 +11383,7 @@ button.tk-add-btn {
         if (preset === "custom") {
           const key = firstCustomPacingKey(Config.global);
           const spec = SettingsUI._fieldSpec(key);
-          notice.textContent = `Custom because ${sentenceCase(spec.label)} is ${formatSeconds(Config.global[key])}. Choose a preset to reset these four values.`;
+          notice.textContent = `Custom because ${spec.label} is ${formatSeconds(Config.global[key])}. Choose a preset to reset these four values.`;
           notice.hidden = false;
           setCustomOpen(true);
         } else {
@@ -11399,13 +11396,13 @@ button.tk-add-btn {
       presetRow.append(cards, notice);
       pane.appendChild(
         SettingsUI._group({
-          title: "Request pacing",
+          title: "Request Pacing",
           description: "How far apart export requests are spaced. Slower is kinder to the site; strain penalties still add on top.",
           rows: [presetRow]
         })
       );
       const groupDefs = GLOBAL_SECTIONS.filter((g) => g.fields.some((f) => f.section === "network"));
-      const labels = { pacing: "Pacing", retry: "Retry & safety", cache: "Cache" };
+      const labels = { pacing: "Pacing", retry: "Retry & Safety", cache: "Cache" };
       const panes = groupDefs.map((g) => {
         const fields = g.fields.filter((f) => f.section === "network");
         const groupPane = el2("div", "tk-seg-pane");
@@ -11421,7 +11418,7 @@ button.tk-add-btn {
       });
       const showPane = (id) => panes.forEach((p) => p.pane.classList.toggle("tk-pane-inactive", p.id !== id));
       const switcher = SettingsUI._segmented({
-        label: "Custom value group",
+        label: "Custom Value Group",
         options: panes.map((p) => ({ value: p.id, label: p.label })),
         value: panes[0]?.id,
         onChange: showPane
@@ -11437,7 +11434,7 @@ button.tk-add-btn {
         cacheSummary.textContent = sets === 0 ? "Nothing cached. Finished exports are kept for the cache lifetime and reused." : `${sets} set(s), ${rows} row(s) stored. Exporting any of them again makes no requests.`;
       };
       safely("cache stats", refreshCache);
-      const purge = createBtn("tk-cache-purge", "Clear cache", () => {
+      const purge = createBtn("tk-cache-purge", "Clear Cache", () => {
         clear();
         safely("cache stats", refreshCache);
         showToast({ message: "Export cache cleared.", variant: "success" });
@@ -11448,8 +11445,8 @@ button.tk-add-btn {
       cacheRow.append(cacheSummary, purge);
       pane.appendChild(
         SettingsUI._group({
-          title: "Export cache",
-          description: "Clearing takes effect at once. The lifetime is under Custom values › Cache.",
+          title: "Export Cache",
+          description: "Clearing takes effect at once. The lifetime is under Custom Values › Cache.",
           rows: [cacheRow]
         })
       );
@@ -11510,7 +11507,7 @@ button.tk-add-btn {
       buttons.append(exportBtn, importBtn, fileInput);
       pane.appendChild(
         SettingsUI._group({
-          title: "XML file",
+          title: "XML File",
           description: "Includes every global setting (badges, hotlinks and quick links too), each module's on/off state and features, and all route rules. Importing replaces them all and reloads the page.",
           rows: [buttons]
         })
@@ -11532,13 +11529,13 @@ button.tk-add-btn {
       const sorted = [...ModuleRegistry].sort((a, b) => a.name.localeCompare(b.name)).filter((mod) => Config.modules[mod.id]);
       const filter = SettingsUI._select({
         value: "all",
-        options: [{ value: "all", label: "All modules" }, ...sorted.map((m) => ({ value: m.id, label: m.name }))],
+        options: [{ value: "all", label: "All Modules" }, ...sorted.map((m) => ({ value: m.id, label: m.name }))],
         onChange: (value) => {
           groups.forEach(({ id, group }) => group.classList.toggle("tk-filter-hidden", value !== "all" && value !== id));
         }
       });
       filter.id = "tk-routes-filter";
-      filter.setAttribute("aria-label", "Show routes for");
+      filter.setAttribute("aria-label", "Show Routes For");
       const bar = el2("div", "tk-routes-filter");
       bar.appendChild(filter);
       pane.appendChild(bar);
@@ -11556,7 +11553,7 @@ button.tk-add-btn {
     _buildLoggingSection: () => {
       const pane = el2("div", "tk-section-pane");
       const level = SettingsUI._segmented({
-        label: "Console log level",
+        label: "Console Log Level",
         options: ["debug", "info", "warn", "error"].map((lvl) => ({
           value: lvl,
           label: lvl.charAt(0).toUpperCase() + lvl.slice(1)
@@ -11572,7 +11569,7 @@ button.tk-add-btn {
       const timezone = SettingsUI._select({
         value: Config.global.timezone || "auto",
         options: [
-          { value: "auto", label: "Auto (this browser)" },
+          { value: "auto", label: "Auto (This Browser)" },
           { value: "America/Chicago", label: "US Central (America/Chicago)" },
           { value: "America/New_York", label: "US Eastern (America/New_York)" },
           { value: "America/Denver", label: "US Mountain (America/Denver)" },
@@ -11602,7 +11599,7 @@ button.tk-add-btn {
           title: "Console",
           rows: [
             SettingsUI._fieldRow({
-              label: "Console log level",
+              label: "Console Log Level",
               hint: "Debug shows everything; Error shows only failures. Applies at once.",
               control: level,
               applies: "live",
@@ -11610,14 +11607,14 @@ button.tk-add-btn {
               search: "debug info warn error"
             }),
             SettingsUI._fieldRow({
-              label: "Log timezone",
+              label: "Log Timezone",
               hint: "Auto uses this browser's timezone, falling back to US Central.",
               control: timezone,
               applies: "live",
               key: "timezone"
             }),
             SettingsUI._fieldRow({
-              label: "Log timestamp format",
+              label: "Log Timestamp Format",
               hint: "Tokens: YYYY, YY, MM, DD, HH, hh, mm, ss, SSS, A, TZ. Blank restores HH:mm:ss.SSS TZ.",
               control: format,
               applies: "live",
@@ -11632,14 +11629,14 @@ button.tk-add-btn {
       const pane = el2("div", "tk-section-pane");
       pane.appendChild(
         SettingsUI._group({
-          title: "Timing and batching",
+          title: "Timing and Batching",
           description: "Tuning for slow machines or very large pages.",
           rows: SettingsUI._rangeSpecsFor("perf").map((spec) => SettingsUI._rangeField(spec))
         })
       );
       return pane;
     },
-    /** Page facts as [label, value] pairs, shared by the pane and Copy report. */
+    /** Page facts as [label, value] pairs, shared by the pane and Copy Report. */
     _diagnosticFacts: () => {
       const active = [];
       safely("resolveModules", () => resolveModules().forEach((m) => active.push(m.name)));
@@ -11656,9 +11653,9 @@ button.tk-add-btn {
       return [
         ["Version", SettingsUI._version()],
         ["URL", window.location.pathname + window.location.search],
-        ["Matched routes", routes.length ? routes.join(", ") : "none"],
-        ["Active modules", active.length ? `${active.length}: ${active.join(", ")}` : "none on this page"],
-        ["Last block detected", lastBlock ? new Date(lastBlock).toLocaleString() : "never"],
+        ["Matched Routes", routes.length ? routes.join(", ") : "none"],
+        ["Active Modules", active.length ? `${active.length}: ${active.join(", ")}` : "none on this page"],
+        ["Last Block Detected", lastBlock ? new Date(lastBlock).toLocaleString() : "never"],
         [
           "Theme",
           `${capital(Config.global.theme || "auto")}${resolved ? ` (showing ${capital(resolved)})` : ""}`
@@ -11681,7 +11678,7 @@ button.tk-add-btn {
       const factsWrap = el2("div", "tk-diag-facts");
       factsWrap.dataset.search = "version url routes active modules block theme";
       factsWrap.appendChild(table);
-      pane.appendChild(SettingsUI._group({ title: "This page", rows: [factsWrap] }));
+      pane.appendChild(SettingsUI._group({ title: "This Page", rows: [factsWrap] }));
       const tests = DiagnosticTests.run();
       const passed = tests.filter((t) => t.pass).length;
       const failed = tests.length - passed;
@@ -11695,10 +11692,10 @@ button.tk-add-btn {
       });
       pane.appendChild(
         SettingsUI._group({
-          title: "Self-tests",
+          title: "Self-Tests",
           rows: [testList],
           aside: SettingsUI._pill(
-            failed === 0 ? { text: `${passed} / ${tests.length} passed`, tone: "green" } : { text: `${failed} failed`, tone: "red" }
+            failed === 0 ? { text: `${passed} / ${tests.length} Passed`, tone: "green" } : { text: `${failed} Failed`, tone: "red" }
           )
         })
       );
@@ -11731,29 +11728,29 @@ button.tk-add-btn {
       }
       pane.appendChild(
         SettingsUI._group({
-          title: "Page contract checks",
+          title: "Page Contract Checks",
           rows: checkRows,
-          aside: checks.length === 0 ? void 0 : SettingsUI._pill(missing === 0 ? { text: "All present", tone: "green" } : { text: `${missing} missing`, tone: "red" })
+          aside: checks.length === 0 ? void 0 : SettingsUI._pill(missing === 0 ? { text: "All Present", tone: "green" } : { text: `${missing} Missing`, tone: "red" })
         })
       );
       const report = [
-        "SCToolkit diagnostics report",
+        "SCToolkit Diagnostics Report",
         ...facts.map(([label, value]) => `${label}: ${value}`),
         "",
-        `Self-tests: ${passed} / ${tests.length} passed`,
+        `Self-Tests: ${passed} / ${tests.length} passed`,
         ...tests.map(({ name, pass, detail }) => `${pass ? "PASS" : "FAIL"} · ${name} · ${detail}`),
         "",
-        `Page contract checks: ${checks.length === 0 ? "none ran" : `${missing} missing of ${checks.length}`}`,
+        `Page Contract Checks: ${checks.length === 0 ? "none ran" : `${missing} missing of ${checks.length}`}`,
         ...checks.map(({ moduleId, label, ok }) => `${ok ? "OK" : "MISSING"} · ${moduleId} · ${label}`)
       ].join("\n");
-      const copyBtn = el2("button", "tk-btn tk-btn-primary", "Copy report");
+      const copyBtn = el2("button", "tk-btn tk-btn-primary", "Copy Report");
       copyBtn.type = "button";
       copyBtn.id = "tk-diag-copy";
       const fallback = el2("textarea", "tk-tester-textarea tk-report-fallback");
       fallback.readOnly = true;
       fallback.hidden = true;
       fallback.value = report;
-      fallback.setAttribute("aria-label", "Diagnostics report");
+      fallback.setAttribute("aria-label", "Diagnostics Report");
       const showFallback = () => {
         fallback.hidden = false;
         fallback.focus();
@@ -11769,7 +11766,7 @@ button.tk-add-btn {
           await clipboard.writeText(report);
           copyBtn.textContent = "Copied";
           setTimeout(() => {
-            copyBtn.textContent = "Copy report";
+            copyBtn.textContent = "Copy Report";
           }, COPIED_LABEL_MS);
         } catch {
           showFallback();
@@ -12194,7 +12191,7 @@ button.tk-add-btn {
                 rItem.textContent = ruleMatches ? `✗ Exclude match: "${rule.pattern}" (EXCLUDED)` : `— Exclude rule: "${rule.pattern}" (Passed)`;
               } else {
                 rItem.className = ruleMatches ? "tk-route-rule-item pass" : "tk-route-rule-item";
-                rItem.textContent = ruleMatches ? `✓ Include match: "${rule.pattern}" (MATCHED)` : `— Include rule: "${rule.pattern}" (Not matched)`;
+                rItem.textContent = ruleMatches ? `✓ Include match: "${rule.pattern}" (MATCHED)` : `— Include rule: "${rule.pattern}" (Not Matched)`;
               }
               rulesList.appendChild(rItem);
             });
@@ -12344,7 +12341,7 @@ button.tk-add-btn {
       description: "Manage retry backoffs, request timeouts, pagination limits, and anti-scraping cooldown protection.",
       fields: [
         {
-          label: "Max Retries Per Page",
+          label: "Max Retries per Page",
           key: "exportMaxRetries",
           section: "network",
           applies: "reload",
@@ -12584,7 +12581,7 @@ button.tk-add-btn {
       SHORTCUT_KEYS.forEach((key) => {
         const badge = BADGES[key];
         commands.push({
-          label: `This set: ${badge.title}`,
+          label: `This Set: ${badge.title}`,
           hint: "current set",
           run: () => {
             window.location.href = badge.getUrl(currentSid);
@@ -12592,7 +12589,7 @@ button.tk-add-btn {
         });
       });
       commands.push({
-        label: "This set: Export checklist to CSV",
+        label: "This Set: Export Checklist to CSV",
         hint: "current set",
         run: () => {
           const fullUrl = Utils.toFullUrl(`/Checklist.cfm/sid/${currentSid}/`);
@@ -12640,12 +12637,12 @@ button.tk-add-btn {
     panel2.id = "tk-palette-panel";
     panel2.setAttribute("role", "dialog");
     panel2.setAttribute("aria-modal", "true");
-    panel2.setAttribute("aria-label", "SCToolkit command palette");
+    panel2.setAttribute("aria-label", "SCToolkit Command Palette");
     const input = document.createElement("input");
     input.type = "text";
     input.id = "tk-palette-input";
     input.placeholder = "Search sets and actions...";
-    input.setAttribute("aria-label", "Search sets and actions");
+    input.setAttribute("aria-label", "Search Sets and Actions");
     input.autocomplete = "off";
     const list = document.createElement("div");
     list.id = "tk-palette-results";

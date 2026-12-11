@@ -1,5 +1,5 @@
 /**
- * The settings dialog: sections, search, save state and Reset section.
+ * The settings dialog: sections, search, save state and Reset Section.
  */
 
 import test from 'node:test';
@@ -120,7 +120,7 @@ test('the footer says Saved for a live change and asks for a reload after a relo
   await closeDialog(dom);
 });
 
-test('Reset section restores only that section, after a confirmation', async () => {
+test('Reset Section restores only that section, after a confirmation', async () => {
   const { dom, doc } = openDialog();
   Config.global.exportBaseDelayMs = PACING_PRESETS.polite.exportBaseDelayMs;
   Config.global.exportRequestTimeoutMs = DEFAULT_CONFIG.global.exportRequestTimeoutMs + 1000;
@@ -143,7 +143,7 @@ test('Reset section restores only that section, after a confirmation', async () 
   await closeDialog(dom);
 });
 
-test('Reset section is not offered where there is nothing to reset', async () => {
+test('Reset Section is not offered where there is nothing to reset', async () => {
   const { dom, doc } = openDialog();
   ['backup', 'regex', 'routetest', 'diagnostics'].forEach((id) => {
     SettingsUI._showSection(id);
@@ -262,4 +262,46 @@ test('Feedback tab under Toolkit lets users add, edit, remove, and reset positiv
   SettingsUI._resetSection('feedback');
   assert.deepEqual(Config.global.positiveFeedbackMessages, DEFAULT_CONFIG.global.positiveFeedbackMessages);
   await closeDialog(dom);
+});
+
+/** Words Title Case leaves lowercase unless they end the label. */
+const MINOR_WORDS = new Set(['a', 'an', 'the', 'and', 'but', 'or', 'nor', 'as', 'at', 'by', 'for', 'in', 'of', 'on', 'per', 'to', 'via', 'vs']);
+
+/** Lowercase words in a label that Title Case would capitalize. Sentences (ending in . ? !) are exempt. */
+function titleCaseMisses(text) {
+  const value = text.replace(/\s+/g, ' ').trim();
+  if (!value || /[.?!]$/.test(value)) return [];
+  const words = value.split(/[\s/(]+/).filter((w) => /^[A-Za-z]/.test(w));
+  return words.filter((word, i) => i > 0 && /^[a-z]/.test(word) && (!MINOR_WORDS.has(word.replace(/\W+$/, '')) || i === words.length - 1));
+}
+
+test('dialog labels, headings, buttons, options and accessible names are Title Case', async () => {
+  const { dom, doc } = openDialog();
+  const dev = doc.querySelector('.tk-nav-group-toggle');
+  if (dev && dev.getAttribute('aria-expanded') !== 'true') dev.click();
+  const misses = [];
+  const selectors = [
+    '.tk-nav-label', '.tk-settings-section h3', '.tk-settings-group h4', '.tk-field-label', '.tk-mini-label',
+    '.tk-preset-name', '.tk-pill', 'button:not(.tk-preset-card)', 'option', '.tk-tester-label', '.tk-route-editor-title',
+  ];
+  SETTINGS_SECTIONS.forEach(({ id }) => {
+    doc.querySelector(`.tk-nav-link[data-section="${id}"]`).click();
+  });
+  doc.querySelectorAll(selectors.join(',')).forEach((node) => {
+    const text = node.textContent;
+    titleCaseMisses(text).forEach((word) => misses.push(`"${text.trim()}" (${word})`));
+  });
+  doc.querySelectorAll('#tk-settings-panel [aria-label]').forEach((node) => {
+    const text = node.getAttribute('aria-label');
+    titleCaseMisses(text).forEach((word) => misses.push(`aria-label "${text}" (${word})`));
+  });
+  assert.deepEqual([...new Set(misses)], []);
+  await closeDialog(dom);
+});
+
+test('Title Case check flags lowercase words and allows minor ones', () => {
+  assert.deepEqual(titleCaseMisses('Toolbar & badges'), ['badges']);
+  assert.deepEqual(titleCaseMisses('Maximum Toasts on Screen'), []);
+  assert.deepEqual(titleCaseMisses('Search Links Open in'), ['in']);
+  assert.deepEqual(titleCaseMisses('Auto follows your operating system.'), []);
 });

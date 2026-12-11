@@ -58,7 +58,7 @@ export function getPrintAssessmentCache() {
 export async function assessPrintCollectionPageCount(doc = document, callbacks = {}, signal = null) {
   const remainingMin = cooldownRemainingMinutes();
   if (remainingMin > 0) {
-    setStatus('Export blocked (cooldown)');
+    setStatus('Export Blocked (Cooldown)');
     showToast({
       message: `Assessment paused — an anti-scraping block was detected recently. Try again in ~${remainingMin} min.`,
       variant: 'error'
@@ -79,7 +79,7 @@ export async function assessPrintCollectionPageCount(doc = document, callbacks =
   let totalCards = 0;
   let totalQuantity = 0;
 
-  setStatus('Calculating page count...');
+  setStatus('Calculating Page Count...');
   Log('[CLIENT] Starting Print Collection page count assessment...', 'info', 'client');
 
   while (hasData) {
@@ -192,7 +192,7 @@ export function exportPrintCollectionCSV(doc = document) {
 export async function runExportPrintCollectionCSV(doc = document) {
   const remainingMin = cooldownRemainingMinutes();
   if (remainingMin > 0) {
-    setStatus('Export blocked (cooldown)');
+    setStatus('Export Blocked (Cooldown)');
     showToast({
       message: `Export paused — anti-scraping cooldown active (~${remainingMin} min left).`,
       variant: 'error'
@@ -230,7 +230,7 @@ export async function runExportPrintCollectionCSV(doc = document) {
       });
       const csvContent = CSV.toCSV(data.rows);
       CSV.download(csvContent, filename);
-      setStatus('Export cancelled (partial delivered)');
+      setStatus('Export Cancelled (Partial Delivered)');
       progress.finish(`Cancelled — ${data.totalCards.toLocaleString()} cards downloaded.`, 'warning');
       return;
     }
@@ -250,10 +250,10 @@ export async function runExportPrintCollectionCSV(doc = document) {
   } catch (error) {
     if (error instanceof BlockedError) {
       progress.finish('Stopped — anti-scraping challenge page received.', 'error');
-      setStatus('Export blocked');
+      setStatus('Export Blocked');
     } else if (error instanceof AbortedError || controller.signal.aborted) {
       progress.finish('Cancelled.', 'muted');
-      setStatus('Export cancelled');
+      setStatus('Export Cancelled');
     } else {
       progress.finish(`Export failed: ${error.message}`, 'error');
       setStatus('Export Failed');

@@ -302,7 +302,7 @@ export const Toolbar = {
       } else {
         dropBtn.innerHTML = `${icon('bookmarks')}<span>${Utils.escape.html(year)}</span>${icon('chevronDown')}`;
       }
-      dropBtn.title = `View pinned sets for ${year}`;
+      dropBtn.title = `View Pinned Sets for ${year}`;
       dropBtn.setAttribute('aria-label', dropBtn.title);
       dropDiv.appendChild(dropBtn);
       initDropdown(dropDiv, dropBtn);

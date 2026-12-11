@@ -174,7 +174,7 @@ async function fetchAllPages(setId, signal, progress) {
         // If discovered pages exceed safety ceiling, cap to maxPages and warn user via toast instead of throwing a fatal error
         if (totalDiscoveredPages > EXPORT_CONFIG.maxPages) {
           totalPages = EXPORT_CONFIG.maxPages;
-          const cappedStatus = `Export capped at ${EXPORT_CONFIG.maxPages} pages (Set has ${totalDiscoveredPages})`;
+          const cappedStatus = `Export Capped at ${EXPORT_CONFIG.maxPages} Pages (Set Has ${totalDiscoveredPages})`;
           setStatus(cappedStatus);
           Log(
             `[CLIENT] Discovered page count (${totalDiscoveredPages}) for ${fullFetchUrl} exceeds safety ceiling (${EXPORT_CONFIG.maxPages}). Capping fetch to ${EXPORT_CONFIG.maxPages} pages.`,
@@ -221,7 +221,7 @@ export async function runExportSetCSV(setId, setName) {
   const remainingMin = cooldownRemainingMinutes();
   if (remainingMin > 0) {
     Log(`Export refused: anti-scraping cooldown active (${remainingMin} min remaining) for ${fullTargetUrl}.`, 'warn', 'client');
-    setStatus('Export blocked (cooldown)');
+    setStatus('Export Blocked (Cooldown)');
     showToast({
       message:
         `Export paused — an anti-scraping block was detected recently. ` +
@@ -238,7 +238,7 @@ export async function runExportSetCSV(setId, setName) {
   if (cached) {
     const filename = downloadResult(cached, setName);
     Log(`Export served from cache for ${fullTargetUrl}: ${filename} (${cached.rows.length} rows, 0 network requests).`, 'info', 'client');
-    setStatus('Export Complete (cached)');
+    setStatus('Export Complete (Cached)');
     showToast({
       message: `Exported <b>${cached.rows.length}</b> cards from cache — no requests made.`,
       variant: 'success'
@@ -279,7 +279,7 @@ export async function runExportSetCSV(setId, setName) {
     Log(`[CLIENT] CSV file generated and download triggered: ${filename} (${result.rows.length} rows).`, 'info', 'client');
 
     if (result.isPartial) {
-      setStatus('Export cancelled (partial delivered)');
+      setStatus('Export Cancelled (Partial Delivered)');
       progress.finish(`Cancelled — ${result.rows.length} cards downloaded.`, 'warning');
       return;
     }
@@ -297,11 +297,11 @@ export async function runExportSetCSV(setId, setName) {
       const lastUrl = fetchAllPages.lastRequestedUrl || fullTargetUrl;
       recordBlock(error.message, lastUrl);
       progress.finish('Stopped — the site returned a challenge.', 'error');
-      setStatus('Export blocked');
+      setStatus('Export Blocked');
     } else if (error instanceof AbortedError) {
       Log(`Export stopped for ${fullTargetUrl}: ${error.message}`, error.byUser ? 'info' : 'warn', 'client');
       progress.finish(error.byUser ? 'Cancelled.' : 'Timed out.', error.byUser ? 'muted' : 'error');
-      setStatus(error.byUser ? 'Export cancelled' : 'Export timed out');
+      setStatus(error.byUser ? 'Export Cancelled' : 'Export Timed Out');
     } else {
       Log(`CSV Export Failed for ${fullTargetUrl}: ${error.message}`, 'error', 'client');
       progress.finish(`Failed: ${error.message}`, 'error');

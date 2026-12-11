@@ -1,6 +1,6 @@
 /**
  * Settings dialog registry: which sections exist, in what order, and the
- * pacing presets shown in Network & exports.
+ * pacing presets shown in Network & Exports.
  *
  * Data only. `settings.js` imports this file and resolves each `builder` name
  * on `SettingsUI`; nothing here imports UI code, so the import stays one-way
@@ -15,7 +15,7 @@
  * @property {string} summary    one line under the heading
  * @property {string[]} keywords extra search terms that are not field labels
  * @property {string} builder    method name on SettingsUI that returns the content
- * @property {"global"|"modules"|"routes"|null} reset what Reset section restores, or null for none
+ * @property {"global"|"modules"|"routes"|null} reset what Reset Section restores, or null for none
  * @property {string[]} [keys]   Config.global keys owned by the section besides its GLOBAL_SECTIONS range fields
  */
 
@@ -40,7 +40,7 @@ export const SETTINGS_SECTIONS = Object.freeze([
   {
     id: "toolbar",
     group: "toolkit",
-    label: "Toolbar & badges",
+    label: "Toolbar & Badges",
     summary: "Button display, badge order and hotlinks.",
     keywords: ["badge", "hotlink", "icon", "text", "order", "pinned", "set link"],
     builder: "_buildToolbarSection",
@@ -57,7 +57,7 @@ export const SETTINGS_SECTIONS = Object.freeze([
   {
     id: "quicklinks",
     group: "toolkit",
-    label: "Quick links",
+    label: "Quick Links",
     summary: "Player copy templates, output and search buttons.",
     keywords: ["copy", "template", "tsv", "google sheets", "baseball reference", "card ladder", "popover", "formatter"],
     builder: "_buildQuickLinksSection",
@@ -103,7 +103,7 @@ export const SETTINGS_SECTIONS = Object.freeze([
   {
     id: "network",
     group: "toolkit",
-    label: "Network & exports",
+    label: "Network & Exports",
     summary: "Request pacing, retries and the export cache.",
     keywords: ["pacing", "preset", "polite", "balanced", "fast", "delay", "retry", "cache", "export", "throttle"],
     builder: "_buildNetworkSection",
@@ -112,7 +112,7 @@ export const SETTINGS_SECTIONS = Object.freeze([
   {
     id: "backup",
     group: "toolkit",
-    label: "Backup & restore",
+    label: "Backup & Restore",
     summary: "Save every setting to an XML file or load one.",
     keywords: ["xml", "export", "import", "backup", "restore"],
     builder: "_buildBackupSection",
@@ -130,7 +130,7 @@ export const SETTINGS_SECTIONS = Object.freeze([
   {
     id: "regex",
     group: "developer",
-    label: "RegEx tester",
+    label: "RegEx Tester",
     summary: "Try a pattern against sample text.",
     keywords: ["regex", "pattern", "test", "match"],
     builder: "_buildRegexPane",
@@ -139,7 +139,7 @@ export const SETTINGS_SECTIONS = Object.freeze([
   {
     id: "routetest",
     group: "developer",
-    label: "Route tester",
+    label: "Route Tester",
     summary: "See which modules a URL would run.",
     keywords: ["route", "url", "match", "test"],
     builder: "_buildRouteTesterPane",

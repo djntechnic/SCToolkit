@@ -87,7 +87,7 @@ export const BADGES = {
     cluster: 'action',
     text: 'PIN',
     cssClass: 'tk-badge-action',
-    title: 'Pin this set to the Global Toolbar'
+    title: 'Pin This Set to the Global Toolbar'
   },
   REMOVE_PIN: {
     icon: 'x',

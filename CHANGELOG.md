@@ -6,6 +6,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- **Title Case for UI labels**: Settings section names, headings, field labels, buttons, dropdown options, pills and accessible names now use Title Case (for example *Toolbar & Badges*, *Quick Links*, *Network & Exports*, *Reset Section*, *Copy Report*). The same applies to the toolbar status readout (*Export Blocked (Cooldown)*, *Nothing to Export*), the command palette, icon-only button tooltips, and the packing slip's headings and footer labels. Hints, help text, placeholders and toast messages stay in sentence case. Display text only: no setting keys, stored values or IDs changed. A Settings test now fails if a dialog label is not Title Case.
+
 ## [0.4.0-beta] — 2026-12-11
 
 ### Added

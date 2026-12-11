@@ -187,7 +187,7 @@ function itemSection(doc, className, title, items) {
   return el(doc, 'section', { className }, [
     el(doc, 'h3', { textContent: title }),
     items.length ? table : line(doc, 'No cards listed.'),
-    line(doc, `Line items: ${items.length} · Total cards: ${total}`, 'sctk-slip-total')
+    line(doc, `Line Items: ${items.length} · Total Cards: ${total}`, 'sctk-slip-total')
   ]);
 }
 
@@ -214,10 +214,10 @@ function slipSheet(doc, slip) {
       addressBox(doc, 'sctk-slip-from', 'Ship From', slip.from),
       addressBox(doc, 'sctk-slip-to', 'Ship To', slip.to)
     ]),
-    itemSection(doc, 'sctk-slip-sending', `Enclosed in this package: ${slip.to.user} receives`, slip.sending),
-    itemSection(doc, 'sctk-slip-receiving', `In exchange: ${slip.from.user} receives`, slip.receiving),
+    itemSection(doc, 'sctk-slip-sending', `Enclosed in This Package: ${slip.to.user} Receives`, slip.sending),
+    itemSection(doc, 'sctk-slip-receiving', `In Exchange: ${slip.from.user} Receives`, slip.receiving),
     el(doc, 'footer', { className: 'sctk-slip-footer' }, [
-      line(doc, 'Packed by: ______________________     Date shipped: ______________     Tracking #: ______________________'),
+      line(doc, 'Packed By: ______________________     Date Shipped: ______________     Tracking #: ______________________'),
       line(doc, `When the package arrives, please update transaction #${slip.transactionId} on ${PLATFORM_NAME}. Thank you for the trade!`)
     ])
   ]);
