@@ -358,6 +358,16 @@ li.sctk-tx-conflict-row, div.sctk-tx-conflict-row, label.sctk-tx-conflict-row, t
 li.sctk-tx-conflict-row { padding-left: 6px; }
 .sctk-tx-conflict-badge { display: inline-block; margin-left: 6px; padding: 0 4px; border: 1px solid var(--tk-amber); border-radius: var(--tk-radius-sm); background: var(--tk-bg-elevated); color: var(--tk-text); font-family: var(--tk-font-mono); font-size: 10px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
 #sctk-tx-select-conflicts { margin-left: 6px; }
+/* Proposed tab: partner country. Same tr > td override as the conflict row, so Bootstrap's striping and hover do not win. */
+tr.sctk-tx-country-foreign > td { background: color-mix(in srgb, var(--tk-red) 15%, transparent) !important; }
+tr.sctk-tx-country-foreign > td:first-child { border-left: 3px solid var(--tk-red) !important; }
+tr.sctk-tx-country-unknown > td { background: color-mix(in srgb, var(--tk-amber) 18%, transparent) !important; }
+tr.sctk-tx-country-unknown > td:first-child { border-left: 3px solid var(--tk-amber) !important; }
+.sctk-tx-country-flag { margin-left: 4px; vertical-align: text-bottom; }
+.sctk-tx-country-icon { display: inline-flex; margin-left: 4px; vertical-align: text-bottom; cursor: help; }
+.sctk-tx-country-icon .tk-icon { width: 14px; height: 14px; }
+tr.sctk-tx-country-unknown .sctk-tx-country-icon { color: var(--tk-amber); }
+tr.sctk-tx-country-foreign .sctk-tx-country-icon { color: var(--tk-red); }
 #sctk-slip-overlay { position: fixed; inset: 0; z-index: var(--tk-z-overlay); display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.55); }
 .sctk-slip-dialog { display: flex; flex-direction: column; width: min(850px, 100%); max-height: 92vh; background: var(--tk-bg-elevated); color: var(--tk-text); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); font-family: var(--tk-font-ui); }
 /* The sheet is a preview of paper, so it stays dark-on-white in both themes. */

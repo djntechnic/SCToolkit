@@ -2,7 +2,7 @@
 
 A userscript toolkit for sports card database browsing: instant table & set list filtering, keyboard-first data entry, set shortcut badges, checklist links, customizable button display modes, and polite, rate-limited CSV export.
 
-> **Status:** v0.3.0 Beta is available. Featuring a refreshed toolbar with a status pill, a redesigned Settings dialog with search, sections and request pacing presets, a Transaction Enhancer with printable packing slips and trade conflict highlighting, Set Hierarchy CSV export, Print Collection CSV export, Collection Quantity Counter live overlay widget, Parent Set ID resolution for sub-sets, unified toast stacking container, and universal real-time filtering.
+> **Status:** v0.4.0 Beta is available. Featuring partner country flags on Proposed transactions, a Give Feedback button, a refreshed toolbar with a status pill, a redesigned Settings dialog with search, sections and request pacing presets, a Transaction Enhancer with printable packing slips and trade conflict highlighting, Set Hierarchy CSV export, Print Collection CSV export, Collection Quantity Counter live overlay widget, Parent Set ID resolution for sub-sets, unified toast stacking container, and universal real-time filtering.
 
 ---
 

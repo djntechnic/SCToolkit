@@ -6,6 +6,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0-beta] — 2026-12-11
+
+### Added
+- **Partner country on Proposed transactions** (issue #60): On `YourTransactions.cfm?MODE=Proposed`, each trade partner's country is read from the Location row of their profile. Partners in the United States are left as they are. Partners elsewhere get their country's flag next to their name and a light red row. Partners whose profile lists no country, or whose profile could not be loaded, get a generic flag icon with an explanatory tooltip and a light amber row. Profiles are fetched once per member through the paced fetcher, never during an export cooldown, and stop at the first block; results are cached in `localStorage` (`sctk_member_country_v1`) for 7 days, and failed lookups are not cached. Toggle: Transaction Enhancer › *Flag Non-US Partners on Proposed Transactions* (`proposedCountryFlag`, on by default).
+- **Give Feedback** (#59, first release): a Give Feedback button beside Generate Packing Slip on transactions that show Mailing Info, and a drafted positive comment on `MemberFeedback.cfm?MODE=ADD` that is never submitted for you.
+- **Icon**: `flag`.
+
+### Changed
+- **Version** raised to 0.4.0-beta so userscript managers deliver the partner country flags and Give Feedback.
+
 ## [0.3.0-beta] — 2026-12-05
 
 ### Changed

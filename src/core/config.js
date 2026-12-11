@@ -161,6 +161,7 @@ export const DEFAULT_CONFIG = {
         packingSlipControl: true,
         feedbackControl: true,
         conflictHighlighter: true,
+        proposedCountryFlag: true,
       },
     },
   },

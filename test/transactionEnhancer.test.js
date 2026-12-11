@@ -6,6 +6,16 @@ import { JSDOM } from 'jsdom';
 
 import {
   CONFLICT_TTL_MS,
+  COUNTRY_CACHE_KEY,
+  COUNTRY_CACHE_TTL_MS,
+  COUNTRY_STATUS,
+  UNKNOWN_REASON,
+  findProposedPartners,
+  flagProposedPartners,
+  markPartner,
+  parseMemberCountry,
+  profileHandle,
+  readCountryCache,
   captureTransactionWarnings,
   collectPackingSlip,
   draftPositiveFeedback,
@@ -22,6 +32,7 @@ import {
 import { Config, DEFAULT_CONFIG } from '../src/core/config.js';
 import { resolveModules } from '../src/core/registry.js';
 import { Routes } from '../src/core/routes.js';
+import { ModuleRegistry } from '../src/core/registry.js';
 
 const BASE = 'https://www.tcdb.com/YourTransactions.cfm';
 const OVERVIEW_URL = `${BASE}?MODE=ViewDetails&TransactionID=1144353`;
@@ -405,4 +416,260 @@ test('pickPositiveFeedbackMessage falls back to DEFAULT_CONFIG when configured p
   } finally {
     Config.global.positiveFeedbackMessages = prev;
   }
+});
+
+// --- partner country (Proposed tab) -----------------------------------------
+
+const PROPOSED_URL = `${BASE}?MODE=Proposed`;
+const fixture = (name) =>
+  readFileSync(fileURLToPath(new URL(`./fixtures/real/${name}.html`, import.meta.url)), 'utf8');
+
+/**
+ * The Completed tab capture; the Proposed tab uses the same table. The
+ * sanitizer pseudonymises profile links before it rewrites the owner's handle
+ * in plain text, so the owner's rows link to collector1 while data-username
+ * reads example_user. The test aligns the two, as on the live page.
+ */
+function proposedPage(html = fixture('transaction-list')) {
+  const doc = page(html, PROPOSED_URL);
+  doc.querySelector('[data-username]').setAttribute('data-username', 'collector1');
+  return doc;
+}
+
+const usProfile = () => fixture('member-profile');
+const foreignProfile = () => fixture('member-profile-non-us');
+const noCountryProfile = () => fixture('member-profile-no-country');
+const parse = (html) => new JSDOM(html).window.document;
+
+/** A stand-in for fetchPageWithRetry: profile HTML by handle, US by default. */
+function fakeFetch(byHandle = {}) {
+  const calls = [];
+  const fetchPage = async (url) => {
+    calls.push(url);
+    const handle = decodeURIComponent(url.replace(/^\/Profile\.cfm\//, ''));
+    const body = byHandle[handle];
+    if (body instanceof Error) throw body;
+    return { text: async () => body ?? usProfile() };
+  };
+  fetchPage.calls = calls;
+  return fetchPage;
+}
+
+const run = (doc, fetchPage, storage = memoryStorage(), extra = {}) =>
+  flagProposedPartners(doc, { storage, fetchPage, cooldownMinutes: () => 0, ...extra });
+
+const rowOf = (doc, handle) =>
+  doc.querySelector(`table.table-hover a[href="/Profile.cfm/${handle}"]`).closest('tr');
+
+test('Proposed route: matches MODE=Proposed only, and the action is on by default', () => {
+  page('', PROPOSED_URL);
+  assert.equal(Routes.isTransactionProposed(), true);
+  page('', `${BASE}?mode=proposed`);
+  assert.equal(Routes.isTransactionProposed(), true, 'MODE is case-insensitive');
+  page('', `${BASE}?MODE=PROPOSE`);
+  assert.equal(Routes.isTransactionProposed(), false, 'the Create form is not the Proposed tab');
+  page('', `${BASE}?MODE=Completed`);
+  assert.equal(Routes.isTransactionProposed(), false);
+
+  assert.equal(DEFAULT_CONFIG.modules.transactionEnhancer.actions.proposedCountryFlag, true);
+  const mod = ModuleRegistry.find((m) => m.id === 'transactionEnhancer');
+  assert.ok(mod.actionLabels.proposedCountryFlag, 'the toggle is labelled in Settings');
+});
+
+test('parseMemberCountry: real profile reads as United States', () => {
+  assert.deepEqual(parseMemberCountry(parse(usProfile())), {
+    status: COUNTRY_STATUS.US, code: 'US', name: 'United States'
+  });
+});
+
+test('parseMemberCountry: a non-US flag gives code, name and the site flag path', () => {
+  assert.deepEqual(parseMemberCountry(parse(foreignProfile())), {
+    status: COUNTRY_STATUS.FOREIGN,
+    code: 'CA',
+    name: 'Canada',
+    flagSrc: '/Images/Flags/32/CA-Canada-Flag-icon.png'
+  });
+});
+
+test('parseMemberCountry: a real profile with no Location row is unknown', () => {
+  assert.deepEqual(parseMemberCountry(parse(noCountryProfile())), {
+    status: COUNTRY_STATUS.UNKNOWN, reason: UNKNOWN_REASON.NONE_LISTED
+  });
+});
+
+test('parseMemberCountry: a Location row with no flag is unknown', () => {
+  const noFlag = usProfile().replace(/<img loading="lazy" src="\/Images\/Flags\/[^>]*>/, '');
+  assert.equal(parseMemberCountry(parse(noFlag)).status, COUNTRY_STATUS.UNKNOWN);
+});
+
+test('parseMemberCountry: only a flag inside the Location row counts, and only site paths are kept', () => {
+  const outside = '<table><tr><td><strong>Location:</strong></td><td>Somewhere</td></tr></table>'
+    + '<img src="/Images/Flags/32/CA-Canada-Flag-icon.png" title="Canada">';
+  assert.equal(parseMemberCountry(parse(outside)).status, COUNTRY_STATUS.UNKNOWN);
+
+  const offSite = foreignProfile().replace('/Images/Flags/32/CA-Canada-Flag-icon.png', 'https://evil.example/Images/Flags/x.png');
+  const result = parseMemberCountry(parse(offSite));
+  assert.equal(result.status, COUNTRY_STATUS.FOREIGN);
+  assert.equal(result.flagSrc, null, 'an off-site image is never copied into the page');
+});
+
+test('findProposedPartners: one partner per row, the signed-in member excluded', () => {
+  const doc = proposedPage();
+  const partners = findProposedPartners(doc);
+  assert.equal(partners.has('collector1'), false, 'the signed-in member is never a partner');
+  assert.equal(partners.size, 9);
+  const rows = doc.querySelectorAll('table.table-hover tr');
+  const dataRows = Array.from(rows).filter((tr) => tr.querySelector('a[href*="/Profile.cfm/"]'));
+  assert.equal(dataRows.length, 9);
+});
+
+test('findProposedPartners: no signed-in member means nothing is checked', () => {
+  const doc = page(fixture('transaction-list'), PROPOSED_URL);
+  doc.querySelector('[data-username]').remove();
+  assert.equal(findProposedPartners(doc).size, 0);
+});
+
+test('profileHandle decodes the path and survives a raw space or a stray %', () => {
+  const doc = page('<a id="a" href="/Profile.cfm/Arkansas Traveler">x</a><a id="b" href="/Profile.cfm/odd%zz?MODE=COTD">y</a>');
+  assert.equal(profileHandle(doc.getElementById('a')), 'Arkansas Traveler');
+  assert.equal(profileHandle(doc.getElementById('b')), 'odd%zz');
+});
+
+test('flagProposedPartners: US unmarked, non-US red with flag, unknown amber with tooltip', async () => {
+  const doc = proposedPage();
+  const fetchPage = fakeFetch({
+    collector3: foreignProfile(),
+    collector4: noCountryProfile(),
+    collector5: new Error('network down')
+  });
+  const summary = await run(doc, fetchPage);
+
+  assert.equal(summary.partners, 9);
+  assert.equal(fetchPage.calls.length, 9);
+  assert.ok(!fetchPage.calls.includes('/Profile.cfm/collector1'), 'own profile is never fetched');
+
+  const us = rowOf(doc, 'collector2');
+  assert.equal(us.classList.contains('sctk-tx-country-foreign'), false);
+  assert.equal(us.classList.contains('sctk-tx-country-unknown'), false);
+  assert.equal(us.querySelector('.sctk-tx-country-flag, .sctk-tx-country-icon'), null);
+
+  const foreign = rowOf(doc, 'collector3');
+  assert.equal(foreign.classList.contains('sctk-tx-country-foreign'), true);
+  const flag = foreign.querySelector('img.sctk-tx-country-flag');
+  assert.equal(flag.getAttribute('src'), '/Images/Flags/32/CA-Canada-Flag-icon.png');
+  assert.equal(flag.alt, 'Canada');
+  assert.equal(flag.title, 'Canada');
+  assert.equal(flag.previousElementSibling.getAttribute('href'), '/Profile.cfm/collector3', 'flag sits next to the name');
+
+  const none = rowOf(doc, 'collector4');
+  assert.equal(none.classList.contains('sctk-tx-country-unknown'), true);
+  const generic = none.querySelector('.sctk-tx-country-icon');
+  assert.equal(generic.title, UNKNOWN_REASON.NONE_LISTED);
+  assert.equal(generic.getAttribute('aria-label'), UNKNOWN_REASON.NONE_LISTED);
+  assert.equal(generic.getAttribute('role'), 'img');
+  assert.ok(generic.innerHTML.includes('tk-i-flag'));
+
+  const failed = rowOf(doc, 'collector5');
+  assert.equal(failed.classList.contains('sctk-tx-country-unknown'), true);
+  assert.equal(failed.querySelector('.sctk-tx-country-icon').title, UNKNOWN_REASON.LOOKUP_FAILED);
+});
+
+test('flagProposedPartners: a member on several rows is fetched once and every row is flagged', async () => {
+  const html = fixture('transaction-list')
+    .replace(/Profile\.cfm\/collector4"([^>]*)>collector4/g, 'Profile.cfm/collector3"$1>collector3');
+  const doc = proposedPage(html);
+  const fetchPage = fakeFetch({ collector3: foreignProfile() });
+  await run(doc, fetchPage);
+
+  assert.equal(fetchPage.calls.filter((u) => u === '/Profile.cfm/collector3').length, 1);
+  const flagged = doc.querySelectorAll('tr.sctk-tx-country-foreign');
+  assert.equal(flagged.length, 2);
+  flagged.forEach((tr) => assert.equal(tr.querySelectorAll('img.sctk-tx-country-flag').length, 1));
+});
+
+test('flagProposedPartners: handles are URL-encoded in the profile request', async () => {
+  const html = fixture('transaction-list').replace(/Profile\.cfm\/collector2"/, 'Profile.cfm/Arkansas Traveler"');
+  const doc = proposedPage(html);
+  const fetchPage = fakeFetch();
+  await run(doc, fetchPage);
+  assert.ok(fetchPage.calls.includes('/Profile.cfm/Arkansas%20Traveler'));
+});
+
+test('flagProposedPartners: results are cached; a reload makes no requests', async () => {
+  const storage = memoryStorage();
+  const byHandle = { collector3: foreignProfile(), collector4: noCountryProfile() };
+
+  const first = fakeFetch(byHandle);
+  await run(proposedPage(), first, storage);
+  assert.equal(first.calls.length, 9);
+
+  const second = fakeFetch(byHandle);
+  const doc = proposedPage();
+  const summary = await run(doc, second, storage);
+  assert.equal(second.calls.length, 0);
+  assert.equal(summary.cached, 9);
+  assert.equal(rowOf(doc, 'collector3').classList.contains('sctk-tx-country-foreign'), true);
+  assert.equal(rowOf(doc, 'collector4').classList.contains('sctk-tx-country-unknown'), true);
+});
+
+test('flagProposedPartners: failed lookups are not cached, and entries expire after the TTL', async () => {
+  const storage = memoryStorage();
+  let clock = 1_000_000;
+  const now = () => clock;
+
+  await run(proposedPage(), fakeFetch({ collector5: new Error('timeout') }), storage, { now });
+  assert.equal(readCountryCache(storage, clock).collector5, undefined);
+  assert.equal(Object.keys(readCountryCache(storage, clock)).length, 8);
+
+  const retry = fakeFetch();
+  await run(proposedPage(), retry, storage, { now });
+  assert.deepEqual(retry.calls, ['/Profile.cfm/collector5'], 'only the failed member is asked again');
+
+  clock += COUNTRY_CACHE_TTL_MS;
+  const expired = fakeFetch();
+  await run(proposedPage(), expired, storage, { now });
+  assert.equal(expired.calls.length, 9);
+});
+
+test('readCountryCache: corrupt storage reads as empty', () => {
+  const storage = memoryStorage();
+  storage.setItem(COUNTRY_CACHE_KEY, '{not json');
+  assert.deepEqual(readCountryCache(storage), {});
+  storage.setItem(COUNTRY_CACHE_KEY, JSON.stringify({ a: { status: 'bogus', at: Date.now() } }));
+  assert.deepEqual(readCountryCache(storage), {});
+});
+
+test('flagProposedPartners: a challenge page stops the lookups and leaves the rest unmarked', async () => {
+  const doc = proposedPage();
+  const challenge = '<html><head><title>Just a moment...</title></head><body></body></html>';
+  const fetchPage = fakeFetch({ collector3: challenge });
+  const summary = await run(doc, fetchPage);
+
+  assert.equal(summary.stopped, true);
+  assert.deepEqual(fetchPage.calls, ['/Profile.cfm/collector2', '/Profile.cfm/collector3']);
+  assert.equal(rowOf(doc, 'collector3').className, '', 'the blocked lookup is not shown as unknown');
+  assert.equal(doc.querySelectorAll('[data-sctk-country]').length, 1);
+});
+
+test('flagProposedPartners: an active cooldown marks cached members and fetches nothing', async () => {
+  const storage = memoryStorage();
+  storage.setItem(COUNTRY_CACHE_KEY, JSON.stringify({
+    collector3: { status: 'foreign', code: 'CA', name: 'Canada', flagSrc: '/Images/Flags/32/CA-Canada-Flag-icon.png', at: Date.now() }
+  }));
+  const doc = proposedPage();
+  const fetchPage = fakeFetch();
+  const summary = await run(doc, fetchPage, storage, { cooldownMinutes: () => 3 });
+
+  assert.equal(fetchPage.calls.length, 0);
+  assert.equal(summary.stopped, true);
+  assert.equal(rowOf(doc, 'collector3').classList.contains('sctk-tx-country-foreign'), true);
+});
+
+test('markPartner is idempotent', () => {
+  const doc = proposedPage();
+  const anchor = doc.querySelector('table.table-hover a[href="/Profile.cfm/collector2"]');
+  const result = { status: COUNTRY_STATUS.UNKNOWN, reason: UNKNOWN_REASON.NONE_LISTED };
+  markPartner(doc, anchor, result);
+  markPartner(doc, anchor, result);
+  assert.equal(anchor.closest('tr').querySelectorAll('.sctk-tx-country-icon').length, 1);
 });

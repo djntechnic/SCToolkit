@@ -84,6 +84,7 @@ testable yet.
 | For-sale / wantlist views | Filter present; a set export started here is named `..._Checklist.csv`, because a checklist is what was fetched. |
 | Settings → Modules & Routes | Add a route pattern to Checklist Enhancer, reload, and confirm the filter appears on the newly matched page. |
 | Upgrade from an earlier install | Existing module toggles, route patterns, and thresholds survive the schema bump; a stored `inlineActionCells` key is gone from storage. |
+| Transactions › Proposed | A partner outside the US shows their flag and a light red row; a partner with no country shows a generic flag with a hover tooltip and a light amber row; US partners and your own name are unchanged. Readable in light and dark. Reload: no new profile requests (cached 7 days). |
 | Single card / person pages | Context label and shortcut badges correct. |
 | Any page | Ctrl+K palette opens, filters, and runs a command; Settings sections incl. Diagnostics; theme follows the system and the manual override applies without reload; the toolbar never covers page content at any width; full keyboard traversal with visible focus; screen-reader labels on icon-only controls. |
 | Narrow window | Shrink to ~500px: the toolbar stays one row and page content is never covered. |
@@ -94,5 +95,5 @@ testable yet.
 
 ## Migration check
 
-Install v0.3.0-beta over an existing profile: pins survive, stored config
+Install v0.4.0-beta over an existing profile: pins survive, stored config
 migrates without reset, Settings reflects prior values.

@@ -34,6 +34,8 @@ safety ceiling and the loop cost nothing, and the site could change.
 | `transaction-edit-items.html` | `YourTransactions.cfm?MODE=EditItems1` | the numbered item list |
 | `transaction-remove-items.html` | `YourTransactions.cfm?MODE=RemoveItems` | `data-value="<cardId>_<itemId>"` checkbox rows |
 | `transaction-mailing.html` | `YourTransactions.cfm?MODE=ViewDetails` | a completed trade: both Mailing Info cells (addresses replaced with invented ones), both item columns, status log |
+| `transaction-list.html` | `YourTransactions.cfm?MODE=Completed` | the transactions table (`table.table-sm.table-striped.table-hover`) that the Proposed tab also uses; From/To profile links. The owner's links are pseudonymised separately from `data-username`, so tests align the two |
+| `member-profile.html`, `member-profile-non-us.html`, `member-profile-no-country.html` | `Profile.cfm/{member}` | **the Location row and its flag image** (US, Canada, and a profile with no Location row). Trimmed after sanitizing to the profile facts table; location text invented; the flag `src`/`alt` the sanitizer blanks restored |
 | `homepage.html` | `/` | negative control: card links present, but no checklist to parse |
 
 ### Adding one

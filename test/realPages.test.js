@@ -44,7 +44,8 @@ const ALL = [
   'checklist-var-err-uer-cor', 'add-multiples-text', 'collection-browse', 'collection-mode',
   'player-collection', 'player-wantlist', 'print-collection', 'homepage',
   'transaction-overview', 'transaction-edit-items', 'transaction-remove-items',
-  'transaction-mailing'
+  'transaction-mailing', 'transaction-list', 'member-profile',
+  'member-profile-non-us', 'member-profile-no-country'
 ];
 
 // --- the captures themselves ------------------------------------------------
