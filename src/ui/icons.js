@@ -173,6 +173,11 @@ export const ICONS = {
     strokeWidth: 2,
     body: '<path d="M15 4H6a2 2 0 0 0-2 2v15l5.5-3.5L15 21V6"/><path d="M9 2h9a2 2 0 0 1 2 2v14"/>',
   },
+  flag: {
+    size: 12,
+    strokeWidth: 2,
+    body: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/>',
+  },
   loader: {
     size: 12,
     strokeWidth: 2,

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SCToolkit
 // @namespace    https://github.com/djntechnic/SCToolkit
-// @version      0.3.0-beta
+// @version      0.4.0-beta
 // @description  Userscript toolkit for sports card database browsing: filtering, shortcuts, and polite CSV export.
 // @author       djntechnic
 // @license      MIT
@@ -583,7 +583,8 @@
         actions: {
           packingSlipControl: true,
           feedbackControl: true,
-          conflictHighlighter: true
+          conflictHighlighter: true,
+          proposedCountryFlag: true
         }
       }
     },
@@ -1359,6 +1360,11 @@
       strokeWidth: 2,
       body: '<path d="M15 4H6a2 2 0 0 0-2 2v15l5.5-3.5L15 21V6"/><path d="M9 2h9a2 2 0 0 1 2 2v14"/>'
     },
+    flag: {
+      size: 12,
+      strokeWidth: 2,
+      body: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/>'
+    },
     loader: {
       size: 12,
       strokeWidth: 2,
@@ -1462,6 +1468,8 @@
     // EditItems1 is the signed-in member's side of a trade, EditItems2 the partner's.
     isTransactionEditItems: () => Routes.isTransactions() && /^edititems[12]$/.test(transactionMode(window)),
     isTransactionRemoveItems: () => Routes.isTransactions() && transactionMode(window) === "removeitems",
+    // "Proposed" is the list tab; "Propose" (no d) is the Create form.
+    isTransactionProposed: () => Routes.isTransactions() && transactionMode(window) === "proposed",
     isMemberFeedbackAdd: () => path().includes("/memberfeedback.cfm") && transactionMode(window) === "add",
     isCollection: () => path().includes("collection") && !path().includes("addmultiples") && !path().includes("printyourcollection") && !window.location.search.toLowerCase().includes("mode=print"),
     isCollectionBrowse: () => path().includes("collectionbrowse.cfm") && !path().includes("collectionbrowsep.cfm") && !path().includes("collectionbrowset.cfm"),
@@ -3579,6 +3587,16 @@ li.sctk-tx-conflict-row, div.sctk-tx-conflict-row, label.sctk-tx-conflict-row, t
 li.sctk-tx-conflict-row { padding-left: 6px; }
 .sctk-tx-conflict-badge { display: inline-block; margin-left: 6px; padding: 0 4px; border: 1px solid var(--tk-amber); border-radius: var(--tk-radius-sm); background: var(--tk-bg-elevated); color: var(--tk-text); font-family: var(--tk-font-mono); font-size: 10px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
 #sctk-tx-select-conflicts { margin-left: 6px; }
+/* Proposed tab: partner country. Same tr > td override as the conflict row, so Bootstrap's striping and hover do not win. */
+tr.sctk-tx-country-foreign > td { background: color-mix(in srgb, var(--tk-red) 15%, transparent) !important; }
+tr.sctk-tx-country-foreign > td:first-child { border-left: 3px solid var(--tk-red) !important; }
+tr.sctk-tx-country-unknown > td { background: color-mix(in srgb, var(--tk-amber) 18%, transparent) !important; }
+tr.sctk-tx-country-unknown > td:first-child { border-left: 3px solid var(--tk-amber) !important; }
+.sctk-tx-country-flag { margin-left: 4px; vertical-align: text-bottom; }
+.sctk-tx-country-icon { display: inline-flex; margin-left: 4px; vertical-align: text-bottom; cursor: help; }
+.sctk-tx-country-icon .tk-icon { width: 14px; height: 14px; }
+tr.sctk-tx-country-unknown .sctk-tx-country-icon { color: var(--tk-amber); }
+tr.sctk-tx-country-foreign .sctk-tx-country-icon { color: var(--tk-red); }
 #sctk-slip-overlay { position: fixed; inset: 0; z-index: var(--tk-z-overlay); display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.55); }
 .sctk-slip-dialog { display: flex; flex-direction: column; width: min(850px, 100%); max-height: 92vh; background: var(--tk-bg-elevated); color: var(--tk-text); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); font-family: var(--tk-font-ui); }
 /* The sheet is a preview of paper, so it stays dark-on-white in both themes. */
@@ -8940,6 +8958,177 @@ button.tk-add-btn {
     if (flagged.length > 0) addSelectAllButton(doc, flagged[0].box.closest("form"), flagged);
     return flagged.length;
   }
+  var COUNTRY_CACHE_KEY = "sctk_member_country_v1";
+  var COUNTRY_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1e3;
+  var COUNTRY_CACHE_MAX_ENTRIES = 500;
+  var COUNTRY_STATUS = Object.freeze({ US: "us", FOREIGN: "foreign", UNKNOWN: "unknown" });
+  var UNKNOWN_REASON = Object.freeze({
+    NONE_LISTED: "Country unknown: this member’s profile lists no country.",
+    LOOKUP_FAILED: "Country unknown: this member’s profile could not be loaded."
+  });
+  var TRANSACTION_LIST = "table.table.table-sm.table-striped.table-hover";
+  var PROFILE_LINK = 'a[href*="/Profile.cfm/"]';
+  var FLAG_SRC = /^(?:https:\/\/www\.tcdb\.com)?\/Images\/Flags\/[\w./-]+\.png$/i;
+  var US_NAME = "united states";
+  function profileHandle(anchor) {
+    const raw = anchor?.getAttribute("href")?.match(/\/Profile\.cfm\/([^/?#]+)/i)?.[1];
+    if (!raw) return null;
+    let handle = raw;
+    try {
+      handle = decodeURIComponent(raw);
+    } catch {
+    }
+    return collapse(handle) || null;
+  }
+  function findProposedPartners(doc) {
+    const partners = /* @__PURE__ */ new Map();
+    const me = signedInUser(doc).toLowerCase();
+    if (!me) {
+      Log("Transaction Enhancer: signed-in member not found; partner countries not checked.", "warn");
+      return partners;
+    }
+    doc.querySelectorAll(TRANSACTION_LIST).forEach((table) => {
+      Array.from(table.rows).forEach((row) => {
+        row.querySelectorAll(PROFILE_LINK).forEach((anchor) => {
+          const handle = profileHandle(anchor);
+          const key = handle?.toLowerCase();
+          if (!key || key === me) return;
+          if (!partners.has(key)) partners.set(key, { handle, anchors: [] });
+          partners.get(key).anchors.push(anchor);
+        });
+      });
+    });
+    return partners;
+  }
+  function parseMemberCountry(doc) {
+    const locationRow = Array.from(doc.querySelectorAll("tr")).find((tr) => collapse(tr.querySelector("strong")?.textContent) === "Location:");
+    const flag = locationRow?.querySelector('img[src*="/Images/Flags/"]');
+    if (!flag) return { status: COUNTRY_STATUS.UNKNOWN, reason: UNKNOWN_REASON.NONE_LISTED };
+    const src = flag.getAttribute("src") || "";
+    const flagSrc = FLAG_SRC.test(src) ? src.replace(/^https:\/\/www\.tcdb\.com/i, "") : null;
+    const code = (src.match(/\/([A-Za-z]{2})-[^/]*$/)?.[1] || "").toUpperCase();
+    const name = collapse(flag.getAttribute("title") || flag.getAttribute("alt"));
+    if (code === "US" || name.toLowerCase() === US_NAME) return { status: COUNTRY_STATUS.US, code: "US", name: name || "United States" };
+    if (!code && !name) return { status: COUNTRY_STATUS.UNKNOWN, reason: UNKNOWN_REASON.NONE_LISTED };
+    return { status: COUNTRY_STATUS.FOREIGN, code, name: name || code, flagSrc };
+  }
+  function localStore() {
+    try {
+      return window.localStorage;
+    } catch (error) {
+      Log(`Transaction Enhancer: localStorage unavailable: ${error.message}`, "warn");
+      return null;
+    }
+  }
+  function readCountryCache(storage = localStore(), now = Date.now()) {
+    if (!storage) return {};
+    try {
+      const stored = JSON.parse(storage.getItem(COUNTRY_CACHE_KEY));
+      if (!stored || typeof stored !== "object" || Array.isArray(stored)) return {};
+      const fresh = {};
+      Object.entries(stored).forEach(([key, entry]) => {
+        if (entry && Object.values(COUNTRY_STATUS).includes(entry.status) && now - entry.at < COUNTRY_CACHE_TTL_MS) {
+          fresh[key] = entry;
+        }
+      });
+      return fresh;
+    } catch {
+      return {};
+    }
+  }
+  function writeCountryCache(cache2, storage = localStore()) {
+    if (!storage) return;
+    const kept = Object.entries(cache2).sort(([, a], [, b]) => b.at - a.at).slice(0, COUNTRY_CACHE_MAX_ENTRIES);
+    try {
+      storage.setItem(COUNTRY_CACHE_KEY, JSON.stringify(Object.fromEntries(kept)));
+    } catch (error) {
+      Log(`Transaction Enhancer: could not store partner countries: ${error.message}`, "warn");
+    }
+  }
+  function markPartner(doc, anchor, result) {
+    if (anchor.dataset.sctkCountry) return;
+    anchor.dataset.sctkCountry = result.status;
+    if (result.status === COUNTRY_STATUS.US) return;
+    const row = anchor.closest("tr");
+    let marker;
+    if (result.status === COUNTRY_STATUS.FOREIGN && result.flagSrc) {
+      marker = el(doc, "img", {
+        className: "sctk-tx-country-flag",
+        src: result.flagSrc,
+        alt: result.name,
+        title: result.name,
+        width: 20,
+        height: 20
+      });
+    } else {
+      const label = result.status === COUNTRY_STATUS.FOREIGN ? result.name : result.reason || UNKNOWN_REASON.NONE_LISTED;
+      marker = el(doc, "span", { className: "sctk-tx-country-icon", title: label });
+      marker.setAttribute("role", "img");
+      marker.setAttribute("aria-label", label);
+      marker.innerHTML = icon("flag");
+    }
+    anchor.after(marker);
+    if (row) {
+      row.classList.add(result.status === COUNTRY_STATUS.FOREIGN ? "sctk-tx-country-foreign" : "sctk-tx-country-unknown");
+    }
+  }
+  async function lookUpCountry(doc, handle, index, fetchPage) {
+    const url = `/Profile.cfm/${encodeURIComponent(handle)}`;
+    const response = await fetchPage(url, index);
+    const html = await response.text();
+    const marker = detectBlock(html);
+    if (marker) throw new BlockedError(`Challenge page received instead of ${handle}'s profile (matched '${marker}').`);
+    const Parser = doc.defaultView?.DOMParser || DOMParser;
+    return parseMemberCountry(new Parser().parseFromString(html, "text/html"));
+  }
+  async function flagProposedPartners(doc, {
+    storage = localStore(),
+    fetchPage = fetchPageWithRetry,
+    now = Date.now,
+    cooldownMinutes = cooldownRemainingMinutes
+  } = {}) {
+    const partners = findProposedPartners(doc);
+    const summary = { partners: partners.size, fetched: 0, cached: 0, stopped: false };
+    if (partners.size === 0) return summary;
+    const cache2 = readCountryCache(storage, now());
+    const pending = [];
+    partners.forEach((partner, key) => {
+      const hit = cache2[key];
+      if (!hit) {
+        pending.push([key, partner]);
+        return;
+      }
+      summary.cached++;
+      partner.anchors.forEach((anchor) => markPartner(doc, anchor, hit));
+    });
+    if (pending.length === 0) return summary;
+    const remaining = cooldownMinutes();
+    if (remaining > 0) {
+      Log(`Transaction Enhancer: partner country lookups skipped, cooldown active (${remaining} min remaining).`, "warn", "client");
+      summary.stopped = true;
+      return summary;
+    }
+    for (const [key, partner] of pending) {
+      let result;
+      try {
+        result = await lookUpCountry(doc, partner.handle, summary.fetched + 1, fetchPage);
+        summary.fetched++;
+        cache2[key] = { ...result, at: now() };
+        writeCountryCache(cache2, storage);
+      } catch (error) {
+        if (error instanceof BlockedError) {
+          recordBlock(error.message, `/Profile.cfm/${encodeURIComponent(partner.handle)}`);
+          showToast({ message: "TCDB refused a profile lookup, so partner country checks stopped.", variant: "warn" });
+          summary.stopped = true;
+          break;
+        }
+        Log(`Transaction Enhancer: country lookup failed for ${partner.handle}: ${error.message}`, "warn", "server");
+        result = { status: COUNTRY_STATUS.UNKNOWN, reason: UNKNOWN_REASON.LOOKUP_FAILED };
+      }
+      partner.anchors.forEach((anchor) => markPartner(doc, anchor, result));
+    }
+    return summary;
+  }
   function initTransactionEnhancer() {
     const actions = Config.modules.transactionEnhancer?.actions || {};
     const txId = resolveTransactionId(document);
@@ -8955,6 +9144,11 @@ button.tk-add-btn {
       if (actions.conflictHighlighter) captureTransactionWarnings(document, txId);
       if (actions.packingSlipControl) evaluatePackingSlipState(document);
       if (actions.feedbackControl) evaluateFeedbackControl(document);
+      if (actions.proposedCountryFlag && Routes.isTransactionProposed()) {
+        flagProposedPartners(document).catch((error) => {
+          Log(`Transaction Enhancer: partner country check failed: ${error.message}`, "error");
+        });
+      }
     }
   }
 
@@ -9066,13 +9260,14 @@ button.tk-add-btn {
     {
       id: "transactionEnhancer",
       name: "Transaction Enhancer",
-      description: "Packing slip and Give Feedback button (when Mailing Info appears) on transaction pages, positive feedback auto-drafting on MemberFeedback, and highlighting of conflicting trade items.",
+      description: "Packing slip and Give Feedback button (when Mailing Info appears) on transaction pages, positive feedback auto-drafting on MemberFeedback, highlighting of conflicting trade items, and flags for partners outside the United States on Proposed transactions.",
       init: initTransactionEnhancer,
       isAsync: false,
       actionLabels: {
         packingSlipControl: "Generate Packing Slip Button",
         feedbackControl: "Give Feedback Button & Auto-Draft",
-        conflictHighlighter: "Highlight Conflicting Trade Items"
+        conflictHighlighter: "Highlight Conflicting Trade Items",
+        proposedCountryFlag: "Flag Non-US Partners on Proposed Transactions"
       }
     }
   ];
@@ -9090,7 +9285,7 @@ button.tk-add-btn {
   }
 
   // src/core/version.js
-  var APP_VERSION = "0.3.0-beta";
+  var APP_VERSION = "0.4.0-beta";
   function getAppVersion() {
     return APP_VERSION;
   }
