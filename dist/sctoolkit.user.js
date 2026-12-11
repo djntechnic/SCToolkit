@@ -1369,8 +1369,100 @@
       size: 12,
       strokeWidth: 2,
       body: '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>'
+    },
+    // Hotlink icon library additions. Custom hotlinks pick from
+    // HOTLINK_ICON_LIBRARY below.
+    link: {
+      size: 12,
+      strokeWidth: 2,
+      body: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'
+    },
+    home: {
+      size: 12,
+      strokeWidth: 2,
+      body: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
+    },
+    user: {
+      size: 12,
+      strokeWidth: 2,
+      body: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'
+    },
+    mail: {
+      size: 12,
+      strokeWidth: 2,
+      body: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>'
+    },
+    transactions: {
+      size: 12,
+      strokeWidth: 2,
+      body: '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>'
+    },
+    compare: {
+      size: 12,
+      strokeWidth: 2,
+      body: '<circle cx="5" cy="6" r="3"/><path d="M12 6h5a2 2 0 0 1 2 2v7"/><path d="m15 9-3-3 3-3"/><circle cx="19" cy="18" r="3"/><path d="M12 18H7a2 2 0 0 1-2-2V9"/><path d="m9 15 3 3-3 3"/>'
+    },
+    package: {
+      size: 12,
+      strokeWidth: 2,
+      body: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="m7.5 4.27 9 5.15"/>'
+    },
+    dollar: {
+      size: 12,
+      strokeWidth: 2,
+      body: '<circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/>'
+    },
+    chart: {
+      size: 12,
+      strokeWidth: 2,
+      body: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>'
+    },
+    heart: {
+      size: 12,
+      strokeWidth: 2,
+      body: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>'
     }
   };
+  var HOTLINK_ICON_LIBRARY = Object.freeze([
+    { name: "bookmarks", label: "Bookmark" },
+    { name: "link", label: "Link" },
+    { name: "home", label: "Home" },
+    { name: "user", label: "Profile" },
+    { name: "mail", label: "Messages" },
+    { name: "transactions", label: "Transactions" },
+    { name: "compare", label: "Matching" },
+    { name: "package", label: "Package" },
+    { name: "dollar", label: "Prices" },
+    { name: "chart", label: "Report" },
+    { name: "listCheck", label: "Checklist" },
+    { name: "star", label: "Star" },
+    { name: "heart", label: "Heart" },
+    { name: "tag", label: "Tag" },
+    { name: "layers", label: "Layers" },
+    { name: "flag", label: "Flag" },
+    { name: "calYear", label: "Calendar" },
+    { name: "search", label: "Search" },
+    { name: "toTop", label: "To Top" },
+    { name: "toBottom", label: "To Bottom" }
+  ].map(Object.freeze));
+  var DEFAULT_HOTLINK_ICON = "bookmarks";
+  var HOTLINK_URL_ICONS = Object.freeze([
+    [/TradeMatching/i, "compare"],
+    [/Transaction/i, "transactions"],
+    [/Message|Mail/i, "mail"],
+    [/Profile|Member/i, "user"],
+    [/Price|ForSale|Sale/i, "dollar"],
+    [/WantList/i, "star"],
+    [/Search/i, "search"]
+  ]);
+  function resolveHotlinkIcon(hotlink, builtinDefault = null) {
+    const stored = hotlink?.icon;
+    if (typeof stored === "string" && Object.hasOwn(ICONS, stored)) return stored;
+    if (builtinDefault && Object.hasOwn(ICONS, builtinDefault)) return builtinDefault;
+    const url = typeof hotlink?.url === "string" ? hotlink.url : "";
+    const match = HOTLINK_URL_ICONS.find(([pattern]) => pattern.test(url));
+    return match ? match[1] : DEFAULT_HOTLINK_ICON;
+  }
   var SPRITE_ID = "sctk-icon-sprite";
   var symbolId = (name) => `tk-i-${name}`;
   function buildSprite() {
@@ -3876,6 +3968,13 @@ button.tk-add-btn {
 .tk-badge-expanded .tk-badge-expand .tk-icon { transform: rotate(180deg); }
 .tk-badge-details { display: grid; grid-template-columns: 1fr 1fr; gap: var(--tk-space-2) var(--tk-space-3); padding: var(--tk-space-2) var(--tk-space-3) var(--tk-space-3) calc(var(--tk-hit-min) + var(--tk-space-3)); background: var(--tk-bg-base); }
 .tk-mini-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tk-icon-field { grid-column: 1 / -1; }
+.tk-icon-picker { display: flex; flex-wrap: wrap; gap: var(--tk-space-1); }
+.tk-icon-choice { display: inline-flex; align-items: center; justify-content: center; width: var(--tk-control-h); height: var(--tk-control-h); padding: 0; border: 1px solid var(--tk-border); border-radius: var(--tk-radius-sm); background: var(--tk-bg-elevated); color: var(--tk-text-muted); cursor: pointer; }
+.tk-icon-choice:hover { background: var(--tk-bg-hover); color: var(--tk-text); }
+.tk-icon-choice.tk-icon-choice-on { border-color: var(--tk-accent); color: var(--tk-accent-text, var(--tk-accent)); background: color-mix(in srgb, var(--tk-accent) var(--tk-tint), transparent); }
+.tk-icon-choice:focus-visible { outline: 2px solid var(--tk-accent); outline-offset: 1px; }
+.tk-icon-choice .tk-icon { width: 16px; height: 16px; }
 .tk-mini-label { font-size: var(--tk-text-xs); font-weight: 600; color: var(--tk-text-muted); }
 .tk-badge-add { align-self: flex-start; margin: var(--tk-space-2) var(--tk-space-3); }
 .tk-feedback-row { display: flex; align-items: center; gap: var(--tk-space-2); padding: var(--tk-space-2) var(--tk-space-3); border-bottom: 1px solid var(--tk-border-subtle); }
@@ -4470,7 +4569,7 @@ button.tk-add-btn {
           });
         }
       }
-      const iconName = hl.icon || HOTLINK_ICON_DEFAULTS[hl.id] || null;
+      const iconName = resolveHotlinkIcon(hl, HOTLINK_ICON_DEFAULTS[hl.id]);
       const hasIcon = Boolean(iconName);
       const hasText = Boolean(hl.text && hl.text.trim());
       let renderIcon = false;
@@ -9612,6 +9711,7 @@ button.tk-add-btn {
   ];
   var CLUSTER_LABELS = { nav: "Navigate", collect: "Collection", action: "Actions" };
   var BUILTIN_HOTLINKS = /* @__PURE__ */ new Set(["top", "bottom", "search"]);
+  var NO_DRAG_SELECTOR = "input, select, textarea, [contenteditable], .tk-badge-details";
   var TOKEN_HINT = "Tokens: {Year}, {SetName}, {InsertSetName}, {PlayerName}, {PlayerTeam}, {Tags}, {PR}, {CardNo}";
   function sessionGet(key) {
     try {
@@ -10490,6 +10590,70 @@ button.tk-add-btn {
       return select;
     },
     /**
+     * Icon chooser for a custom hotlink: one radio button per entry of
+     * `HOTLINK_ICON_LIBRARY`, with a roving tab stop. Arrow keys, Home and End
+     * move and select; click selects.
+     *
+     * @param {{getValue: () => string, onChange: (name: string) => void}} spec
+     *   `getValue` returns the icon the hotlink shows now (stored or suggested)
+     * @returns {{field: HTMLElement, sync: () => void}} `sync` re-reads
+     *   `getValue`, for when the suggested icon changes
+     */
+    _iconPicker: ({ getValue: getValue2, onChange }) => {
+      const field = el2("div", "tk-mini-field tk-icon-field");
+      const label = el2("span", "tk-mini-label", "Icon");
+      label.id = uid("tk-icon-label");
+      const group = el2("div", "tk-icon-picker");
+      group.setAttribute("role", "radiogroup");
+      group.setAttribute("aria-labelledby", label.id);
+      const buttons = HOTLINK_ICON_LIBRARY.map(({ name, label: iconLabel }) => {
+        const btn = el2("button", "tk-icon-choice");
+        btn.type = "button";
+        btn.dataset.icon = name;
+        btn.setAttribute("role", "radio");
+        btn.setAttribute("aria-label", iconLabel);
+        btn.title = iconLabel;
+        btn.innerHTML = icon(name);
+        return btn;
+      });
+      const sync = () => {
+        const current2 = getValue2();
+        const known = buttons.some((b) => b.dataset.icon === current2);
+        buttons.forEach((b, i) => {
+          const on = b.dataset.icon === current2;
+          b.setAttribute("aria-checked", String(on));
+          b.classList.toggle("tk-icon-choice-on", on);
+          b.tabIndex = on || !known && i === 0 ? 0 : -1;
+        });
+      };
+      const choose = (btn) => {
+        onChange(btn.dataset.icon);
+        sync();
+        btn.focus();
+      };
+      buttons.forEach((btn, i) => {
+        btn.addEventListener("click", () => choose(btn));
+        btn.addEventListener("keydown", (e) => {
+          const last = buttons.length - 1;
+          const next = {
+            ArrowRight: i === last ? 0 : i + 1,
+            ArrowDown: i === last ? 0 : i + 1,
+            ArrowLeft: i === 0 ? last : i - 1,
+            ArrowUp: i === 0 ? last : i - 1,
+            Home: 0,
+            End: last
+          }[e.key];
+          if (next === void 0) return;
+          e.preventDefault();
+          choose(buttons[next]);
+        });
+      });
+      group.append(...buttons);
+      field.append(label, group);
+      sync();
+      return { field, sync };
+    },
+    /**
      * A text input bound to a Config.global key.
      *
      * @param {{key: string, fallback?: string, trim?: boolean, mono?: boolean,
@@ -10750,6 +10914,8 @@ button.tk-add-btn {
         SettingsUI._commit("live");
       };
       const nameOf = (entry, idx) => isHotlink ? entry.text || entry.id || `Hotlink ${idx + 1}` : BADGES[entry.key]?.title || entry.key;
+      const hotlinkIcon = (entry) => resolveHotlinkIcon(entry, HOTLINK_ICON_DEFAULTS[entry.id]);
+      let dragFrom = null;
       const move = (from, to) => {
         const arr = getEntries();
         if (to < 0 || to >= arr.length || from === to) return;
@@ -10785,7 +10951,7 @@ button.tk-add-btn {
           }
           const row = el2("div", "tk-badge-row");
           row.setAttribute("role", "listitem");
-          row.draggable = true;
+          row.draggable = false;
           row.classList.toggle("tk-badge-off", entry.enabled === false);
           row.dataset.search = `${name} ${isHotlink ? entry.url || "" : entry.key}`.toLowerCase();
           const main = el2("div", "tk-badge-main");
@@ -10804,7 +10970,7 @@ button.tk-add-btn {
             }
           });
           const preview = el2("span", `tk-badge-preview ${def ? def.cssClass : "tk-badge-hotlink"}`);
-          preview.innerHTML = icon(def ? def.icon : entry.icon || "bookmarks");
+          preview.innerHTML = icon(def ? def.icon : hotlinkIcon(entry));
           preview.setAttribute("aria-hidden", "true");
           const nameEl = el2("span", "tk-badge-name", name);
           const code = el2(
@@ -10867,6 +11033,10 @@ button.tk-add-btn {
             urlInput.addEventListener("change", () => {
               entry.url = urlInput.value.trim();
               code.textContent = entry.url;
+              if (isCustom) {
+                preview.innerHTML = icon(hotlinkIcon(entry));
+                iconPicker?.sync();
+              }
               flush();
             });
           } else {
@@ -10897,16 +11067,36 @@ button.tk-add-btn {
             miniField("Tooltip", tooltipInput),
             miniField("Opens In", targetSelect)
           );
+          const iconPicker = isCustom ? SettingsUI._iconPicker({
+            getValue: () => hotlinkIcon(entry),
+            onChange: (name2) => {
+              entry.icon = name2;
+              preview.innerHTML = icon(name2);
+              flush();
+            }
+          }) : null;
+          if (iconPicker) details.appendChild(iconPicker.field);
+          row.addEventListener("mousedown", (e) => {
+            row.draggable = !e.target.closest(NO_DRAG_SELECTOR);
+          });
+          row.addEventListener("mouseup", () => {
+            if (dragFrom === null) row.draggable = false;
+          });
           row.addEventListener("dragstart", (e) => {
+            if (!row.draggable) return;
+            dragFrom = idx;
             e.dataTransfer.effectAllowed = "move";
             e.dataTransfer.setData("text/plain", String(idx));
             setTimeout(() => row.classList.add("tk-badge-dragging"), 0);
           });
           row.addEventListener("dragend", () => {
+            dragFrom = null;
+            row.draggable = false;
             row.classList.remove("tk-badge-dragging");
             listEl.querySelectorAll(".tk-badge-drop").forEach((r) => r.classList.remove("tk-badge-drop"));
           });
           row.addEventListener("dragover", (e) => {
+            if (dragFrom === null) return;
             e.preventDefault();
             e.dataTransfer.dropEffect = "move";
             listEl.querySelectorAll(".tk-badge-drop").forEach((r) => r.classList.remove("tk-badge-drop"));
@@ -10914,10 +11104,11 @@ button.tk-add-btn {
           });
           row.addEventListener("dragleave", () => row.classList.remove("tk-badge-drop"));
           row.addEventListener("drop", (e) => {
-            e.preventDefault();
             row.classList.remove("tk-badge-drop");
-            const srcIdx = parseInt(e.dataTransfer.getData("text/plain"), 10);
-            if (Number.isNaN(srcIdx)) return;
+            if (dragFrom === null) return;
+            e.preventDefault();
+            const srcIdx = dragFrom;
+            dragFrom = null;
             move(srcIdx, idx);
           });
           row.append(main, details);

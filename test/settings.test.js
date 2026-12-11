@@ -15,7 +15,7 @@ const GLOBALS = ['window', 'document', 'Event', 'KeyboardEvent', 'HTMLElement', 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Boot a bare page with fresh defaults and open the dialog. */
-function openDialog() {
+function openDialog(setup) {
   const dom = new JSDOM('<!DOCTYPE html><html><head></head><body><span id="tk-status"></span></body></html>', {
     url: 'https://example.test/Checklist.cfm/sid/4001/',
   });
@@ -28,6 +28,7 @@ function openDialog() {
   SettingsUI._pendingApplies = null;
   SettingsUI._stylesInjected = false;
   SettingsUI._rebuildPersist();
+  setup?.();
   SettingsUI.open();
   const doc = dom.window.document;
   return { dom, doc, panel: doc.getElementById('tk-settings-panel') };
@@ -304,4 +305,118 @@ test('Title Case check flags lowercase words and allows minor ones', () => {
   assert.deepEqual(titleCaseMisses('Maximum Toasts on Screen'), []);
   assert.deepEqual(titleCaseMisses('Search Links Open in'), ['in']);
   assert.deepEqual(titleCaseMisses('Auto follows your operating system.'), []);
+});
+
+// --- row drag and hotlink icons ---------------------------------------------
+
+const CUSTOM_HOTLINKS = () => [
+  ...DEFAULT_CONFIG.global.hotlinks.filter((h) => h.id !== 'year').map((h) => ({ ...h })),
+  { id: 'custom_1', text: 'Transactions', url: 'https://www.tcdb.com/YourTransactions.cfm', tooltip: 'Transactions', placement: 4, enabled: true, target: 'inline' },
+  { id: 'custom_2', text: 'Matching Report', url: 'https://www.tcdb.com/TradeMatching.cfm', tooltip: 'Matching Report', placement: 5, enabled: true, target: 'inline' },
+  { id: 'custom_3', text: 'Messages', url: 'https://www.tcdb.com/Messages.cfm', tooltip: 'Messages', placement: 6, enabled: true, target: 'inline' },
+];
+
+function openWithHotlinks() {
+  const opened = openDialog(() => { Config.global.hotlinks = CUSTOM_HOTLINKS(); });
+  opened.doc.querySelector('.tk-nav-link[data-section="toolbar"]').click();
+  return opened;
+}
+
+const hotlinkRow = (doc, name) =>
+  Array.from(doc.querySelectorAll('.tk-badge-row')).find((r) => r.querySelector('.tk-badge-name')?.textContent === name);
+
+/** A drag event jsdom can dispatch, with a minimal dataTransfer. */
+function dragEvent(dom, type, data = '') {
+  const e = new dom.window.Event(type, { bubbles: true, cancelable: true });
+  const store = { 'text/plain': data };
+  Object.defineProperty(e, 'dataTransfer', {
+    value: { setData: (k, v) => { store[k] = v; }, getData: (k) => store[k] || '', effectAllowed: '', dropEffect: '' },
+  });
+  return e;
+}
+
+test('a badge row is not draggable until pressed outside its fields', async () => {
+  const { dom, doc } = openWithHotlinks();
+  const row = hotlinkRow(doc, 'Matching Report');
+  assert.equal(row.draggable, false, 'rows start not draggable');
+
+  const tooltip = row.querySelectorAll('.tk-badge-details input')[2];
+  tooltip.dispatchEvent(new dom.window.MouseEvent('mousedown', { bubbles: true }));
+  assert.equal(row.draggable, false, 'pressing in a text field never arms a drag');
+
+  const before = Config.global.hotlinks.map((h) => h.id);
+  row.dispatchEvent(dragEvent(dom, 'dragstart'));
+  assert.equal(row.classList.contains('tk-badge-dragging'), false);
+  assert.deepEqual(Config.global.hotlinks.map((h) => h.id), before);
+
+  row.querySelector('.tk-badge-name').dispatchEvent(new dom.window.MouseEvent('mousedown', { bubbles: true }));
+  assert.equal(row.draggable, true, 'pressing the row header arms a drag');
+  row.dispatchEvent(new dom.window.MouseEvent('mouseup', { bubbles: true }));
+  assert.equal(row.draggable, false, 'releasing without dragging disarms it');
+  await closeDialog(dom);
+});
+
+test('dropping text that is not a row drag never reorders', async () => {
+  const { dom, doc } = openWithHotlinks();
+  const before = Config.global.hotlinks.map((h) => h.id);
+  const target = hotlinkRow(doc, 'Top');
+  const over = dragEvent(dom, 'dragover', '4');
+  target.dispatchEvent(over);
+  assert.equal(over.defaultPrevented, false, 'not a drop target for foreign drags');
+  target.dispatchEvent(dragEvent(dom, 'drop', '4'));
+  assert.deepEqual(Config.global.hotlinks.map((h) => h.id), before);
+  await closeDialog(dom);
+});
+
+test('dragging a row by its header still reorders', async () => {
+  const { dom, doc } = openWithHotlinks();
+  const source = hotlinkRow(doc, 'Messages');
+  source.querySelector('.tk-badge-name').dispatchEvent(new dom.window.MouseEvent('mousedown', { bubbles: true }));
+  source.dispatchEvent(dragEvent(dom, 'dragstart'));
+  const target = hotlinkRow(doc, 'Top');
+  const over = dragEvent(dom, 'dragover');
+  target.dispatchEvent(over);
+  assert.equal(over.defaultPrevented, true);
+  target.dispatchEvent(dragEvent(dom, 'drop'));
+  assert.equal(Config.global.hotlinks[0].id, 'custom_3');
+  assert.deepEqual(Config.global.hotlinks.map((h) => h.placement), [1, 2, 3, 4, 5, 6]);
+  await closeDialog(dom);
+});
+
+test('custom hotlinks get an icon picker; built-in ones do not', async () => {
+  const { dom, doc } = openWithHotlinks();
+  assert.equal(hotlinkRow(doc, 'Top').querySelector('.tk-icon-picker'), null);
+
+  const row = hotlinkRow(doc, 'Matching Report');
+  const picker = row.querySelector('.tk-icon-picker[role="radiogroup"]');
+  assert.ok(picker);
+  const radios = Array.from(picker.querySelectorAll('[role="radio"]'));
+  assert.ok(radios.length >= 10 && radios.length <= 20);
+  const checked = radios.filter((r) => r.getAttribute('aria-checked') === 'true');
+  assert.deepEqual(checked.map((r) => r.dataset.icon), ['compare'], 'a hotlink saved without an icon shows its suggested one');
+  assert.equal(radios.filter((r) => r.tabIndex === 0).length, 1, 'one tab stop');
+  assert.ok(row.querySelector('.tk-badge-preview use[href="#tk-i-compare"]'));
+  assert.equal(Config.global.hotlinks[4].icon, undefined, 'opening the dialog stores nothing');
+
+  radios.find((r) => r.dataset.icon === 'chart').click();
+  assert.equal(Config.global.hotlinks[4].icon, 'chart');
+  assert.ok(row.querySelector('.tk-badge-preview use[href="#tk-i-chart"]'));
+  assert.equal(picker.querySelector('[aria-checked="true"]').dataset.icon, 'chart');
+
+  const current = picker.querySelector('[aria-checked="true"]');
+  current.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  const next = radios[radios.indexOf(current) + 1].dataset.icon;
+  assert.equal(Config.global.hotlinks[4].icon, next, 'arrow keys move the choice');
+  await closeDialog(dom);
+});
+
+test('changing a custom hotlink URL updates its suggested icon until one is chosen', async () => {
+  const { dom, doc } = openWithHotlinks();
+  const row = hotlinkRow(doc, 'Transactions');
+  const url = row.querySelectorAll('.tk-badge-details input')[1];
+  url.value = 'https://www.tcdb.com/Messages.cfm';
+  url.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+  assert.ok(row.querySelector('.tk-badge-preview use[href="#tk-i-mail"]'));
+  assert.equal(row.querySelector('.tk-icon-picker [aria-checked="true"]').dataset.icon, 'mail');
+  await closeDialog(dom);
 });

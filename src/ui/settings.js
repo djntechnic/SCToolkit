@@ -29,7 +29,7 @@ import { reinjectSetActions } from "../modules/setListEnhancer.js";
 import * as cache from "../net/cache.js";
 import { BADGES } from "./badges.js";
 import { createBtn, debounce, injectStyle } from "./dom.js";
-import { icon } from "./icons.js";
+import { HOTLINK_ICON_LIBRARY, icon, resolveHotlinkIcon } from "./icons.js";
 import {
   PACING_KEYS,
   PACING_PRESETS,
@@ -44,7 +44,7 @@ import {
 import { SETTINGS_CSS } from "./styles.js";
 import { THEMES, applyTheme } from "./theme.js";
 import { showToast } from "./toast.js";
-import { Toolbar } from "./toolbar.js";
+import { HOTLINK_ICON_DEFAULTS, Toolbar } from "./toolbar.js";
 
 /** Wait after the last keystroke in the search field before filtering. */
 const SEARCH_DEBOUNCE_MS = 120;
@@ -82,6 +82,12 @@ const DISPLAY_MODES = [
 const CLUSTER_LABELS = { nav: "Navigate", collect: "Collection", action: "Actions" };
 
 const BUILTIN_HOTLINKS = new Set(["top", "bottom", "search"]);
+
+/**
+ * Pressing on these inside a badge or hotlink row never starts a row drag, so
+ * text in a field can be selected and the expanded editor used normally.
+ */
+const NO_DRAG_SELECTOR = "input, select, textarea, [contenteditable], .tk-badge-details";
 
 const TOKEN_HINT =
   "Tokens: {Year}, {SetName}, {InsertSetName}, {PlayerName}, {PlayerTeam}, {Tags}, {PR}, {CardNo}";
@@ -1103,6 +1109,76 @@ export const SettingsUI = {
   },
 
   /**
+   * Icon chooser for a custom hotlink: one radio button per entry of
+   * `HOTLINK_ICON_LIBRARY`, with a roving tab stop. Arrow keys, Home and End
+   * move and select; click selects.
+   *
+   * @param {{getValue: () => string, onChange: (name: string) => void}} spec
+   *   `getValue` returns the icon the hotlink shows now (stored or suggested)
+   * @returns {{field: HTMLElement, sync: () => void}} `sync` re-reads
+   *   `getValue`, for when the suggested icon changes
+   */
+  _iconPicker: ({ getValue, onChange }) => {
+    const field = el("div", "tk-mini-field tk-icon-field");
+    const label = el("span", "tk-mini-label", "Icon");
+    label.id = uid("tk-icon-label");
+    const group = el("div", "tk-icon-picker");
+    group.setAttribute("role", "radiogroup");
+    group.setAttribute("aria-labelledby", label.id);
+
+    const buttons = HOTLINK_ICON_LIBRARY.map(({ name, label: iconLabel }) => {
+      const btn = el("button", "tk-icon-choice");
+      btn.type = "button";
+      btn.dataset.icon = name;
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-label", iconLabel);
+      btn.title = iconLabel;
+      btn.innerHTML = icon(name);
+      return btn;
+    });
+
+    const sync = () => {
+      const current = getValue();
+      const known = buttons.some((b) => b.dataset.icon === current);
+      buttons.forEach((b, i) => {
+        const on = b.dataset.icon === current;
+        b.setAttribute("aria-checked", String(on));
+        b.classList.toggle("tk-icon-choice-on", on);
+        b.tabIndex = on || (!known && i === 0) ? 0 : -1;
+      });
+    };
+
+    const choose = (btn) => {
+      onChange(btn.dataset.icon);
+      sync();
+      btn.focus();
+    };
+
+    buttons.forEach((btn, i) => {
+      btn.addEventListener("click", () => choose(btn));
+      btn.addEventListener("keydown", (e) => {
+        const last = buttons.length - 1;
+        const next = {
+          ArrowRight: i === last ? 0 : i + 1,
+          ArrowDown: i === last ? 0 : i + 1,
+          ArrowLeft: i === 0 ? last : i - 1,
+          ArrowUp: i === 0 ? last : i - 1,
+          Home: 0,
+          End: last,
+        }[e.key];
+        if (next === undefined) return;
+        e.preventDefault();
+        choose(buttons[next]);
+      });
+    });
+
+    group.append(...buttons);
+    field.append(label, group);
+    sync();
+    return { field, sync };
+  },
+
+  /**
    * A text input bound to a Config.global key.
    *
    * @param {{key: string, fallback?: string, trim?: boolean, mono?: boolean,
@@ -1378,6 +1454,12 @@ export const SettingsUI = {
     };
     const nameOf = (entry, idx) =>
       isHotlink ? entry.text || entry.id || `Hotlink ${idx + 1}` : BADGES[entry.key]?.title || entry.key;
+    const hotlinkIcon = (entry) => resolveHotlinkIcon(entry, HOTLINK_ICON_DEFAULTS[entry.id]);
+
+    // Index of the row being dragged in this list, or null. Drops are only
+    // accepted while it is set, so text dragged out of an input (or a row
+    // from another list) never reorders anything.
+    let dragFrom = null;
 
     const move = (from, to) => {
       const arr = getEntries();
@@ -1419,7 +1501,10 @@ export const SettingsUI = {
 
         const row = el("div", "tk-badge-row");
         row.setAttribute("role", "listitem");
-        row.draggable = true;
+        // A row is draggable only while the pointer is held down on its
+        // header outside a form control. A permanently draggable row turns a
+        // text selection in its inputs into a drag of the whole row.
+        row.draggable = false;
         row.classList.toggle("tk-badge-off", entry.enabled === false);
         row.dataset.search = `${name} ${isHotlink ? entry.url || "" : entry.key}`.toLowerCase();
 
@@ -1441,7 +1526,7 @@ export const SettingsUI = {
         });
 
         const preview = el("span", `tk-badge-preview ${def ? def.cssClass : "tk-badge-hotlink"}`);
-        preview.innerHTML = icon(def ? def.icon : entry.icon || "bookmarks");
+        preview.innerHTML = icon(def ? def.icon : hotlinkIcon(entry));
         preview.setAttribute("aria-hidden", "true");
 
         const nameEl = el("span", "tk-badge-name", name);
@@ -1512,6 +1597,11 @@ export const SettingsUI = {
           urlInput.addEventListener("change", () => {
             entry.url = urlInput.value.trim();
             code.textContent = entry.url;
+            // With no chosen icon the URL suggests one, so it may change.
+            if (isCustom) {
+              preview.innerHTML = icon(hotlinkIcon(entry));
+              iconPicker?.sync();
+            }
             flush();
           });
         } else {
@@ -1546,16 +1636,39 @@ export const SettingsUI = {
           miniField("Opens In", targetSelect),
         );
 
+        const iconPicker = isCustom
+          ? SettingsUI._iconPicker({
+              getValue: () => hotlinkIcon(entry),
+              onChange: (name) => {
+                entry.icon = name;
+                preview.innerHTML = icon(name);
+                flush();
+              },
+            })
+          : null;
+        if (iconPicker) details.appendChild(iconPicker.field);
+
+        row.addEventListener("mousedown", (e) => {
+          row.draggable = !e.target.closest(NO_DRAG_SELECTOR);
+        });
+        row.addEventListener("mouseup", () => {
+          if (dragFrom === null) row.draggable = false;
+        });
         row.addEventListener("dragstart", (e) => {
+          if (!row.draggable) return;
+          dragFrom = idx;
           e.dataTransfer.effectAllowed = "move";
           e.dataTransfer.setData("text/plain", String(idx));
           setTimeout(() => row.classList.add("tk-badge-dragging"), 0);
         });
         row.addEventListener("dragend", () => {
+          dragFrom = null;
+          row.draggable = false;
           row.classList.remove("tk-badge-dragging");
           listEl.querySelectorAll(".tk-badge-drop").forEach((r) => r.classList.remove("tk-badge-drop"));
         });
         row.addEventListener("dragover", (e) => {
+          if (dragFrom === null) return;
           e.preventDefault();
           e.dataTransfer.dropEffect = "move";
           listEl.querySelectorAll(".tk-badge-drop").forEach((r) => r.classList.remove("tk-badge-drop"));
@@ -1563,10 +1676,11 @@ export const SettingsUI = {
         });
         row.addEventListener("dragleave", () => row.classList.remove("tk-badge-drop"));
         row.addEventListener("drop", (e) => {
-          e.preventDefault();
           row.classList.remove("tk-badge-drop");
-          const srcIdx = parseInt(e.dataTransfer.getData("text/plain"), 10);
-          if (Number.isNaN(srcIdx)) return;
+          if (dragFrom === null) return;
+          e.preventDefault();
+          const srcIdx = dragFrom;
+          dragFrom = null;
           move(srcIdx, idx);
         });
 

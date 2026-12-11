@@ -481,7 +481,52 @@ test('Toolbar: a hotlink with no stored icon gets the default for its id', async
 
   const [top, custom] = dom.window.document.querySelectorAll('.tk-hotlink-btn');
   assert.ok(top.querySelector(`use[href="#tk-i-${HOTLINK_ICON_DEFAULTS.top}"]`), 'top falls back to its default icon');
-  assert.equal(custom.querySelector('svg'), null, 'an unknown id gets no icon');
+  assert.ok(custom.querySelector('use[href="#tk-i-bookmarks"]'), 'an unknown id with no suggestive URL gets the default hotlink icon');
+});
+
+test('Toolbar: custom hotlinks follow Icon / Text / Both', async () => {
+  const dom = toolbarDom();
+  const { Config } = await import('../src/core/config.js');
+  const { Toolbar } = await import('../src/ui/toolbar.js');
+
+  Config.global.hotlinks = [
+    { id: 'custom_1', url: 'https://www.tcdb.com/YourTransactions.cfm', text: 'Transactions', tooltip: 'My Transactions', enabled: true, placement: 1 },
+    { id: 'custom_2', url: 'https://www.tcdb.com/TradeMatching.cfm', text: 'Matching Report', enabled: true, placement: 2 },
+    { id: 'custom_3', url: 'https://www.tcdb.com/Messages.cfm', text: 'Messages', enabled: true, placement: 3, icon: 'star' }
+  ];
+  const buttons = () => Array.from(dom.window.document.querySelectorAll('.tk-hotlink-btn'));
+  const iconOf = (btn) => btn.querySelector('use')?.getAttribute('href');
+
+  Config.global.toolbarButtonDisplay = 'icon';
+  Toolbar.renderCenterContext();
+  assert.deepEqual(buttons().map(iconOf), ['#tk-i-transactions', '#tk-i-compare', '#tk-i-star']);
+  buttons().forEach((btn) => assert.equal(btn.querySelector('span'), null, 'icon mode shows no text'));
+  assert.deepEqual(buttons().map((b) => b.getAttribute('aria-label')), ['My Transactions', 'Matching Report', 'Messages']);
+
+  Config.global.toolbarButtonDisplay = 'text';
+  Toolbar.renderCenterContext();
+  buttons().forEach((btn) => assert.equal(btn.querySelector('svg'), null, 'text mode shows no icon'));
+  assert.deepEqual(buttons().map((b) => b.textContent), ['Transactions', 'Matching Report', 'Messages']);
+
+  Config.global.toolbarButtonDisplay = 'both';
+  Toolbar.renderCenterContext();
+  buttons().forEach((btn) => {
+    assert.ok(btn.querySelector('svg'));
+    assert.ok(btn.querySelector('span'));
+  });
+});
+
+test('Toolbar: a stored icon name that does not exist falls back instead of rendering nothing', async () => {
+  const dom = toolbarDom();
+  const { Config } = await import('../src/core/config.js');
+  const { Toolbar } = await import('../src/ui/toolbar.js');
+
+  Config.global.toolbarButtonDisplay = 'icon';
+  Config.global.hotlinks = [{ id: 'custom_1', url: '/Messages.cfm', text: 'Messages', enabled: true, icon: 'nope' }];
+  Toolbar.renderCenterContext();
+  const btn = dom.window.document.querySelector('.tk-hotlink-btn');
+  assert.ok(btn.querySelector('use[href="#tk-i-mail"]'));
+  Config.global.toolbarButtonDisplay = 'both';
 });
 
 test('Toolbar: icon-only hotlinks carry an accessible name', async () => {

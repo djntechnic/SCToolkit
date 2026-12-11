@@ -649,6 +649,13 @@ export const SETTINGS_CSS = `
 .tk-badge-expanded .tk-badge-expand .tk-icon { transform: rotate(180deg); }
 .tk-badge-details { display: grid; grid-template-columns: 1fr 1fr; gap: var(--tk-space-2) var(--tk-space-3); padding: var(--tk-space-2) var(--tk-space-3) var(--tk-space-3) calc(var(--tk-hit-min) + var(--tk-space-3)); background: var(--tk-bg-base); }
 .tk-mini-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tk-icon-field { grid-column: 1 / -1; }
+.tk-icon-picker { display: flex; flex-wrap: wrap; gap: var(--tk-space-1); }
+.tk-icon-choice { display: inline-flex; align-items: center; justify-content: center; width: var(--tk-control-h); height: var(--tk-control-h); padding: 0; border: 1px solid var(--tk-border); border-radius: var(--tk-radius-sm); background: var(--tk-bg-elevated); color: var(--tk-text-muted); cursor: pointer; }
+.tk-icon-choice:hover { background: var(--tk-bg-hover); color: var(--tk-text); }
+.tk-icon-choice.tk-icon-choice-on { border-color: var(--tk-accent); color: var(--tk-accent-text, var(--tk-accent)); background: color-mix(in srgb, var(--tk-accent) var(--tk-tint), transparent); }
+.tk-icon-choice:focus-visible { outline: 2px solid var(--tk-accent); outline-offset: 1px; }
+.tk-icon-choice .tk-icon { width: 16px; height: 16px; }
 .tk-mini-label { font-size: var(--tk-text-xs); font-weight: 600; color: var(--tk-text-muted); }
 .tk-badge-add { align-self: flex-start; margin: var(--tk-space-2) var(--tk-space-3); }
 .tk-feedback-row { display: flex; align-items: center; gap: var(--tk-space-2); padding: var(--tk-space-2) var(--tk-space-3); border-bottom: 1px solid var(--tk-border-subtle); }
