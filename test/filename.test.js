@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import {
   buildExportFilename,
   buildPrintCollectionFilename,
+  buildSettingsExportFilename,
   compactSegment,
+  formatDateYYYYMMDD,
   sanitizeSegment,
   underscoreSegment
 } from '../src/data/filename.js';
@@ -100,6 +102,22 @@ test('buildPrintCollectionFilename: builds filename matching legacy TCDBPrintPDF
   assert.equal(
     buildPrintCollectionFilename({ includePrice: true, part: 2, date: d }),
     '20260806_TCDBCollectionPage2WithPrice.csv'
+  );
+});
+
+test('formatDateYYYYMMDD: zero-pads single-digit month and day', () => {
+  assert.equal(formatDateYYYYMMDD(new Date(2026, 0, 5)), '20260105');
+  assert.equal(formatDateYYYYMMDD(new Date(2026, 11, 13)), '20261213');
+});
+
+test('buildSettingsExportFilename: uses sctoolkit-settings-YYYYMMDD.xml', () => {
+  assert.equal(
+    buildSettingsExportFilename(new Date(2026, 0, 5)),
+    'sctoolkit-settings-20260105.xml'
+  );
+  assert.equal(
+    buildSettingsExportFilename(new Date(2026, 11, 13)),
+    'sctoolkit-settings-20261213.xml'
   );
 });
 

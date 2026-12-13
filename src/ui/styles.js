@@ -124,22 +124,29 @@ export const TOOLBAR_CSS = `
 #tk-center-context > :not(.context-label) { flex-shrink: 0; }
 #tk-center-context .context-label { display: block; flex: 0 1 auto; min-width: 6ch; height: auto; font: 700 var(--tk-text-md) var(--tk-font-mono); color: var(--tk-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: var(--tk-control-h); margin: 0; padding: 0 var(--tk-space-1); box-sizing: border-box; }
 
-/* Shared neutral look: hotlinks, pins button, settings trigger. */
+/* Shared neutral look: action buttons, hotlinks, pins button, settings trigger. */
+#tk-actions .sctk-btn, #tk-actions .sctk-btn:visited,
 #tk-center-context > .tk-hotlink-btn, #tk-center-context > .tk-hotlink-btn:visited,
 #tk-pinned .tk-dropbtn,
 #tk-settings-trigger { display: inline-flex; align-items: center; justify-content: center; gap: var(--tk-space-1); margin: 0; box-sizing: border-box; flex-shrink: 0; cursor: pointer; user-select: none; line-height: 1; white-space: nowrap; text-decoration: none !important; font-family: var(--tk-font-mono); font-weight: 700; letter-spacing: 0.02em; background: var(--tk-bg-elevated); color: var(--tk-text); border: 1px solid var(--tk-border-subtle); }
+#tk-actions .sctk-btn .tk-icon,
 #tk-center-context > .tk-hotlink-btn .tk-icon,
 #tk-pinned .tk-dropbtn .tk-icon,
 #tk-settings-trigger .tk-icon { color: var(--tk-text-muted); }
+#tk-actions .sctk-btn:hover:not(:disabled), #tk-actions .sctk-btn:hover:not(:disabled):visited, #tk-actions .sctk-btn:focus-visible,
 #tk-center-context > .tk-hotlink-btn:hover, #tk-center-context > .tk-hotlink-btn:focus-visible,
 #tk-pinned .tk-dropbtn:hover, #tk-pinned .tk-dropbtn:focus-visible,
 #tk-settings-trigger:hover, #tk-settings-trigger:focus-visible { background: var(--tk-bg-hover); border-color: var(--tk-accent); color: var(--tk-text); }
+#tk-actions .sctk-btn.sctk-btn-danger { border-color: var(--tk-red); color: var(--tk-red); }
+#tk-actions .sctk-btn.sctk-btn-danger:hover:not(:disabled), #tk-actions .sctk-btn.sctk-btn-danger:focus-visible { background: var(--tk-red); border-color: var(--tk-red); color: #ffffff; }
+#tk-actions .sctk-btn:disabled { background: var(--tk-bg-base); border-color: var(--tk-border); color: var(--tk-text-muted); cursor: not-allowed; opacity: 0.7; }
 
 /* Size: toolbar controls only. Pin menus and set-link badges keep 20 px. */
-#tk-center-context > :is(.sctk-badge, .tk-hotlink-btn), #tk-pinned .tk-dropbtn, #tk-settings-trigger { height: var(--tk-control-h); min-width: var(--tk-control-h); padding: 0 var(--tk-space-2); font-size: var(--tk-text-sm); border-radius: var(--tk-radius-md); }
+#tk-actions .sctk-btn, #tk-center-context > :is(.sctk-badge, .tk-hotlink-btn), #tk-pinned .tk-dropbtn, #tk-settings-trigger { height: var(--tk-control-h); min-width: var(--tk-control-h); padding: 0 var(--tk-space-2); font-size: var(--tk-text-sm); border-radius: var(--tk-radius-md); }
 
 /* Icons: 16 px at 1.75 stroke on toolbar controls only. Dropdown menus also sit
    inside #sctk-toolbar, so a plain "#sctk-toolbar .tk-icon" would resize them. */
+#tk-actions .sctk-btn .tk-icon,
 #tk-center-context > :is(.sctk-badge, .tk-hotlink-btn) .tk-icon,
 #tk-pinned .tk-dropbtn .tk-icon,
 #tk-status .tk-icon,
