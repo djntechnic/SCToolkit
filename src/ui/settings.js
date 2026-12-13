@@ -25,6 +25,7 @@ import { ModuleRegistry, resolveModules } from "../core/registry.js";
 import { Routes } from "../core/routes.js";
 import { BLOCK_TS_KEY, getValue } from "../core/storage.js";
 import { getAppVersion } from "../core/version.js";
+import { buildSettingsExportFilename } from "../data/filename.js";
 import { reinjectSetActions } from "../modules/setListEnhancer.js";
 import * as cache from "../net/cache.js";
 import { BADGES } from "./badges.js";
@@ -2291,7 +2292,7 @@ export const SettingsUI = {
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `sctoolkit-settings-v${Config.schemaVersion || DEFAULT_CONFIG.schemaVersion}.xml`;
+        a.download = buildSettingsExportFilename();
         a.click();
         URL.revokeObjectURL(url);
         showToast({ variant: "success", message: "Settings exported to XML." });

@@ -580,3 +580,13 @@ test('Toolbar.applyDisplayMode mirrors the setting onto the bar', async () => {
   Toolbar.applyDisplayMode();
   assert.equal(bar.dataset.display, 'both');
 });
+
+test('TOOLBAR_CSS styles #tk-actions .sctk-btn consistently with toolbar controls while preserving danger state', async () => {
+  const { TOOLBAR_CSS } = await import('../src/ui/styles.js');
+
+  assert.match(TOOLBAR_CSS, /#tk-actions \.sctk-btn[\s\S]*?font-family:\s*var\(--tk-font-mono\)/);
+  assert.match(TOOLBAR_CSS, /#tk-actions \.sctk-btn[\s\S]*?border:\s*1px solid var\(--tk-border-subtle\)/);
+  assert.match(TOOLBAR_CSS, /#tk-actions \.sctk-btn[^}]*height:\s*var\(--tk-control-h\)[^}]*border-radius:\s*var\(--tk-radius-md\)/);
+  assert.match(TOOLBAR_CSS, /#tk-actions \.sctk-btn\.sctk-btn-danger\s*\{[^}]*border-color:\s*var\(--tk-red\)[^}]*color:\s*var\(--tk-red\)/);
+  assert.match(TOOLBAR_CSS, /#tk-actions \.sctk-btn:disabled\s*\{/);
+});
