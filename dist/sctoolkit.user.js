@@ -451,7 +451,7 @@
     hierarchyMaxDelayMs: 15e3
   };
   var DEFAULT_CONFIG = {
-    schemaVersion: 5,
+    schemaVersion: 6,
     modules: {
       inputOptimization: { enabled: true, urlMatch: [], actions: {} },
       checklistEnhancer: {
@@ -467,7 +467,10 @@
           { pattern: "/collectionaddmultiples", exclude: false },
           { pattern: "/inserts\\.cfm", exclude: false },
           { pattern: "/viewall\\.cfm", exclude: false },
-          { pattern: "/viewallc\\.cfm", exclude: false }
+          { pattern: "/viewallc\\.cfm", exclude: false },
+          { pattern: "/viewcollection\\.cfm", exclude: false },
+          { pattern: "/collectionbrowse", exclude: false },
+          { pattern: "/viewcollectionpwantlist\\.cfm", exclude: false }
         ],
         actions: {
           realtimeFilter: true
@@ -782,6 +785,14 @@
     }
     return config;
   }
+  function migrateToV6(config) {
+    const rules = config?.modules?.checklistEnhancer?.urlMatch;
+    if (!Array.isArray(rules)) return config;
+    for (const pattern of ["/viewcollection\\.cfm", "/collectionbrowse", "/viewcollectionpwantlist\\.cfm"]) {
+      if (!rules.some((r) => r?.pattern === pattern)) rules.push({ pattern, exclude: false });
+    }
+    return config;
+  }
   var SettingsStore = {
     STORAGE_KEY: "tk_config_v1",
     cloneDefaults: () => JSON.parse(JSON.stringify(DEFAULT_CONFIG)),
@@ -821,6 +832,7 @@
         const merged = SettingsStore.mergeWithDefaults(stored);
         if (version < 4) migrateToV4(merged.global);
         if (version < 5) migrateToV5(merged);
+        if (version < 6) migrateToV6(merged);
         return merged;
       }
       Log(
@@ -1164,9 +1176,10 @@
     return cache.inputs;
   }
   function initInputOptimization() {
+    const root = document.getElementById("main-content-area") || document.body;
     recordContract(
       "inputOptimization",
-      `${getValidInputs().length} eligible input(s)`,
+      `${root ? root.querySelectorAll(INPUT_SELECTOR).length : 0} text input(s)`,
       true
     );
     document.addEventListener("keydown", (e) => {
@@ -1203,6 +1216,11 @@
 
   // src/ui/icons.js
   var ICONS = {
+    help: {
+      size: 12,
+      strokeWidth: 2,
+      body: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>'
+    },
     list: {
       size: 12,
       strokeWidth: 2,
@@ -1484,6 +1502,89 @@
     return `<svg class="tk-icon tk-icon-${name}" width="${def.size}" height="${def.size}" aria-hidden="true"><use href="#${symbolId(name)}"/></svg>`;
   }
 
+  // src/ui/helpTip.js
+  var GAP = 6;
+  var EDGE = 8;
+  var LEAVE_DELAY_MS = 200;
+  function helpTipMarkup({ id, label, body }) {
+    return `<button type="button" id="${id}" class="tk-help-btn" aria-label="${label}" aria-expanded="false" popovertarget="${id}-tip" popovertargetaction="show">${icon("help")}</button>
+    <div id="${id}-tip" class="tk-help-tip" role="tooltip" popover="auto">${body}</div>`;
+  }
+  function initHelpTip(root, id) {
+    const button = root.querySelector(`#${id}`);
+    const tip = root.querySelector(`#${id}-tip`);
+    if (!button || !tip) return;
+    const doc = root.ownerDocument;
+    const win = doc.defaultView || window;
+    const native = typeof tip.showPopover === "function";
+    if (!native) tip.hidden = true;
+    let open = false;
+    let pinned = false;
+    let timer = null;
+    const place2 = () => {
+      const anchor = button.getBoundingClientRect();
+      const box = tip.getBoundingClientRect();
+      const viewportW = doc.documentElement.clientWidth || win.innerWidth;
+      const left = Math.max(EDGE, Math.min(anchor.left, viewportW - box.width - EDGE));
+      const below = anchor.bottom + GAP;
+      const above = anchor.top - GAP - box.height;
+      const top = below + box.height > win.innerHeight - EDGE && above >= EDGE ? above : below;
+      Object.assign(tip.style, { inset: "auto", margin: "0", left: `${left}px`, top: `${top}px` });
+    };
+    const onScroll = (e) => {
+      if (e.target !== tip) hide2();
+    };
+    const onKeydown = (e) => {
+      if (e.key === "Escape") hide2();
+    };
+    const setOpen = (next) => {
+      if (open === next) return;
+      open = next;
+      if (!next) pinned = false;
+      button.setAttribute("aria-expanded", String(next));
+      const method = next ? "addEventListener" : "removeEventListener";
+      win[method]("scroll", onScroll, { capture: true, passive: true });
+      doc[method]("keydown", onKeydown);
+      if (next) place2();
+    };
+    function show2() {
+      clearTimeout(timer);
+      if (open) return;
+      if (native) tip.showPopover();
+      else tip.hidden = false;
+      setOpen(true);
+    }
+    function hide2() {
+      clearTimeout(timer);
+      if (!open) return;
+      if (native) tip.hidePopover();
+      else tip.hidden = true;
+      setOpen(false);
+    }
+    const hideSoon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!pinned) hide2();
+      }, LEAVE_DELAY_MS);
+    };
+    const byMouse = (fn) => (e) => {
+      if (e.pointerType !== "touch") fn();
+    };
+    [button, tip].forEach((el3) => {
+      el3.addEventListener("pointerenter", byMouse(show2));
+      el3.addEventListener("pointerleave", byMouse(hideSoon));
+    });
+    button.addEventListener("focus", show2);
+    button.addEventListener("blur", () => {
+      if (!pinned) hideSoon();
+    });
+    button.addEventListener("click", () => {
+      show2();
+      pinned = true;
+    });
+    tip.addEventListener("toggle", (e) => setOpen(e.newState === "open"));
+  }
+
   // src/core/sid.js
   function extractSid(url) {
     if (!url) return null;
@@ -1593,8 +1694,13 @@
     checklist: {
       scopes: ["#main-content-area", "#content"],
       dataRows: 'a[href*="ViewCard" i], a[href*="Checklist" i], a[href*="ViewSet" i], a[href*="/sid/" i], a[href*="ViewAll" i], a[href*="ViewAllC" i], a[href*="Person" i], a[href*="Team" i], input, select',
-      itemElements: "table tr, ul > li, ol > li",
-      chrome: ".col-md-3, .col-md-4, nav, .breadcrumb, .navbar, #topnav, #sctk-toolbar, .menu-linksV, .list-unstyled, .set-wrapper, .set-dropdown, #setDropdown, #setList, .offcanvas, .dropdown-menu, .dropdown, .modal, .btn-group"
+      // Elements that can be a listing. The rows decide whether one is.
+      listings: "table, ul, ol",
+      // A lone row still counts as a listing when it links to a card or a set.
+      itemLinks: 'a[href*="ViewCard" i], a[href*="Checklist" i], a[href*="ViewSet" i], a[href*="/sid/" i]',
+      // Content that belongs to the row above it: expanded copies, variations.
+      detailRows: '[id^="hideDiv"], .collapse',
+      chrome: ".col-md-3, .col-md-4, nav, .breadcrumb, .navbar, #topnav, #sctk-toolbar, .menu-linksV, .list-unstyled, .set-wrapper, .set-dropdown, #setDropdown, #setList, .offcanvas, .dropdown-menu, .dropdown, .modal, .btn-group, .nav, .pagination, #collapseSets"
     },
     setDropdown: {
       wrapper: "#setWrapper",
@@ -3595,16 +3701,33 @@
 
 
 /* Filter Bar CSS */
-#tk-checklist-filter-wrap { margin: 8px 0; display: flex; align-items: center; gap: 6px; background: var(--tk-bg-elevated); border: 1px solid var(--tk-border-strong); border-left: 3px solid var(--tk-accent); padding: 6px 10px; border-radius: 4px; font-family: var(--tk-font-ui); color: var(--tk-text); font-size: 11.5px; }
-#tk-checklist-filter-wrap strong { font-family: var(--tk-font-mono); font-size: 9.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--tk-accent); font-weight: 700; flex-shrink: 0; }
-#tk-checklist-filter-container { position: relative; display: inline-flex; align-items: center; }
-#tk-checklist-filter { padding: 3px 22px 3px 6px; border: 1px solid var(--tk-border-strong); background: var(--tk-bg-elevated); color: var(--tk-text); border-radius: 3px; font-size: 11.5px; width: 320px; font-family: var(--tk-font-ui); box-sizing: border-box; }
-#tk-checklist-filter-clear { position: absolute; right: 4px; background: transparent; border: none; color: var(--tk-text-muted); padding: 2px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; border-radius: 2px; height: 16px; width: 16px; margin: 0; }
-#tk-checklist-filter-clear:hover { color: var(--tk-red); background: var(--tk-bg-hover); }
-#tk-checklist-filter-select-all { height: 22px; padding: 1px 8px 0 8px; font-size: 10.5px; flex-shrink: 0; }
-#tk-checklist-filter-copy-friendly, #tk-checklist-filter-copy-tsv { height: 22px; width: 22px; padding: 0; flex-shrink: 0; }
-#tk-filter-count { font-family: var(--tk-font-mono); font-size: 10px; color: var(--tk-text-muted); white-space: nowrap; flex-shrink: 0; }
-#tk-checklist-filter:focus-visible { outline: 2px solid var(--tk-accent); outline-offset: 1px; border-color: var(--tk-accent); }
+#tk-checklist-filter-wrap { margin: var(--tk-space-2) 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--tk-space-2); background: var(--tk-bg-elevated); border: 1px solid var(--tk-border); padding: var(--tk-space-2) var(--tk-space-3); border-radius: var(--tk-radius-md); font-family: var(--tk-font-ui); font-size: var(--tk-text-sm); line-height: 1.3; color: var(--tk-text); text-align: left; box-sizing: border-box; }
+#tk-checklist-filter-wrap .tk-icon { width: var(--tk-icon-toolbar); height: var(--tk-icon-toolbar); --tk-icon-stroke: var(--tk-icon-stroke-toolbar); }
+#tk-checklist-filter-wrap strong { font-weight: 600; flex-shrink: 0; }
+#tk-filter-help { margin-left: calc(-1 * var(--tk-space-1)); }
+#tk-checklist-filter-container { position: relative; display: inline-flex; align-items: center; flex: 1 1 160px; max-width: 360px; min-width: 0; }
+#tk-checklist-filter { width: 100%; height: var(--tk-control-h); margin: 0; padding: 0 28px 0 var(--tk-space-2); border: 1px solid var(--tk-border-strong); background: var(--tk-bg-base); color: var(--tk-text); border-radius: var(--tk-radius-sm); font-family: var(--tk-font-ui); font-size: var(--tk-text-md); box-sizing: border-box; }
+#tk-checklist-filter::placeholder { color: var(--tk-text-muted); opacity: 1; }
+#tk-checklist-filter-clear { position: absolute; right: 2px; width: var(--tk-hit-min); height: var(--tk-hit-min); margin: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: transparent; border: none; border-radius: var(--tk-radius-sm); color: var(--tk-text-muted); cursor: pointer; }
+#tk-checklist-filter-clear:hover { color: var(--tk-text); background: var(--tk-bg-hover); }
+#tk-checklist-filter-wrap .sctk-btn { height: var(--tk-control-h); min-width: var(--tk-control-h); margin: 0; padding: 0 var(--tk-space-2); border-color: var(--tk-border-subtle); border-radius: var(--tk-radius-md); font-size: var(--tk-text-sm); flex-shrink: 0; }
+#tk-checklist-filter-wrap .sctk-btn:hover:not(:disabled) { border-color: var(--tk-accent); color: var(--tk-text); }
+#tk-checklist-filter-wrap .sctk-btn .tk-icon { color: var(--tk-text-muted); }
+#tk-checklist-filter-wrap .sctk-btn:hover .tk-icon { color: var(--tk-text); }
+#tk-checklist-filter-copy-friendly, #tk-checklist-filter-copy-tsv { width: var(--tk-control-h); padding: 0 !important; }
+#tk-filter-count { font-size: var(--tk-text-sm); font-variant-numeric: tabular-nums; color: var(--tk-text-muted); white-space: nowrap; flex-shrink: 0; margin-right: auto; }
+#tk-checklist-filter-wrap :is(input, button):focus-visible { outline: 2px solid var(--tk-accent); outline-offset: 1px; }
+
+/* Help tip (helpTip.js) */
+.tk-help-btn { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: var(--tk-hit-min); height: var(--tk-hit-min); margin: 0; padding: 0; background: transparent; border: none; border-radius: var(--tk-radius-sm); color: var(--tk-text-muted); cursor: pointer; }
+.tk-help-btn:hover, .tk-help-btn[aria-expanded="true"] { color: var(--tk-text); background: var(--tk-bg-hover); }
+.tk-help-tip { position: fixed; z-index: var(--tk-z-top); box-sizing: border-box; width: max-content; max-width: min(420px, calc(100vw - 16px)); padding: var(--tk-space-3); border: 1px solid var(--tk-border); border-radius: var(--tk-radius-md); background: var(--tk-bg-elevated); color: var(--tk-text); box-shadow: var(--tk-shadow-elevated); font: 400 var(--tk-text-sm)/1.4 var(--tk-font-ui); text-align: left; }
+.tk-help-tip[hidden] { display: none; }
+.tk-help-tip p { margin: 0 0 var(--tk-space-2); }
+.tk-help-tip p:last-child { margin: var(--tk-space-2) 0 0; color: var(--tk-text-muted); }
+.tk-help-tip ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--tk-space-1); }
+.tk-help-tip li { display: grid; grid-template-columns: 96px 1fr; gap: var(--tk-space-2); margin: 0; }
+.tk-help-tip code { font: 500 var(--tk-text-sm)/1.4 var(--tk-font-mono); color: var(--tk-accent-text); background: none; padding: 0; }
 
 /* Responsive Breakpoints */
 @media (max-width: 900px) {
@@ -3615,7 +3738,6 @@
 @media (max-width: 650px) {
     #tk-center-context .context-label { display: none; }
     #tk-center-context { justify-content: flex-start; }
-    #tk-checklist-filter { width: 160px; }
 }
 
 /* Command palette */
@@ -4170,8 +4292,8 @@ button.tk-add-btn {
     "#tk-pinned .tk-dropbtn",
     "#tk-settings-trigger"
   ].join(", ");
-  var GAP = 6;
-  var EDGE = 4;
+  var GAP2 = 6;
+  var EDGE2 = 4;
   var attachedRoots = /* @__PURE__ */ new WeakSet();
   var current = null;
   function tooltipElement() {
@@ -4203,11 +4325,11 @@ button.tk-add-btn {
     const viewportW = document.documentElement.clientWidth || window.innerWidth || 0;
     const viewportH = window.innerHeight || 0;
     let left = anchor.left + anchor.width / 2 - tip.width / 2;
-    left = Math.max(EDGE, Math.min(left, viewportW - tip.width - EDGE));
-    let top = anchor.bottom + GAP;
-    if (viewportH && top + tip.height > viewportH - EDGE) top = anchor.top - GAP - tip.height;
+    left = Math.max(EDGE2, Math.min(left, viewportW - tip.width - EDGE2));
+    let top = anchor.bottom + GAP2;
+    if (viewportH && top + tip.height > viewportH - EDGE2) top = anchor.top - GAP2 - tip.height;
     el3.style.left = `${Math.round(left)}px`;
-    el3.style.top = `${Math.round(Math.max(EDGE, top))}px`;
+    el3.style.top = `${Math.round(Math.max(EDGE2, top))}px`;
   }
   function show(root, target) {
     if (!isIconMode(root)) {
@@ -4429,13 +4551,24 @@ button.tk-add-btn {
      * @param {HTMLElement} bar
      */
     observeHeight: (bar) => {
-      const publish = () => {
-        const height = Math.ceil(bar.getBoundingClientRect().height);
-        if (height > 0) document.documentElement.style.setProperty("--tk-toolbar-height", `${height}px`);
+      let published = 0;
+      const publish = (measured) => {
+        const height = Math.ceil(measured);
+        if (height <= 0 || height === published) return;
+        published = height;
+        document.documentElement.style.setProperty("--tk-toolbar-height", `${height}px`);
       };
-      publish();
-      if (typeof ResizeObserver === "function") new ResizeObserver(publish).observe(bar);
-      else window.addEventListener("resize", publish, { passive: true });
+      const measure = () => publish(bar.getBoundingClientRect().height);
+      if (typeof ResizeObserver === "function") {
+        new ResizeObserver(([entry]) => {
+          const box = entry?.borderBoxSize?.[0];
+          if (box) publish(box.blockSize);
+          else measure();
+        }).observe(bar);
+        return;
+      }
+      measure();
+      window.addEventListener("resize", measure, { passive: true });
     },
     /**
      * @param {string} id
@@ -5596,94 +5729,206 @@ button.tk-add-btn {
       return "Filter sets by name, year, or category...";
     }
     if (Routes.isChecklist() || Routes.isViewSet()) {
-      return "Filter cards by #, player, team, note, or serial #...";
+      return "Filter cards by #, player, or team...";
     }
-    if (Routes.isCollection() || Routes.isForSaleTrade() || Routes.isWantlist()) {
-      return "Filter collection by player, set, card #, or status...";
+    if (Routes.isCollection() || Routes.isForSaleTrade() || Routes.isWantlist() || Routes.isAddMultiples()) {
+      return "Filter cards by #, player, or team...";
     }
     if (Routes.isPlayerPage() || Routes.isPlayerCollection()) {
-      return "Filter cards by set, year, card #, or attribute...";
+      return "Filter cards by #, set, or year...";
     }
     return "Filter items by name, number, or keyword...";
   }
   var FILTER_SCOPES = SELECTOR_REGISTRY.checklist.scopes;
-  var DATA_ROW_SELECTOR = SELECTOR_REGISTRY.checklist.dataRows;
-  var ITEM_ELEMENT_SELECTOR = SELECTOR_REGISTRY.checklist.itemElements;
+  var {
+    dataRows: DATA_ROW_SELECTOR,
+    listings: LISTING_SELECTOR,
+    itemLinks: ITEM_LINK_SELECTOR,
+    detailRows: DETAIL_SELECTOR,
+    // Navigation, pickers and sidebars: never a listing, never searchable text.
+    chrome: CHROME_SELECTOR
+  } = SELECTOR_REGISTRY.checklist;
   var HIDDEN_CLASS = "tk-hidden";
-  var SIDEBAR_CHROME_SELECTOR = SELECTOR_REGISTRY.checklist.chrome;
-  function isActionLink2(a) {
-    const href = a?.href || "";
-    return href.includes("CollectionAdd") || href.includes("CollectionEdit") || href.includes("CollectionWant") || href.includes("CollectionStatus") || href.includes("CollectionMove") || href.includes("CollectionRemove") || href.includes("SalesLinks") || href.includes("MODE=") || href.includes("Team.cfm") || href.includes("Person.cfm");
+  var WRAP_ID = "tk-checklist-filter-wrap";
+  var HELP_ID = "tk-filter-help";
+  var LISTING_PART_SELECTOR = `${LISTING_SELECTOR}, tr, li`;
+  var CARD_LINK_SELECTOR = 'a[href*="ViewCard.cfm"], a[href*="/cid/"], a[href*="CollectionCard.cfm"]';
+  var ACTION_LINK = /Collection(Add|Edit|Want|Status|Move|Remove)|SalesLinks|MODE=|(Team|Person)\.cfm/;
+  var NON_TEXT_TAGS = /* @__PURE__ */ new Set(["SCRIPT", "STYLE", "SELECT", "BUTTON", "TEXTAREA", "TEMPLATE"]);
+  var INLINE_TAGS = /* @__PURE__ */ new Set(["A", "B", "I", "EM", "STRONG", "SPAN", "SMALL", "SUP", "SUB", "FONT", "U"]);
+  var FILTER_HELP = `
+  <p>Shows rows that match <strong>every</strong> word. Case and accents are ignored.</p>
+  <ul>
+    <li><code>trout</code><span>Text anywhere in the card name, team, set or notes</span></li>
+    <li><code>20</code><span>Card number 20, or 20 as a whole number in the name, team or set</span></li>
+    <li><code>#20</code><span>Card number 20 only</span></li>
+    <li><code>#PP</code><span>Card numbers with that prefix, such as PP-7</span></li>
+    <li><code>"mike trout"</code><span>Exact phrase</span></li>
+    <li><code>trout angels</code><span>Both words, in any order</span></li>
+    <li><code>20, royals</code><span>Either one. Use , ; or | for OR</span></li>
+    <li><code>1 2 3</code><span>Any of these numbers, when there are only numbers</span></li>
+  </ul>
+  <p>Press Escape in the box to clear the filter.</p>`;
+  function fold(text) {
+    return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
   }
-  function extractCardNo(el3) {
-    if (!el3) return "";
-    const cardLinks = Array.from(
-      el3.querySelectorAll('a[href*="ViewCard.cfm"], a[href*="/cid/"], a[href*="CollectionCard.cfm"]')
-    ).filter(
-      (a) => !a.querySelector("img") && !a.querySelector("i") && a.textContent.trim().length > 0 && !isActionLink2(a)
-    );
-    if (cardLinks.length > 0) {
-      return cardLinks[0].textContent.trim();
-    }
-    const firstTd = el3.querySelector("td");
-    if (firstTd) {
-      const text = firstTd.textContent.trim();
-      if (/^#?[A-Z0-9-]{1,10}$/i.test(text) && !firstTd.querySelector("img")) {
-        return text;
+  var cleanNumber = (cardNo) => (cardNo || "").replace(/^#/, "").trim().toLowerCase();
+  function visibleText(node, skip = null) {
+    let out = "";
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (child.nodeType === 3) {
+        out += child.data;
+      } else if (child.nodeType === 1 && child !== skip && !NON_TEXT_TAGS.has(child.tagName)) {
+        if ((child.className || child.id) && child.matches(CHROME_SELECTOR)) continue;
+        const text = visibleText(child, skip);
+        out += INLINE_TAGS.has(child.tagName) ? text : ` ${text} `;
       }
     }
-    const textContent = el3.textContent.replace(/\s+/g, " ").trim();
-    const match = textContent.match(/\bcard\s*#?\s*([a-z0-9-]+)\b/i) || textContent.match(/#\s*([a-z0-9-]+)\b/i);
-    if (match) {
-      return match[1];
-    }
-    return "";
+    return out;
   }
-  function buildRowIndex(mainContent) {
-    const index = [];
-    const elements = mainContent.querySelectorAll(ITEM_ELEMENT_SELECTOR);
-    elements.forEach((el3) => {
-      if (el3.closest(SIDEBAR_CHROME_SELECTOR)) return;
-      if (el3.parentElement && el3.parentElement.closest(ITEM_ELEMENT_SELECTOR)) return;
-      if (el3.tagName === "TR" && el3.querySelector("th")) return;
-      if (!el3.querySelector(DATA_ROW_SELECTOR)) return;
-      const cardNo = extractCardNo(el3);
-      const cleanCardNo = cardNo ? cardNo.replace(/^#/, "").trim().toLowerCase() : "";
-      index.push({
-        el: el3,
-        haystack: el3.textContent.replace(/\s+/g, " ").toLowerCase(),
-        cardNo,
-        cleanCardNo
-      });
+  function readItem(el3) {
+    const cells = el3.cells ? Array.from(el3.cells) : [el3];
+    const textFrom = (cell, skip) => cells.slice(Math.max(0, cells.indexOf(cell))).map((c) => visibleText(c, skip)).join(" ");
+    const cardLinks = Array.from(el3.querySelectorAll(CARD_LINK_SELECTOR)).filter(
+      (a) => a.textContent.trim() && !a.querySelector("img, i") && !ACTION_LINK.test(a.href) && !a.closest(CHROME_SELECTOR)
+    );
+    const [link] = cardLinks;
+    if (link) {
+      const text2 = link.textContent.trim();
+      const hasOwnName = cardLinks.length > 1 || el3.querySelector('a[href*="Person.cfm"]') !== null;
+      if (/^\S{1,15}$/.test(text2) && (/\d|^nno$/i.test(text2) || hasOwnName)) {
+        return { cardNo: text2, names: textFrom(link.closest("td"), link) };
+      }
+    }
+    const text = link ? textFrom(link.closest("td")) : visibleText(el3);
+    const titled = text.match(/#\s?([^\s,;]+)/);
+    if (titled) return { cardNo: titled[1], names: text.replace(titled[0], " ") };
+    const first = el3.cells?.[0];
+    const firstText = first ? visibleText(first).trim() : "";
+    if (/^(?=.*\d)[A-Z0-9-]{1,10}$/i.test(firstText) && !first.querySelector('img, a[href*="CollectionEdit"]')) {
+      return { cardNo: firstText, names: textFrom(cells[1] || first, first) };
+    }
+    return { cardNo: "", names: text };
+  }
+  function extractCardNo(el3) {
+    return el3 ? readItem(el3).cardNo : "";
+  }
+  var rowsOf = (container) => container.rows ? Array.from(container.rows) : Array.from(container.children).filter((child) => child.tagName === "LI");
+  var outsideChrome = (el3) => !el3.closest(CHROME_SELECTOR);
+  var holds = (row, selector) => Array.from(row.querySelectorAll(selector)).some(outsideChrome);
+  function isDetailRow(row) {
+    if (row.tagName !== "TR") return row.matches(DETAIL_SELECTOR);
+    if (row.cells.length !== 1) return false;
+    const [cell] = row.cells;
+    return cell.querySelector(DETAIL_SELECTOR) !== null || cell.textContent.trim() === "" && !cell.querySelector("img, input, select");
+  }
+  function isDataRow(row) {
+    return !Array.from(row.cells || []).some((cell) => cell.tagName === "TH") && !isDetailRow(row) && holds(row, DATA_ROW_SELECTOR) && // A row wrapping another table is page layout.
+    !(row.cells && holds(row, "table"));
+  }
+  function findListings(scope) {
+    const found = [];
+    let fallback = null;
+    scope.querySelectorAll(LISTING_SELECTOR).forEach((container) => {
+      if (!outsideChrome(container)) return;
+      if (found.length > 0 && found[found.length - 1].container.contains(container)) return;
+      const all = rowsOf(container);
+      const rows = all.filter(isDataRow);
+      const single = rows.length === 1 && holds(rows[0], ITEM_LINK_SELECTOR) && !rows[0].querySelector("h1, h2, h3");
+      if (rows.length > 1 || single) {
+        found.push({ container, rows });
+        return;
+      }
+      if (container.rows && all.length > 1 && !container.querySelector("table")) {
+        const plain = all.filter((row) => !row.querySelector("th") && row.textContent.trim() !== "");
+        if (plain.length > (fallback?.rows.length || 0)) fallback = { container, rows: plain };
+      }
     });
-    return index;
+    return found.length > 0 || !fallback ? found : [fallback];
+  }
+  function detailsOf(row) {
+    const details = [];
+    let next = row.nextElementSibling;
+    while (next && (next.tagName === row.tagName || next.matches(DETAIL_SELECTOR)) && isDetailRow(next)) {
+      details.push(next);
+      next = next.nextElementSibling;
+    }
+    return details;
+  }
+  function indexListings(listings) {
+    return listings.flatMap(
+      ({ rows }) => rows.map((el3) => {
+        const { cardNo, names } = readItem(el3);
+        const details = detailsOf(el3);
+        return {
+          el: el3,
+          details,
+          haystack: fold([el3, ...details].map((part) => visibleText(part)).join(" ")),
+          names: fold(names),
+          cardNo,
+          cleanCardNo: cleanNumber(cardNo)
+        };
+      })
+    );
+  }
+  function parseConditions(term) {
+    const groups = [];
+    let conditions = [];
+    let onlyNumbers = true;
+    const endGroup = () => {
+      const tests = conditions;
+      if (tests.length > 0) {
+        groups.push(onlyNumbers ? (row) => tests.some((test) => test(row)) : (row) => tests.every((test) => test(row)));
+      }
+      conditions = [];
+      onlyNumbers = true;
+    };
+    for (const [token, phrase] of term.matchAll(/"([^"]*)"?|[,;|]|[^,;|.\s"]+/g)) {
+      if (/^[,;|]$/.test(token)) {
+        endGroup();
+        continue;
+      }
+      if (phrase !== void 0) {
+        const text2 = fold(phrase);
+        if (text2) {
+          conditions.push(({ haystack }) => haystack.includes(text2));
+          onlyNumbers = false;
+        }
+        continue;
+      }
+      const text = fold(token);
+      const number = text.replace(/^#/, "");
+      if (!number) continue;
+      if (!/^(#|\d+[a-z]?$)/.test(text)) onlyNumbers = false;
+      if (text.startsWith("#")) {
+        conditions.push(
+          ({ cleanCardNo, haystack }) => cleanCardNo ? cleanCardNo === number || cleanCardNo.startsWith(`${number}-`) : haystack.includes(text)
+        );
+      } else if (/^\d+$/.test(number)) {
+        const word = new RegExp(`(?<![a-z0-9])${number}(?![a-z0-9])`);
+        conditions.push(
+          ({ cleanCardNo, names, haystack }) => cleanCardNo === number || word.test(names ?? (cleanCardNo ? "" : haystack))
+        );
+      } else {
+        conditions.push(({ haystack }) => haystack.includes(text));
+      }
+    }
+    endGroup();
+    return groups;
   }
   function applyFilter(index, term) {
+    const conditions = parseConditions(term || "");
     let visible = 0;
-    const updates = [];
-    const rawTerm = (term || "").trim().toLowerCase();
-    const conditions = rawTerm ? rawTerm.split(/[,;|\s.]+/).filter(Boolean) : [];
-    index.forEach(({ el: el3, haystack, cardNo, cleanCardNo }) => {
-      const rowCleanCardNo = cleanCardNo !== void 0 ? cleanCardNo : cardNo ? cardNo.replace(/^#/, "").trim().toLowerCase() : extractCardNo(el3)?.replace(/^#/, "").trim().toLowerCase() || "";
-      const match = conditions.length === 0 || conditions.some((cond) => {
-        const cleanCond = cond.replace(/^#/, "").trim().toLowerCase();
-        const isNumericCond = /^\d+$/.test(cleanCond);
-        if (isNumericCond) {
-          if (rowCleanCardNo) {
-            return rowCleanCardNo === cleanCond;
-          } else {
-            return haystack.includes(cond);
-          }
-        } else {
-          return haystack.includes(cond);
-        }
-      });
-      updates.push({ el: el3, match });
+    const updates = index.map((row) => {
+      const cleanCardNo = row.cleanCardNo ?? cleanNumber(row.cardNo || extractCardNo(row.el));
+      const match = conditions.length === 0 || conditions.some((test) => test({ ...row, cleanCardNo }));
       if (match) visible++;
+      return { row, match };
     });
     const updateVisibility = () => {
-      updates.forEach(({ el: el3, match }) => {
-        el3.classList.toggle(HIDDEN_CLASS, !match);
+      updates.forEach(({ row, match }) => {
+        row.el.classList.toggle(HIDDEN_CLASS, !match);
+        row.details?.forEach((detail) => detail.classList.toggle(HIDDEN_CLASS, !match));
       });
     };
     if (typeof requestAnimationFrame === "function") {
@@ -5696,38 +5941,86 @@ button.tk-add-btn {
   function findFilterScope(root = document) {
     for (const selector of FILTER_SCOPES) {
       const el3 = root.querySelector(selector);
-      if (el3 && (el3.querySelector("table") || el3.querySelector("ul, ol"))) return el3;
+      if (el3 && el3.querySelector(LISTING_SELECTOR)) return el3;
     }
     return null;
   }
-  function findFilterTarget(mainContent) {
-    const moreDiv = mainContent.querySelector("div.more");
-    if (moreDiv && !moreDiv.closest(SIDEBAR_CHROME_SELECTOR)) return moreDiv;
-    const targets = mainContent.querySelectorAll("table, ul, ol");
-    for (const el3 of targets) {
-      if (el3.closest(SIDEBAR_CHROME_SELECTOR)) continue;
-      return el3;
+  function targetFor(listings, scope) {
+    if (listings.length === 0) return null;
+    let target = listings[0].container;
+    if (listings.length > 1) {
+      while (target.parentElement && target.parentElement !== scope && !listings.slice(1).some(({ container }) => target.parentElement.contains(container))) {
+        target = target.parentElement;
+      }
+      while (target.previousElementSibling?.matches("h1, h2, h3, h4, h5, h6, a[name]")) {
+        target = target.previousElementSibling;
+      }
     }
-    return null;
+    return target;
   }
+  var COPY_FORMATS = [
+    {
+      id: "tk-checklist-filter-copy-friendly",
+      icon: "copy",
+      title: "Copy Formatted Text",
+      toast: "Copied",
+      enabled: () => Config.global.cardFormatterShowCopy !== false,
+      template: () => Config.global.cardFormatterTemplate || "{PlayerName} - {Year} {SetName} {Tags} {PR} #{CardNo}"
+    },
+    {
+      id: "tk-checklist-filter-copy-tsv",
+      icon: "tsv",
+      title: "Copy Tab-Separated Values (TSV)",
+      toast: "Copied TSV for",
+      enabled: () => Config.global.cardFormatterShowTSV !== false,
+      template: () => Config.global.cardFormatterTSVTemplate || "{Year}\\t{SetName}\\t{InsertSetName}\\t{PlayerName}\\t{PlayerTeam}\\t{Tags}\\t{PR}\\t{CardNo}"
+    }
+  ];
+  function copyRows(rows, format, button) {
+    if (rows.length === 0) {
+      showToast({ message: "No matching items to copy.", variant: "warning" });
+      return;
+    }
+    const template = format.template();
+    const lines = rows.map(({ el: el3 }) => {
+      const tokens = CardMetadataExtractor.extractFromRow(el3, document);
+      return tokens ? CardMetadataExtractor.compile(template, tokens) : el3.textContent.replace(/\s+/g, " ").trim();
+    }).filter(Boolean);
+    const clipboard = (document.defaultView || window).navigator?.clipboard;
+    const written = clipboard?.writeText ? clipboard.writeText(lines.join("\n")) : Promise.resolve();
+    written.then(() => {
+      button.innerHTML = icon("check");
+      showToast({ message: `${format.toast} <b>${lines.length}</b> filtered record(s) to clipboard`, variant: "success" });
+      setTimeout(() => {
+        button.innerHTML = icon(format.icon);
+      }, 1200);
+    }).catch((err) => {
+      Log(`Clipboard write failed: ${err.message}`, "error");
+    });
+  }
+  var activeFilter = null;
   function installFilter(mainContent) {
-    if (document.getElementById("tk-checklist-filter-wrap")) return true;
-    const targetElement = findFilterTarget(mainContent);
-    if (!targetElement) return false;
-    const index = buildRowIndex(mainContent);
-    Log(`Checklist filter indexed ${index.length} data item(s).`, "info");
-    recordContract("checklistEnhancer", `indexed ${index.length} data item(s)`, index.length > 0);
-    const hasCheckboxes = index.some(({ el: el3 }) => el3.querySelector('input[type="checkbox"]') !== null);
-    Log(`Checklist filter: hasCheckboxes=${hasCheckboxes}`, "debug");
-    const placeholderText = getFilterPlaceholder();
-    const showCopyFriendly = Config.modules.cardNameFormatter?.enabled !== false && Config.global.cardFormatterShowCopy !== false;
-    const showCopyTSV = Config.modules.cardNameFormatter?.enabled !== false && Config.global.cardFormatterShowTSV !== false;
+    if (document.getElementById(WRAP_ID)) return true;
+    let listings = findListings(mainContent);
+    let target = targetFor(listings, mainContent);
+    if (!target) return false;
+    const itemCount = listings.reduce((sum, { rows }) => sum + rows.length, 0);
+    Log(`Checklist filter indexed ${itemCount} data item(s).`, "info");
+    recordContract("checklistEnhancer", `indexed ${itemCount} data item(s)`, itemCount > 0);
+    const copyEnabled = Config.modules.cardNameFormatter?.enabled !== false;
+    const copyButtons = COPY_FORMATS.map(
+      (format) => `
+    <button type="button" id="${format.id}" class="sctk-btn" title="${format.title}" aria-label="${format.title}" style="display: ${copyEnabled && format.enabled() ? "inline-flex" : "none"};">
+      ${icon(format.icon)}
+    </button>`
+    ).join("");
     const filterWrap = document.createElement("div");
-    filterWrap.id = "tk-checklist-filter-wrap";
+    filterWrap.id = WRAP_ID;
     filterWrap.innerHTML = `
-    <strong>Filter Items:</strong>
+    <strong>Filter Items</strong>
+    ${helpTipMarkup({ id: HELP_ID, label: "Filter Matching Help", body: FILTER_HELP })}
     <div id="tk-checklist-filter-container">
-      <input type="text" id="tk-checklist-filter" placeholder="${placeholderText}"
+      <input type="text" id="tk-checklist-filter" placeholder="${getFilterPlaceholder()}" autocomplete="off"
              title="Type to filter active listing items in real time" aria-label="Filter Items">
       <button type="button" id="tk-checklist-filter-clear" title="Clear Filter" aria-label="Clear Filter" style="display: none;">
         ${icon("x")}
@@ -5736,137 +6029,90 @@ button.tk-add-btn {
     <button type="button" id="tk-checklist-filter-select-all" class="sctk-btn" title="Select all visible matching items" aria-label="Select All Visible Items" style="display: none;">
       Select All
     </button>
-    <span id="tk-filter-count" aria-live="polite"></span>
-    <button type="button" id="tk-checklist-filter-copy-friendly" class="sctk-btn" title="Copy Formatted Text" aria-label="Copy Formatted Text" style="${showCopyFriendly ? "display: inline-flex;" : "display: none;"}">
-      ${icon("copy")}
-    </button>
-    <button type="button" id="tk-checklist-filter-copy-tsv" class="sctk-btn" title="Copy Tab-Separated Values (TSV)" aria-label="Copy Tab-Separated Values (TSV)" style="${showCopyTSV ? "display: inline-flex;" : "display: none;"}">
-      ${icon("tsv")}
-    </button>
+    <span id="tk-filter-count" aria-live="polite"></span>${copyButtons}
   `;
-    targetElement.before(filterWrap);
+    target.before(filterWrap);
+    initHelpTip(filterWrap, HELP_ID);
     const countEl = filterWrap.querySelector("#tk-filter-count");
     const input = filterWrap.querySelector("#tk-checklist-filter");
     const clearBtn = filterWrap.querySelector("#tk-checklist-filter-clear");
     const selectAllBtn = filterWrap.querySelector("#tk-checklist-filter-select-all");
-    const copyFriendlyBtn = filterWrap.querySelector("#tk-checklist-filter-copy-friendly");
-    const copyTsvBtn = filterWrap.querySelector("#tk-checklist-filter-copy-tsv");
-    const updateClearVisibility = () => {
-      if (clearBtn) {
-        clearBtn.style.display = input.value.trim() !== "" ? "inline-flex" : "none";
-      }
+    let index = null;
+    const getIndex = () => {
+      index ??= indexListings(listings);
+      return index;
     };
-    const run = debounce((term) => {
-      const visible = applyFilter(index, term);
-      countEl.textContent = term === "" ? "" : `${visible} of ${index.length}`;
-      if (selectAllBtn) {
-        const showBtn = hasCheckboxes && term !== "" && visible > 0;
-        selectAllBtn.style.display = showBtn ? "inline-flex" : "none";
-      }
-      Log(`Checklist filter: applied term "${term}" (${visible} of ${index.length} visible)`, "debug");
-    }, Config.global.checklistFilterDebounceMs);
+    const visibleRows = () => getIndex().filter(({ el: el3 }) => !el3.classList.contains(HIDDEN_CLASS));
+    const currentTerm = () => input.value.toLowerCase().trim();
+    const apply = (term) => {
+      const rows = getIndex();
+      const visible = applyFilter(rows, term);
+      countEl.textContent = term === "" ? "" : `${visible} of ${rows.length}`;
+      const canSelect = term !== "" && visible > 0 && rows.some(({ el: el3 }) => el3.querySelector('input[type="checkbox"]'));
+      selectAllBtn.style.display = canSelect ? "inline-flex" : "none";
+      Log(`Checklist filter: applied term "${term}" (${visible} of ${rows.length} visible)`, "debug");
+    };
+    const run = debounce(apply, Config.global.checklistFilterDebounceMs);
     const performFilter = () => {
-      const val = input.value.toLowerCase().trim();
-      updateClearVisibility();
-      run(val);
+      clearBtn.style.display = input.value.trim() !== "" ? "inline-flex" : "none";
+      run(currentTerm());
     };
+    input.addEventListener("focus", getIndex, { once: true });
     input.addEventListener("input", performFilter);
     input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") e.preventDefault();
       if (e.key === "Escape" && input.value !== "") {
         e.stopPropagation();
         input.value = "";
         performFilter();
       }
     });
-    if (clearBtn) {
-      clearBtn.addEventListener("click", () => {
-        input.value = "";
-        input.focus();
-        performFilter();
-      });
-    }
-    if (selectAllBtn) {
-      selectAllBtn.addEventListener("click", () => {
-        let count = 0;
-        index.forEach(({ el: el3 }) => {
-          if (!el3.classList.contains(HIDDEN_CLASS)) {
-            const cb = el3.querySelector('input[type="checkbox"]');
-            if (cb && !cb.checked) {
-              cb.click();
-              count++;
-            }
-          }
-        });
-        Log(`Checklist filter: "Select All" clicked, checked ${count} matching item checkbox(es).`, "debug");
-      });
-    }
-    if (copyFriendlyBtn) {
-      copyFriendlyBtn.addEventListener("click", () => {
-        const visibleRows = index.filter(({ el: el3 }) => !el3.classList.contains(HIDDEN_CLASS));
-        if (visibleRows.length === 0) {
-          showToast({ message: "No matching items to copy.", variant: "warning" });
-          return;
+    clearBtn.addEventListener("click", () => {
+      input.value = "";
+      input.focus();
+      performFilter();
+    });
+    selectAllBtn.addEventListener("click", () => {
+      let count = 0;
+      visibleRows().forEach(({ el: el3 }) => {
+        const cb = el3.querySelector('input[type="checkbox"]');
+        if (cb && !cb.checked) {
+          cb.click();
+          count++;
         }
-        const doc = mainContent.ownerDocument || document;
-        const win = doc.defaultView || window;
-        const template = Config.global.cardFormatterTemplate || "{PlayerName} - {Year} {SetName} {Tags} {PR} #{CardNo}";
-        const lines = visibleRows.map(({ el: el3 }) => {
-          const tokens = CardMetadataExtractor.extractFromRow(el3, doc);
-          if (tokens) {
-            return CardMetadataExtractor.compile(template, tokens);
-          }
-          return el3.textContent.replace(/\s+/g, " ").trim();
-        }).filter(Boolean);
-        const fullText = lines.join("\n");
-        const writePromise = win.navigator?.clipboard?.writeText ? win.navigator.clipboard.writeText(fullText) : Promise.resolve();
-        writePromise.then(() => {
-          copyFriendlyBtn.innerHTML = icon("check");
-          showToast({
-            message: `Copied <b>${lines.length}</b> filtered record(s) to clipboard`,
-            variant: "success"
-          });
-          setTimeout(() => {
-            copyFriendlyBtn.innerHTML = icon("copy");
-          }, 1200);
-        }).catch((err) => {
-          Log(`Clipboard write failed: ${err.message}`, "error");
-        });
       });
+      Log(`Checklist filter: "Select All" clicked, checked ${count} matching item checkbox(es).`, "debug");
+    });
+    COPY_FORMATS.forEach((format) => {
+      const button = filterWrap.querySelector(`#${format.id}`);
+      button.addEventListener("click", () => copyRows(visibleRows(), format, button));
+    });
+    if (typeof requestIdleCallback === "function") {
+      requestIdleCallback(() => filterWrap.isConnected && getIndex());
     }
-    if (copyTsvBtn) {
-      copyTsvBtn.addEventListener("click", () => {
-        const visibleRows = index.filter(({ el: el3 }) => !el3.classList.contains(HIDDEN_CLASS));
-        if (visibleRows.length === 0) {
-          showToast({ message: "No matching items to copy.", variant: "warning" });
-          return;
+    activeFilter = {
+      invalidate: () => {
+        index = null;
+      },
+      refresh: () => {
+        listings = findListings(mainContent);
+        index = null;
+        const nextTarget = targetFor(listings, mainContent);
+        if (nextTarget && nextTarget !== target) {
+          target = nextTarget;
+          const hadFocus = document.activeElement === input;
+          target.before(filterWrap);
+          if (hadFocus) input.focus();
         }
-        const doc = mainContent.ownerDocument || document;
-        const win = doc.defaultView || window;
-        const tsvTemplate = Config.global.cardFormatterTSVTemplate || "{Year}\\t{SetName}\\t{InsertSetName}\\t{PlayerName}\\t{PlayerTeam}\\t{Tags}\\t{PR}\\t{CardNo}";
-        const lines = visibleRows.map(({ el: el3 }) => {
-          const tokens = CardMetadataExtractor.extractFromRow(el3, doc);
-          if (tokens) {
-            return CardMetadataExtractor.compile(tsvTemplate, tokens);
-          }
-          return el3.textContent.replace(/\s+/g, " ").trim();
-        }).filter(Boolean);
-        const fullText = lines.join("\n");
-        const writePromise = win.navigator?.clipboard?.writeText ? win.navigator.clipboard.writeText(fullText) : Promise.resolve();
-        writePromise.then(() => {
-          copyTsvBtn.innerHTML = icon("check");
-          showToast({
-            message: `Copied TSV for <b>${lines.length}</b> filtered record(s) to clipboard`,
-            variant: "success"
-          });
-          setTimeout(() => {
-            copyTsvBtn.innerHTML = icon("tsv");
-          }, 1200);
-        }).catch((err) => {
-          Log(`Clipboard write failed: ${err.message}`, "error");
-        });
-      });
-    }
+        if (currentTerm() !== "") apply(currentTerm());
+      }
+    };
     return true;
+  }
+  function isOwnMutation({ target, addedNodes, removedNodes }) {
+    if (target.closest?.(`#${WRAP_ID}`)) return true;
+    const nodes = [...addedNodes, ...removedNodes];
+    return nodes.length > 0 && nodes.every((node) => node.id === WRAP_ID);
   }
   var ActiveObservers = /* @__PURE__ */ new Set();
   function disconnectChecklistEnhancer() {
@@ -5885,23 +6131,25 @@ button.tk-add-btn {
     if (!target) return null;
     let debounceTimer = null;
     const observer = new MutationObserver((mutations) => {
-      const isSelfMutation = mutations.every(
-        (m) => Array.from(m.addedNodes).every(
-          (node) => node.nodeType === 1 && (node.id === "tk-checklist-filter-wrap" || node.querySelector?.("#tk-checklist-filter-wrap") !== null)
+      const outside = mutations.filter((m) => !isOwnMutation(m));
+      if (outside.length === 0) return;
+      activeFilter?.invalidate();
+      const listingChanged = outside.some(
+        (m) => [...m.addedNodes, ...m.removedNodes].some(
+          (node) => node.nodeType === 1 && (node.matches(LISTING_PART_SELECTOR) || node.querySelector(LISTING_PART_SELECTOR))
         )
       );
-      if (isSelfMutation) return;
+      if (!listingChanged) return;
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
         try {
-          if (!document.getElementById("tk-checklist-filter-wrap")) {
-            const scope = findFilterScope();
-            if (scope) {
-              const installed = installFilter(scope);
-              if (installed) {
-                Log("Checklist Enhancer: Installed filter bar via late DOM update / AJAX observer.", "info");
-              }
-            }
+          if (document.getElementById(WRAP_ID)) {
+            activeFilter?.refresh();
+            return;
+          }
+          const scope = findFilterScope();
+          if (scope && installFilter(scope)) {
+            Log("Checklist Enhancer: Installed filter bar via late DOM update / AJAX observer.", "info");
           }
         } catch (err) {
           Log(`Checklist Enhancer observer error: ${err.message}`, "warn");
@@ -5931,7 +6179,7 @@ button.tk-add-btn {
   function initChecklistEnhancer() {
     if (!Config.modules.checklistEnhancer.actions.realtimeFilter) return;
     disconnectChecklistEnhancer();
-    if (document.getElementById("tk-checklist-filter-wrap")) {
+    if (document.getElementById(WRAP_ID)) {
       observeChecklistFilter();
       return;
     }
@@ -5947,10 +6195,15 @@ button.tk-add-btn {
     observeChecklistFilter();
   }
 
+  // src/core/idle.js
+  function onIdle(fn) {
+    if (typeof requestIdleCallback === "function") requestIdleCallback(fn, { timeout: 500 });
+    else setTimeout(fn, 16);
+  }
+
   // src/modules/setListEnhancer.js
   var CHUNK_SIZE = Config.global?.setListEnhancerChunkSize ?? 25;
   var SET_LINK_SELECTOR = SELECTOR_REGISTRY.setLinks.join(", ");
-  var onIdle = typeof requestIdleCallback === "function" ? (fn) => requestIdleCallback(fn, { timeout: 500 }) : (fn) => setTimeout(fn, 16);
   function findSetLinks(root = document) {
     return Array.from(root.querySelectorAll(SET_LINK_SELECTOR)).filter((link) => {
       if (link.closest("#sctk-toolbar")) return false;
@@ -7485,7 +7738,10 @@ button.tk-add-btn {
     Log(`[CLIENT] Exported ${type} CSV successfully: ${filename} (${csvRows.length - 1} data rows).`, "info", "client");
   }
   function initCsvExportEngine() {
-    recordContract("csvExportEngine", `${collectRows().length} exportable row(s)`, collectRows().length > 0);
+    onIdle(() => {
+      const count = collectRows().length;
+      recordContract("csvExportEngine", `${count} exportable row(s)`, count > 0);
+    });
     if (Routes.isPrintPDF()) {
       Toolbar.addAction("btn-calc-pages", "Calculate Page Count", async () => {
         const btnCalc2 = document.querySelector("#btn-calc-pages");

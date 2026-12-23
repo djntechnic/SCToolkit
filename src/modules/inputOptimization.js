@@ -68,10 +68,13 @@ export function getValidInputs() {
 
 export function initInputOptimization() {
   // Not a failure on most pages — most pages have no data-entry fields — so
-  // this is recorded rather than warned about.
+  // this is recorded rather than warned about. Counted by selector alone:
+  // eligibility reads `offsetParent`, which forces a layout of the whole page,
+  // and nothing needs it before the first Enter keypress.
+  const root = document.getElementById('main-content-area') || document.body;
   recordContract(
     'inputOptimization',
-    `${getValidInputs().length} eligible input(s)`,
+    `${root ? root.querySelectorAll(INPUT_SELECTOR).length : 0} text input(s)`,
     true
   );
 

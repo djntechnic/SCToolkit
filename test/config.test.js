@@ -246,8 +246,8 @@ const v3Hotlinks = () => [
   { id: 'year', url: '/ViewAllC.cfm', text: 'Year', icon: 'calendar', enabled: true }
 ];
 
-test('defaults (v5): PIN sits before CSV, built-in hotlinks use the new icons, and feedback pool has 10 messages', () => {
-  assert.equal(DEFAULT_CONFIG.schemaVersion, 5);
+test('defaults (v6): PIN sits before CSV, built-in hotlinks use the new icons, and feedback pool has 10 messages', () => {
+  assert.equal(DEFAULT_CONFIG.schemaVersion, 6);
   assert.deepEqual(keysOf(DEFAULT_CONFIG.global.toolbarBadges), V4_DEFAULT_BADGES);
   assert.deepEqual(DEFAULT_CONFIG.global.hotlinks.map((h) => h.icon), ['toTop', 'toBottom', 'search', 'calYear']);
   assert.equal(DEFAULT_CONFIG.global.positiveFeedbackMessages.length, 10);
@@ -266,13 +266,35 @@ test('migrate v4 → v5: adds /memberfeedback\\.cfm route rule to transactionEnh
     global: {}
   };
   const result = SettingsStore.migrate(stored);
-  assert.equal(result.schemaVersion, 5);
+  assert.equal(result.schemaVersion, DEFAULT_CONFIG.schemaVersion);
   assert.deepEqual(result.modules.transactionEnhancer.urlMatch, [
     { pattern: '/yourtransactions\\.cfm', exclude: false },
     { pattern: '/memberfeedback\\.cfm', exclude: false }
   ]);
   const again = SettingsStore.migrate(result);
   assert.equal(again.modules.transactionEnhancer.urlMatch.length, 2);
+});
+
+test('migrate v5 → v6: adds the collection, collection browse and player wantlist routes to checklistEnhancer', () => {
+  const custom = { pattern: '/person\\.cfm', exclude: false };
+  const stored = {
+    schemaVersion: 5,
+    modules: { checklistEnhancer: { enabled: true, urlMatch: [custom], actions: { realtimeFilter: true } } },
+    global: {}
+  };
+  const result = SettingsStore.migrate(stored);
+  assert.deepEqual(result.modules.checklistEnhancer.urlMatch, [
+    custom,
+    { pattern: '/viewcollection\\.cfm', exclude: false },
+    { pattern: '/collectionbrowse', exclude: false },
+    { pattern: '/viewcollectionpwantlist\\.cfm', exclude: false }
+  ]);
+  assert.equal(SettingsStore.migrate(result).modules.checklistEnhancer.urlMatch.length, 4);
+
+  const { urlMatch } = DEFAULT_CONFIG.modules.checklistEnhancer;
+  for (const page of ['ViewCollection', 'CollectionBrowse', 'CollectionBrowseP', 'CollectionBrowseT', 'ViewCollectionPWantlist']) {
+    assert.equal(testUrlMatch(urlMatch, `https://www.tcdb.com/${page}.cfm?x=1`), true, page);
+  }
 });
 
 test('migrate v3 → v4: the untouched v3 default badge order moves PIN before CSV', () => {

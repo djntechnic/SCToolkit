@@ -96,7 +96,7 @@ test('applyFilter is idempotent for the same term', () => {
   assert.equal(applyFilter(index, 'jr.'), 2);
 });
 
-test('applyFilter matches OR conditions using comma, semicolon, pipe, or space', () => {
+test('applyFilter matches OR on comma, semicolon or pipe, and AND on space', () => {
   const dom = mount(TABLE);
   const index = buildRowIndex(dom.window.document.getElementById('main-content-area'));
 
@@ -106,8 +106,8 @@ test('applyFilter matches OR conditions using comma, semicolon, pipe, or space',
   assert.equal(applyFilter(index, 'ryan; ripken'), 2);
   // Pipe
   assert.equal(applyFilter(index, 'ripken | griffey'), 2);
-  // Space
-  assert.equal(applyFilter(index, 'ryan griffey'), 2);
+  // Space: every word must match
+  assert.equal(applyFilter(index, 'ryan griffey'), 0);
   // Multiple delimiters
   assert.equal(applyFilter(index, 'ryan, ripken | griffey'), 3);
 });

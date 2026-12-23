@@ -20,7 +20,7 @@ A userscript toolkit for sports card database browsing: instant table & set list
 |---|---|---|
 | **Fixed Top Toolbar** | Global (Every Page) | Persistent toolbar with wordmark, context title, pinned sets dropdowns, status readout, and Settings modal trigger. |
 | **Print Collection CSV Export** | `PrintYourCollectionPDF.cfm`, `Collection.cfm?MODE=PRINT*` | Calculates page count, probes multi-part print views, parses card metadata, and exports structured CSVs. |
-| **Checklist & Listing Filter Bar** | Checklist, Collection Browse, Inserts, ViewAll | Real-time search filter bar for card tables. Filters by player, card number, parallel tags, or variations. |
+| **Checklist & Listing Filter Bar** | Checklist, Collection, Collection Browse, For Sale/Trade, Wantlist, Add Multiples, Inserts, ViewAll | Filter Items bar directly above the listing. Filters by card number, card name, team, tags, or variations. Spaces mean AND, commas mean OR; hover the **?** for all matching rules. |
 | **Collection Quantity Counter Widget** | ViewCollectionForSaleTrade, ViewCollectionWantlist | Floating overlay widget tracking distinct collected cards vs total item quantity (`Qty >= 1`). |
 | **Card Name Formatter Engine** | ViewCard, Checklist, Collections | Compiles structured card metadata into customizable tokenized text strings with floating popover or auto-copy. |
 | **Set List Shortcut Badges** | ViewAll, Inserts, Set Lists | Injects inline badges (Checklist, Inserts, Parallels, For Sale, Wantlist, Add Multiples, Pin, CSV, Hierarchy) next to set links. |
@@ -43,7 +43,7 @@ Multi-page checklist, collection, and print view CSV exporter with anti-scraping
 *Details: [`docs/config.md#21-complete-module-index`](docs/config.md#21-complete-module-index)*
 
 ### 2. Checklist Enhancer (`checklistEnhancer`)
-Injects a real-time search filter bar above card tables to filter by player, card number, tags, or variations with instant match counting and parent set resolution.
+Places the Filter Items bar directly above the listing to filter by card number, card name, team, tags, or variations with instant match counting and parent set resolution.
 *Details: [`docs/config.md#21-complete-module-index`](docs/config.md#21-complete-module-index)*
 
 ### 3. Collection Quantity Counter (`collectionQuantityCounter`)

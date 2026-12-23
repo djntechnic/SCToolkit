@@ -224,12 +224,18 @@ one feature, not take the toolbar down with it.
 ## Performance rules
 
 The expensive things on these pages are layout reads and repeated markup
-parsing, not computation. Three rules follow, and the Phase 3 tests pin them:
+parsing, not computation. These rules follow, and the Phase 3 tests pin them:
 
 - **Never read layout in an event handler.** `innerText`,
   `getBoundingClientRect()`, `offsetTop` and friends force a synchronous
   reflow. Index what you need up front and read the cache. The checklist filter
   and Enter-to-Tab are both structured this way.
+- **Never read layout synchronously at startup.** The first read lays out the
+  whole page, which took 200-300 ms on a 700-row listing. The toolbar takes its
+  height from `ResizeObserver`, startup counts use selectors only, and the CSV
+  exporter counts its rows on idle (`src/core/idle.js`).
+- **Mount first, index later.** The filter bar is inserted before its rows are
+  indexed; the index is built on focus, first input, copy, or idle.
 - **Toggle a class; do not write `style.display`.** A class write is a no-op
   when the state is unchanged, and it leaves the element's own stylesheet value
   intact.

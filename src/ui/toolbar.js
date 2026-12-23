@@ -242,14 +242,27 @@ export const Toolbar = {
    * @param {HTMLElement} bar
    */
   observeHeight: (bar) => {
-    const publish = () => {
-      const height = Math.ceil(bar.getBoundingClientRect().height);
-      if (height > 0) document.documentElement.style.setProperty('--tk-toolbar-height', `${height}px`);
+    let published = 0;
+    const publish = (measured) => {
+      const height = Math.ceil(measured);
+      if (height <= 0 || height === published) return;
+      published = height;
+      document.documentElement.style.setProperty('--tk-toolbar-height', `${height}px`);
     };
+    const measure = () => publish(bar.getBoundingClientRect().height);
 
-    publish();
-    if (typeof ResizeObserver === 'function') new ResizeObserver(publish).observe(bar);
-    else window.addEventListener('resize', publish, { passive: true });
+    if (typeof ResizeObserver === 'function') {
+      // The observer reports once after the browser's own first layout. Measuring
+      // here as well forced a layout of the whole page before anything rendered.
+      new ResizeObserver(([entry]) => {
+        const box = entry?.borderBoxSize?.[0];
+        if (box) publish(box.blockSize);
+        else measure();
+      }).observe(bar);
+      return;
+    }
+    measure();
+    window.addEventListener('resize', measure, { passive: true });
   },
 
   /**
