@@ -138,7 +138,7 @@ Each user-facing feature module in `src/modules/` has an entry under `Config.mod
 | Module ID                   | Default Target Routes                                                                                                                                                                     | Key Actions / Sub-features | Summary Purpose                                                                                                   |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `inputOptimization`         | Global (All Pages)                                                                                                                                                                        | N/A                        | Converts `Enter` key to `Tab` navigation in forms; auto-scrolls focused fields into the middle 80% viewport zone. |
-| `checklistEnhancer`         | `/checklist.cfm`, `/viewcollectionmode.cfm`, `/viewcollectionforsaletrade.cfm`, `/viewcollectionwantlist.cfm`, `/collectionaddmultiples`, `/inserts.cfm`, `/viewall.cfm`, `/viewallc.cfm` | `realtimeFilter: true`     | Injects real-time search filter bar above card tables with match counters and parent SID resolution.              |
+| `checklistEnhancer`         | `/checklist.cfm`, `/viewcollectionmode.cfm`, `/viewcollectionforsaletrade.cfm`, `/viewcollectionwantlist.cfm`, `/collectionaddmultiples`, `/inserts.cfm`, `/viewall.cfm`, `/viewallc.cfm`, `/viewcollection.cfm`, `/collectionbrowse`, `/viewcollectionpwantlist.cfm` | `realtimeFilter: true`     | Places the Filter Items bar directly above the listing it filters. Matches card number, card name and team (spaces mean AND, commas mean OR), with a match counter and copy buttons. |
 | `setListEnhancer`           | `/viewall.cfm`, `/inserts.cfm`                                                                                                                                                            | N/A                        | Injects inline action shortcut badges (C, P, I, FS, W, +M, PIN, CSV, Hierarchy) next to set links.                |
 | `setDropdownSearchEnhancer` | `collectionsummary`, `viewcollection`, `collectionaddcardnumber`, `collectionaddmultiples`, `collectionaddmultiplestext`, `collectiondelmultiples`                                        | `substringSearch: true`    | Overrides native set dropdown search with substring (`includes`) and OR condition matching across delimiters.     |
 | `addMultiplesEnhancer`      | `/collectionaddmultiples`, `/collectionaddm`                                                                                                                                              | N/A                        | Optimizes bulk add pages by setting default sale types, focusing empty quantity inputs, and managing batch saves. |
@@ -225,12 +225,14 @@ SCToolkit persists configuration under Tampermonkey storage key `tk_config_v1`.
 
 ### Migration Process (`SettingsStore.migrate`)
 
-1. **Schema Check**: Validates `stored.schemaVersion` against current `DEFAULT_CONFIG.schemaVersion` (`v4`).
-2. **Backward Compatibility Merge**: Older config schemas (`v1`–`v3`) undergo zero-data-loss upgrades by calling `mergeWithDefaults(stored)`:
+1. **Schema Check**: Validates `stored.schemaVersion` against current `DEFAULT_CONFIG.schemaVersion` (`v6`).
+2. **Backward Compatibility Merge**: Older config schemas (`v1`–`v5`) undergo zero-data-loss upgrades by calling `mergeWithDefaults(stored)`:
    - Preserves user custom regex patterns, pins, display preferences, and template choices.
    - Automatically populates new build default parameters.
    - Prunes deprecated keys from storage to prevent orphaned settings.
    - **v3 → v4** (`migrateToV4`): hotlinks still on the old default icons (`chevronUp`, `chevronDown`, `calendar`) move to `toTop`, `toBottom`, `calYear`; custom icons are kept. A `toolbarBadges` order still at the v3 default (allowing for `PIN`/`YEAR` appended at the end by later merges) moves `PIN` before `CSV`; any other custom order is kept and an info line is logged. Values that are not arrays (for example from an XML import) are skipped without error.
+   - **v4 → v5** (`migrateToV5`): adds the `/memberfeedback\.cfm` route to `transactionEnhancer`.
+   - **v5 → v6** (`migrateToV6`): adds the `/viewcollection\.cfm`, `/collectionbrowse` and `/viewcollectionpwantlist\.cfm` routes to `checklistEnhancer`. Rules already present are not duplicated.
 3. **Reset Safety Guard**: If stored data is corrupt or from an incompatible future schema, settings gracefully reset to defaults.
 
 ---

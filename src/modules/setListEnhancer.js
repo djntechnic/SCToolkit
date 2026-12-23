@@ -9,6 +9,7 @@
  */
 
 import { Config } from '../core/config.js';
+import { onIdle } from '../core/idle.js';
 import { Log } from '../core/log.js';
 import { extractSid } from '../core/sid.js';
 import { Pins, deriveSetYear } from '../core/storage.js';
@@ -25,11 +26,6 @@ import { exportSingleParentSetHierarchy, resolveSportFromDocument, resolveYearFr
 export const CHUNK_SIZE = Config.global?.setListEnhancerChunkSize ?? 25;
 
 export const SET_LINK_SELECTOR = SELECTOR_REGISTRY.setLinks.join(', ');
-
-/** `requestIdleCallback` where available, a timeout everywhere else. */
-const onIdle = typeof requestIdleCallback === 'function'
-  ? (fn) => requestIdleCallback(fn, { timeout: 500 })
-  : (fn) => setTimeout(fn, 16);
 
 /**
  * Set links on the page, excluding image-only links (thumbnails, expand

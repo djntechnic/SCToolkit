@@ -9,6 +9,7 @@
 import { parseCollectionBrowseDocument } from '../data/collectionBrowseParser.js';
 import { parsePrintCollectionDocument } from '../data/printCollectionParser.js';
 import { recordContract } from '../core/contracts.js';
+import { onIdle } from '../core/idle.js';
 import { Log } from '../core/log.js';
 import { Routes } from '../core/routes.js';
 import { CSV } from '../data/csv.js';
@@ -189,8 +190,12 @@ function generateCSV(type) {
 
 export function initCsvExportEngine() {
   // The export button is added before the user clicks it, so whether the page
-  // actually has anything to export is worth knowing up front.
-  recordContract('csvExportEngine', `${collectRows().length} exportable row(s)`, collectRows().length > 0);
+  // actually has anything to export is worth knowing up front. Counting builds
+  // the whole export and can force a page layout, so it waits for idle time.
+  onIdle(() => {
+    const count = collectRows().length;
+    recordContract('csvExportEngine', `${count} exportable row(s)`, count > 0);
+  });
 
   // Disabled at creation; the bootstrap enables them once the pagination gate
   // resolves, so a partially loaded table cannot be exported.

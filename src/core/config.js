@@ -28,7 +28,7 @@ export const EXPORT_CONFIG = {
 };
 
 export const DEFAULT_CONFIG = {
-  schemaVersion: 5,
+  schemaVersion: 6,
   modules: {
     inputOptimization: { enabled: true, urlMatch: [], actions: {} },
     checklistEnhancer: {
@@ -45,6 +45,9 @@ export const DEFAULT_CONFIG = {
         { pattern: "/inserts\\.cfm", exclude: false },
         { pattern: "/viewall\\.cfm", exclude: false },
         { pattern: "/viewallc\\.cfm", exclude: false },
+        { pattern: "/viewcollection\\.cfm", exclude: false },
+        { pattern: "/collectionbrowse", exclude: false },
+        { pattern: "/viewcollectionpwantlist\\.cfm", exclude: false },
       ],
       actions: {
         realtimeFilter: true,
@@ -397,6 +400,22 @@ export function migrateToV5(config) {
   return config;
 }
 
+/**
+ * Bring a v5 config to v6: add the listing pages Filter Items did not cover to
+ * checklistEnhancer, so existing users' stored urlMatch arrays receive them.
+ *
+ * @param {object} config
+ * @returns {object}
+ */
+export function migrateToV6(config) {
+  const rules = config?.modules?.checklistEnhancer?.urlMatch;
+  if (!Array.isArray(rules)) return config;
+  for (const pattern of ["/viewcollection\\.cfm", "/collectionbrowse", "/viewcollectionpwantlist\\.cfm"]) {
+    if (!rules.some((r) => r?.pattern === pattern)) rules.push({ pattern, exclude: false });
+  }
+  return config;
+}
+
 export const SettingsStore = {
   STORAGE_KEY: "tk_config_v1",
 
@@ -441,6 +460,7 @@ export const SettingsStore = {
       const merged = SettingsStore.mergeWithDefaults(stored);
       if (version < 4) migrateToV4(merged.global);
       if (version < 5) migrateToV5(merged);
+      if (version < 6) migrateToV6(merged);
       return merged;
     }
 

@@ -268,16 +268,33 @@ export const TOOLBAR_CSS = `
 
 
 /* Filter Bar CSS */
-#tk-checklist-filter-wrap { margin: 8px 0; display: flex; align-items: center; gap: 6px; background: var(--tk-bg-elevated); border: 1px solid var(--tk-border-strong); border-left: 3px solid var(--tk-accent); padding: 6px 10px; border-radius: 4px; font-family: var(--tk-font-ui); color: var(--tk-text); font-size: 11.5px; }
-#tk-checklist-filter-wrap strong { font-family: var(--tk-font-mono); font-size: 9.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--tk-accent); font-weight: 700; flex-shrink: 0; }
-#tk-checklist-filter-container { position: relative; display: inline-flex; align-items: center; }
-#tk-checklist-filter { padding: 3px 22px 3px 6px; border: 1px solid var(--tk-border-strong); background: var(--tk-bg-elevated); color: var(--tk-text); border-radius: 3px; font-size: 11.5px; width: 320px; font-family: var(--tk-font-ui); box-sizing: border-box; }
-#tk-checklist-filter-clear { position: absolute; right: 4px; background: transparent; border: none; color: var(--tk-text-muted); padding: 2px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; border-radius: 2px; height: 16px; width: 16px; margin: 0; }
-#tk-checklist-filter-clear:hover { color: var(--tk-red); background: var(--tk-bg-hover); }
-#tk-checklist-filter-select-all { height: 22px; padding: 1px 8px 0 8px; font-size: 10.5px; flex-shrink: 0; }
-#tk-checklist-filter-copy-friendly, #tk-checklist-filter-copy-tsv { height: 22px; width: 22px; padding: 0; flex-shrink: 0; }
-#tk-filter-count { font-family: var(--tk-font-mono); font-size: 10px; color: var(--tk-text-muted); white-space: nowrap; flex-shrink: 0; }
-#tk-checklist-filter:focus-visible { outline: 2px solid var(--tk-accent); outline-offset: 1px; border-color: var(--tk-accent); }
+#tk-checklist-filter-wrap { margin: var(--tk-space-2) 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--tk-space-2); background: var(--tk-bg-elevated); border: 1px solid var(--tk-border); padding: var(--tk-space-2) var(--tk-space-3); border-radius: var(--tk-radius-md); font-family: var(--tk-font-ui); font-size: var(--tk-text-sm); line-height: 1.3; color: var(--tk-text); text-align: left; box-sizing: border-box; }
+#tk-checklist-filter-wrap .tk-icon { width: var(--tk-icon-toolbar); height: var(--tk-icon-toolbar); --tk-icon-stroke: var(--tk-icon-stroke-toolbar); }
+#tk-checklist-filter-wrap strong { font-weight: 600; flex-shrink: 0; }
+#tk-filter-help { margin-left: calc(-1 * var(--tk-space-1)); }
+#tk-checklist-filter-container { position: relative; display: inline-flex; align-items: center; flex: 1 1 160px; max-width: 360px; min-width: 0; }
+#tk-checklist-filter { width: 100%; height: var(--tk-control-h); margin: 0; padding: 0 28px 0 var(--tk-space-2); border: 1px solid var(--tk-border-strong); background: var(--tk-bg-base); color: var(--tk-text); border-radius: var(--tk-radius-sm); font-family: var(--tk-font-ui); font-size: var(--tk-text-md); box-sizing: border-box; }
+#tk-checklist-filter::placeholder { color: var(--tk-text-muted); opacity: 1; }
+#tk-checklist-filter-clear { position: absolute; right: 2px; width: var(--tk-hit-min); height: var(--tk-hit-min); margin: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: transparent; border: none; border-radius: var(--tk-radius-sm); color: var(--tk-text-muted); cursor: pointer; }
+#tk-checklist-filter-clear:hover { color: var(--tk-text); background: var(--tk-bg-hover); }
+#tk-checklist-filter-wrap .sctk-btn { height: var(--tk-control-h); min-width: var(--tk-control-h); margin: 0; padding: 0 var(--tk-space-2); border-color: var(--tk-border-subtle); border-radius: var(--tk-radius-md); font-size: var(--tk-text-sm); flex-shrink: 0; }
+#tk-checklist-filter-wrap .sctk-btn:hover:not(:disabled) { border-color: var(--tk-accent); color: var(--tk-text); }
+#tk-checklist-filter-wrap .sctk-btn .tk-icon { color: var(--tk-text-muted); }
+#tk-checklist-filter-wrap .sctk-btn:hover .tk-icon { color: var(--tk-text); }
+#tk-checklist-filter-copy-friendly, #tk-checklist-filter-copy-tsv { width: var(--tk-control-h); padding: 0 !important; }
+#tk-filter-count { font-size: var(--tk-text-sm); font-variant-numeric: tabular-nums; color: var(--tk-text-muted); white-space: nowrap; flex-shrink: 0; margin-right: auto; }
+#tk-checklist-filter-wrap :is(input, button):focus-visible { outline: 2px solid var(--tk-accent); outline-offset: 1px; }
+
+/* Help tip (helpTip.js) */
+.tk-help-btn { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: var(--tk-hit-min); height: var(--tk-hit-min); margin: 0; padding: 0; background: transparent; border: none; border-radius: var(--tk-radius-sm); color: var(--tk-text-muted); cursor: pointer; }
+.tk-help-btn:hover, .tk-help-btn[aria-expanded="true"] { color: var(--tk-text); background: var(--tk-bg-hover); }
+.tk-help-tip { position: fixed; z-index: var(--tk-z-top); box-sizing: border-box; width: max-content; max-width: min(420px, calc(100vw - 16px)); padding: var(--tk-space-3); border: 1px solid var(--tk-border); border-radius: var(--tk-radius-md); background: var(--tk-bg-elevated); color: var(--tk-text); box-shadow: var(--tk-shadow-elevated); font: 400 var(--tk-text-sm)/1.4 var(--tk-font-ui); text-align: left; }
+.tk-help-tip[hidden] { display: none; }
+.tk-help-tip p { margin: 0 0 var(--tk-space-2); }
+.tk-help-tip p:last-child { margin: var(--tk-space-2) 0 0; color: var(--tk-text-muted); }
+.tk-help-tip ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--tk-space-1); }
+.tk-help-tip li { display: grid; grid-template-columns: 96px 1fr; gap: var(--tk-space-2); margin: 0; }
+.tk-help-tip code { font: 500 var(--tk-text-sm)/1.4 var(--tk-font-mono); color: var(--tk-accent-text); background: none; padding: 0; }
 
 /* Responsive Breakpoints */
 @media (max-width: 900px) {
@@ -288,7 +305,6 @@ export const TOOLBAR_CSS = `
 @media (max-width: 650px) {
     #tk-center-context .context-label { display: none; }
     #tk-center-context { justify-content: flex-start; }
-    #tk-checklist-filter { width: 160px; }
 }
 
 /* Command palette */

@@ -8,7 +8,7 @@ test('SELECTOR_REGISTRY: contains checklist selector grouping', () => {
   assert.ok(Array.isArray(SELECTOR_REGISTRY.checklist.scopes), 'scopes must be an array');
   assert.equal(SELECTOR_REGISTRY.checklist.scopes.length, 2);
   assert.ok(SELECTOR_REGISTRY.checklist.dataRows, 'dataRows missing');
-  assert.ok(SELECTOR_REGISTRY.checklist.itemElements, 'itemElements missing');
+  assert.ok(SELECTOR_REGISTRY.checklist.listings, 'listings missing');
   assert.ok(SELECTOR_REGISTRY.checklist.chrome, 'chrome missing');
 });
 

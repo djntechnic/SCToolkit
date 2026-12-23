@@ -210,13 +210,13 @@ test('real pages: getFilterPlaceholder returns context-aware placeholder message
   assert.equal(getFilterPlaceholder(), 'Filter sets by name, year, or category...');
 
   dom.reconfigure({ url: 'https://www.tcdb.com/Checklist.cfm/sid/100' });
-  assert.equal(getFilterPlaceholder(), 'Filter cards by #, player, team, note, or serial #...');
+  assert.equal(getFilterPlaceholder(), 'Filter cards by #, player, or team...');
 
   dom.reconfigure({ url: 'https://www.tcdb.com/ViewCollectionMode.cfm?Member=test' });
-  assert.equal(getFilterPlaceholder(), 'Filter collection by player, set, card #, or status...');
+  assert.equal(getFilterPlaceholder(), 'Filter cards by #, player, or team...');
 
   dom.reconfigure({ url: 'https://www.tcdb.com/Person.cfm/pid/1/test?Collection' });
-  assert.equal(getFilterPlaceholder(), 'Filter cards by set, year, card #, or attribute...');
+  assert.equal(getFilterPlaceholder(), 'Filter cards by #, set, or year...');
 
   delete global.window;
 });

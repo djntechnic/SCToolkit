@@ -7,13 +7,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **Filter Items help**: A **?** beside the filter field explains the matching rules on hover, keyboard focus or tap.
+- **Filter Items on more pages**: `ViewCollection.cfm`, `CollectionBrowse*.cfm` and `ViewCollectionPWantlist.cfm`. Existing installs receive the new routes on upgrade; your own route rules are kept.
 - **Hotlink icons**: Each custom hotlink has an Icon picker in its expanded editor, with 20 icons: Bookmark, Link, Home, Profile, Messages, Transactions, Matching, Package, Prices, Report, Checklist, Star, Heart, Tag, Layers, Flag, Calendar, Search, To Top and To Bottom. The choice is saved in the hotlink's existing `icon` field, so backups import and export it unchanged.
 - **Icons**: `link`, `home`, `user`, `mail`, `transactions`, `compare`, `package`, `dollar`, `chart`, `heart`.
 
 ### Changed
+- **Filter Items: spaces now mean AND**: `red sox` shows rows containing both words; it used to show rows containing either. Use `,` `;` or `|` for OR. A list of only numbers (`1 2 3` or `1.2.3`) still matches any of them.
+- **Filter Items style** matches the toolbar and Settings: same control height, radius, type and colors in both themes.
+- **Config schema** is now v6.
 - **Title Case for UI labels**: Settings section names, headings, field labels, buttons, dropdown options, pills and accessible names now use Title Case (for example *Toolbar & Badges*, *Quick Links*, *Network & Exports*, *Reset Section*, *Copy Report*). The same applies to the toolbar status readout (*Export Blocked (Cooldown)*, *Nothing to Export*), the command palette, icon-only button tooltips, and the packing slip's headings and footer labels. Hints, help text, placeholders and toast messages stay in sentence case. Display text only: no setting keys, stored values or IDs changed. A Settings test now fails if a dialog label is not Title Case.
 
 ### Fixed
+- **Filter Items matching**: Every term is checked against card number, card name and team. A number no longer matches only the card number, and the card number is read correctly on every listing layout.
+- **Filter Items placement**: The bar sits directly above the listing it filters on every page, and no longer hides rows of unrelated option or action tables. Where a page has several lists, one bar sits above the first.
+- **Filter Items load time**: The bar appears before rows are indexed, and startup no longer forces whole-page layouts to measure the toolbar, count form fields or count exportable rows.
 - **Settings › Toolbar & Badges**: Selecting text in a badge or hotlink field no longer drags the whole row. A row can only be dragged when pressed outside its fields (the grip, icon or name); Alt+Up and Alt+Down still move it. Text dropped on a row no longer reorders the list.
 - **Custom hotlinks follow Toolbar Buttons › Icon / Text / Both.** A hotlink saved without an icon now shows one picked from its URL (transactions, trade matching, messages, profile, prices, want list, search) or the Bookmark icon, instead of falling back to text in Icon mode. Nothing is written to your saved settings until you pick an icon.
 
