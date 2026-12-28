@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ \"$(uname -s)\" = Linux ] || exit 0; for kit in \"$CLAUDE_PROJECT_DIR/../agentic-kit\" \"$HOME/djntechnic/agentic-kit\" \"$HOME/agentic-kit\"; do setup=\"$kit/scripts/maintenance/managed/setup-remote-env.sh\"; [ -f \"$setup\" ] || continue; bash \"$setup\" --harness claude --repo \"$CLAUDE_PROJECT_DIR\" >&2 || exit 1; echo '{\"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"reloadSkills\": true}}'; exit 0; done; echo \"agentic-kit not attached; skipping\" >&2; exit 0",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}
