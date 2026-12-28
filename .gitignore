@@ -36,7 +36,8 @@ desktop.ini
 # ==============================================================================
 .antigravity/
 .playwright-mcp/
-.claude/
+.claude/*
+!.claude/settings.json
 .agents/*
 !.agents/environment.json
 scripts/maintenance/managed/
