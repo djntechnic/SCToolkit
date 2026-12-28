@@ -37,7 +37,8 @@ desktop.ini
 .antigravity/
 .playwright-mcp/
 .claude/
-.agents/
+.agents/*
+!.agents/environment.json
 scripts/maintenance/managed/
 scratch/runner/
 
