@@ -1,0 +1,3 @@
+{
+  "install": "for k in \"$HOME/djntechnic/agentic-kit\" \"$HOME/agentic-kit\"; do [ -f \"$k/scripts/maintenance/managed/setup-remote-env.sh\" ] && exec bash \"$k/scripts/maintenance/managed/setup-remote-env.sh\" --harness both --repo \"$(pwd)\"; done; echo '[setup-remote-env] agentic-kit not attached; skipping'; exit 0"
+}
