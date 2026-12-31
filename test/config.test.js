@@ -118,6 +118,41 @@ test('migrate: a version newer than this build resets to defaults', () => {
   assert.deepEqual(result, DEFAULT_CONFIG);
 });
 
+test('load: persists migrated config once when stored schemaVersion changes', () => {
+  const store = new Map();
+  const prevGet = globalThis.GM_getValue;
+  const prevSet = globalThis.GM_setValue;
+  let writes = 0;
+
+  globalThis.GM_getValue = (key, def) => (store.has(key) ? store.get(key) : def);
+  globalThis.GM_setValue = (key, value) => {
+    writes++;
+    store.set(key, value);
+  };
+
+  try {
+    store.set(SettingsStore.STORAGE_KEY, {
+      schemaVersion: DEFAULT_CONFIG.schemaVersion - 1,
+      modules: { setListEnhancer: { enabled: false } },
+      global: { logLevel: 'debug' }
+    });
+
+    const first = SettingsStore.load();
+    assert.equal(first.schemaVersion, DEFAULT_CONFIG.schemaVersion);
+    assert.equal(writes, 1, 'migration should persist the upgraded config');
+    assert.equal(store.get(SettingsStore.STORAGE_KEY).schemaVersion, DEFAULT_CONFIG.schemaVersion);
+
+    const second = SettingsStore.load();
+    assert.equal(second.schemaVersion, DEFAULT_CONFIG.schemaVersion);
+    assert.equal(writes, 1, 'subsequent loads should not re-save or re-migrate');
+  } finally {
+    if (prevGet === undefined) delete globalThis.GM_getValue;
+    else globalThis.GM_getValue = prevGet;
+    if (prevSet === undefined) delete globalThis.GM_setValue;
+    else globalThis.GM_setValue = prevSet;
+  }
+});
+
 test('migrate: a missing or nonsense version resets to defaults', () => {
   assert.deepEqual(SettingsStore.migrate({ modules: {}, global: {} }), DEFAULT_CONFIG);
   assert.deepEqual(SettingsStore.migrate({ schemaVersion: 0 }), DEFAULT_CONFIG);

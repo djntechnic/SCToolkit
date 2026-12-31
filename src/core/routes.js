@@ -48,6 +48,7 @@ export const Routes = {
   isTransactionRemoveItems: () => Routes.isTransactions() && transactionMode(window) === 'removeitems',
   // "Proposed" is the list tab; "Propose" (no d) is the Create form.
   isTransactionProposed: () => Routes.isTransactions() && transactionMode(window) === 'proposed',
+  isTransactionOffers: () => Routes.isTransactions() && transactionMode(window) === 'offers',
   isMemberFeedbackAdd: () => path().includes('/memberfeedback.cfm') && transactionMode(window) === 'add',
   isCollection: () =>
     path().includes('collection') &&
