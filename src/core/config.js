@@ -424,7 +424,11 @@ export const SettingsStore = {
   load: () => {
     const stored = getValue(SettingsStore.STORAGE_KEY, null);
     if (!stored) return SettingsStore.cloneDefaults();
-    return SettingsStore.migrate(stored);
+    const migrated = SettingsStore.migrate(stored);
+    if (stored.schemaVersion !== migrated.schemaVersion) {
+      SettingsStore.save(migrated);
+    }
+    return migrated;
   },
 
   /**
