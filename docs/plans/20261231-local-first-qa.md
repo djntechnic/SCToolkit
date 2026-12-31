@@ -8,7 +8,7 @@
 **Workspace:** SCToolkit
 **PR Strategy:** single
 **Default Engine:** claude
-**Default Model:** opus (fallback: sonnet)
+**Default Model:** sonnet
 **Default Effort:** high
 
 **Linked Issues:** None
@@ -23,7 +23,7 @@
 
 | Task | Description | Recommended Model & Effort |
 |------|-------------|----------------------------|
-| Task 1: Local QA runner | `run_qa.py` with fast, scoped and full modes; the gate and the docs | opus / high |
+| Task 1: Local QA runner | `run_qa.py` with fast, scoped and full modes; the gate and the docs | sonnet / high |
 | Task 2: Final audit | Scoped QA, diff review, archive the plan, open the draft PR | sonnet / low |
 
 ## Global Constraints
@@ -48,7 +48,7 @@
 
 - **Branch:** `ci/local-first-qa`
 - **Push/PR:** none
-> Model: opus (fallback: sonnet)
+> Model: sonnet
 > Effort: high
 
 **Goal:** One command checks the uncommitted change, the branch or everything and the merge gate can call it.
