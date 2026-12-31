@@ -144,14 +144,14 @@ export const ModuleRegistry = [
   {
     id: 'transactionEnhancer',
     name: 'Transaction Enhancer',
-    description: 'Packing slip and Give Feedback button (when Mailing Info appears) on transaction pages, positive feedback auto-drafting on MemberFeedback, highlighting of conflicting trade items, and flags for partners outside the United States on Proposed transactions.',
+    description: 'Packing slip and Give Feedback button (when Mailing Info appears) on transaction pages, positive feedback auto-drafting on MemberFeedback, highlighting of conflicting trade items, and partner country flags on Proposed and Offers transactions.',
     init: initTransactionEnhancer,
     isAsync: false,
     actionLabels: {
       packingSlipControl: 'Generate Packing Slip Button',
       feedbackControl: 'Give Feedback Button & Auto-Draft',
       conflictHighlighter: 'Highlight Conflicting Trade Items',
-      proposedCountryFlag: 'Flag Non-US Partners on Proposed Transactions'
+      proposedCountryFlag: 'Flag Partner Country on Proposed & Offers Transactions'
     }
   }
 ];

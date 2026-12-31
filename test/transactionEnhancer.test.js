@@ -461,24 +461,35 @@ const run = (doc, fetchPage, storage = memoryStorage(), extra = {}) =>
 const rowOf = (doc, handle) =>
   doc.querySelector(`table.table-hover a[href="/Profile.cfm/${handle}"]`).closest('tr');
 
-test('Proposed route: matches MODE=Proposed only, and the action is on by default', () => {
+test('Proposed and Offers routes: match MODE=Proposed and MODE=Offers only, and the action is on by default', () => {
   page('', PROPOSED_URL);
   assert.equal(Routes.isTransactionProposed(), true);
+  assert.equal(Routes.isTransactionOffers(), false);
   page('', `${BASE}?mode=proposed`);
   assert.equal(Routes.isTransactionProposed(), true, 'MODE is case-insensitive');
+  page('', `${BASE}?MODE=Offers`);
+  assert.equal(Routes.isTransactionOffers(), true);
+  assert.equal(Routes.isTransactionProposed(), false);
+  page('', `${BASE}?mode=offers`);
+  assert.equal(Routes.isTransactionOffers(), true, 'MODE is case-insensitive');
   page('', `${BASE}?MODE=PROPOSE`);
   assert.equal(Routes.isTransactionProposed(), false, 'the Create form is not the Proposed tab');
+  assert.equal(Routes.isTransactionOffers(), false);
   page('', `${BASE}?MODE=Completed`);
   assert.equal(Routes.isTransactionProposed(), false);
+  assert.equal(Routes.isTransactionOffers(), false);
 
   assert.equal(DEFAULT_CONFIG.modules.transactionEnhancer.actions.proposedCountryFlag, true);
   const mod = ModuleRegistry.find((m) => m.id === 'transactionEnhancer');
   assert.ok(mod.actionLabels.proposedCountryFlag, 'the toggle is labelled in Settings');
 });
 
-test('parseMemberCountry: real profile reads as United States', () => {
+test('parseMemberCountry: real profile reads as United States with flagSrc', () => {
   assert.deepEqual(parseMemberCountry(parse(usProfile())), {
-    status: COUNTRY_STATUS.US, code: 'US', name: 'United States'
+    status: COUNTRY_STATUS.US,
+    code: 'US',
+    name: 'United States',
+    flagSrc: '/Images/Flags/32/US-United-States-Flag-icon.png'
   });
 });
 
@@ -535,23 +546,40 @@ test('profileHandle decodes the path and survives a raw space or a stray %', () 
   assert.equal(profileHandle(doc.getElementById('b')), 'odd%zz');
 });
 
-test('flagProposedPartners: US unmarked, non-US red with flag, unknown amber with tooltip', async () => {
+test('flagProposedPartners: US shows flag without row tint, non-US red with flag, unknown amber with tooltip', async () => {
   const doc = proposedPage();
   const fetchPage = fakeFetch({
     collector3: foreignProfile(),
     collector4: noCountryProfile(),
     collector5: new Error('network down')
   });
-  const summary = await run(doc, fetchPage);
+  const logged = [];
+  const origInfo = console.info;
+  console.info = (...args) => logged.push(args.join(' '));
+  let summary;
+  try {
+    summary = await run(doc, fetchPage, memoryStorage(), { tabLabel: 'Offers' });
+  } finally {
+    console.info = origInfo;
+  }
 
   assert.equal(summary.partners, 9);
+  assert.equal(summary.us, 6);
+  assert.equal(summary.foreign, 1);
+  assert.equal(summary.unknown, 2);
   assert.equal(fetchPage.calls.length, 9);
   assert.ok(!fetchPage.calls.includes('/Profile.cfm/collector1'), 'own profile is never fetched');
+  assert.ok(logged.some((line) => line.includes('Offers: 6 US, 1 Non-US, 2 Unknown flagged')), 'logs single-line summary');
 
   const us = rowOf(doc, 'collector2');
   assert.equal(us.classList.contains('sctk-tx-country-foreign'), false);
   assert.equal(us.classList.contains('sctk-tx-country-unknown'), false);
-  assert.equal(us.querySelector('.sctk-tx-country-flag, .sctk-tx-country-icon'), null);
+  const usFlag = us.querySelector('img.sctk-tx-country-flag');
+  assert.ok(usFlag, 'US partner displays a flag image');
+  assert.equal(usFlag.getAttribute('src'), '/Images/Flags/32/US-United-States-Flag-icon.png');
+  assert.equal(usFlag.alt, 'United States');
+  assert.equal(usFlag.title, 'United States');
+  assert.equal(usFlag.previousElementSibling.getAttribute('href'), '/Profile.cfm/collector2', 'flag sits next to the name');
 
   const foreign = rowOf(doc, 'collector3');
   assert.equal(foreign.classList.contains('sctk-tx-country-foreign'), true);
@@ -572,6 +600,31 @@ test('flagProposedPartners: US unmarked, non-US red with flag, unknown amber wit
   const failed = rowOf(doc, 'collector5');
   assert.equal(failed.classList.contains('sctk-tx-country-unknown'), true);
   assert.equal(failed.querySelector('.sctk-tx-country-icon').title, UNKNOWN_REASON.LOOKUP_FAILED);
+});
+
+test('flagProposedPartners: summary omits Unknown when count is zero and cached US without flagSrc still shows US flag', async () => {
+  const storage = memoryStorage();
+  storage.setItem(COUNTRY_CACHE_KEY, JSON.stringify({
+    collector2: { status: 'us', code: 'US', name: 'United States', at: Date.now() },
+    collector3: { status: 'foreign', code: 'CA', name: 'Canada', flagSrc: '/Images/Flags/32/CA-Canada-Flag-icon.png', at: Date.now() }
+  }));
+  const doc = proposedPage();
+  const logged = [];
+  const origInfo = console.info;
+  console.info = (...args) => logged.push(args.join(' '));
+  let summary;
+  try {
+    summary = await run(doc, fakeFetch(), storage, { tabLabel: 'Offers' });
+  } finally {
+    console.info = origInfo;
+  }
+
+  assert.equal(summary.us, 8);
+  assert.equal(summary.foreign, 1);
+  assert.equal(summary.unknown, 0);
+  assert.ok(logged.some((line) => line.includes('Offers: 8 US, 1 Non-US flagged')), 'omits Unknown when 0');
+  const usFlag = rowOf(doc, 'collector2').querySelector('img.sctk-tx-country-flag');
+  assert.equal(usFlag.getAttribute('src'), '/Images/Flags/32/US-United-States-Flag-icon.png');
 });
 
 test('flagProposedPartners: a member on several rows is fetched once and every row is flagged', async () => {

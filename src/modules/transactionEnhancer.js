@@ -9,9 +9,10 @@
  *  2. Memory of the "already requesting in another proposal" warning, kept in
  *     sessionStorage, so the conflicting cards stand out on the Edit Items (either
  *     side of the trade) and Remove Items steps.
- *  3. On the Proposed tab, the trade partner's country, read from their
- *     profile: rows for partners outside the United States are tinted red and
- *     show the country's flag; rows whose country is unknown are tinted amber.
+ *  3. On the Proposed and Offers tabs, the trade partner's country, read from
+ *     their profile: US partners show the US flag; partners outside the United
+ *     States are tinted red and show the country's flag; rows whose country is
+ *     unknown are tinted amber.
  */
 
 import { Config, DEFAULT_CONFIG } from '../core/config.js';
@@ -611,6 +612,7 @@ const PROFILE_LINK = 'a[href*="/Profile.cfm/"]';
 /** Only the site's own flag images are copied into the page. */
 const FLAG_SRC = /^(?:https:\/\/www\.tcdb\.com)?\/Images\/Flags\/[\w./-]+\.png$/i;
 const US_NAME = 'united states';
+const US_FLAG_SRC = '/Images/Flags/32/US-United-States-Flag-icon.png';
 
 /**
  * @typedef {object} CountryResult
@@ -685,7 +687,7 @@ export function parseMemberCountry(doc) {
   const code = (src.match(/\/([A-Za-z]{2})-[^/]*$/)?.[1] || '').toUpperCase();
   const name = collapse(flag.getAttribute('title') || flag.getAttribute('alt'));
 
-  if (code === 'US' || name.toLowerCase() === US_NAME) return { status: COUNTRY_STATUS.US, code: 'US', name: name || 'United States' };
+  if (code === 'US' || name.toLowerCase() === US_NAME) return { status: COUNTRY_STATUS.US, code: 'US', name: name || 'United States', flagSrc: flagSrc || US_FLAG_SRC };
   if (!code && !name) return { status: COUNTRY_STATUS.UNKNOWN, reason: UNKNOWN_REASON.NONE_LISTED };
   return { status: COUNTRY_STATUS.FOREIGN, code, name: name || code, flagSrc };
 }
@@ -735,7 +737,8 @@ export function writeCountryCache(cache, storage = localStore()) {
 }
 
 /**
- * Mark one partner link and its row. US partners get only the data attribute.
+ * Mark one partner link and its row. US partners show the US flag without a
+ * row tint; non-US and unknown partners also tint the row.
  *
  * @param {Document} doc
  * @param {Element} anchor
@@ -744,10 +747,23 @@ export function writeCountryCache(cache, storage = localStore()) {
 export function markPartner(doc, anchor, result) {
   if (anchor.dataset.sctkCountry) return;
   anchor.dataset.sctkCountry = result.status;
-  if (result.status === COUNTRY_STATUS.US) return;
 
   const row = anchor.closest('tr');
   let marker;
+  if (result.status === COUNTRY_STATUS.US) {
+    const label = result.name || 'United States';
+    marker = el(doc, 'img', {
+      className: 'sctk-tx-country-flag',
+      src: result.flagSrc || US_FLAG_SRC,
+      alt: label,
+      title: label,
+      width: 20,
+      height: 20
+    });
+    anchor.after(marker);
+    return;
+  }
+
   if (result.status === COUNTRY_STATUS.FOREIGN && result.flagSrc) {
     marker = el(doc, 'img', {
       className: 'sctk-tx-country-flag',
@@ -784,10 +800,16 @@ async function lookUpCountry(doc, handle, index, fetchPage) {
   return parseMemberCountry(new Parser().parseFromString(html, 'text/html'));
 }
 
+function logCountrySummary(tabLabel, summary) {
+  const parts = [`${summary.us} US`, `${summary.foreign} Non-US`];
+  if (summary.unknown > 0) parts.push(`${summary.unknown} Unknown`);
+  Log(`${tabLabel}: ${parts.join(', ')} flagged`, 'info', 'client');
+}
+
 /**
- * Flag each trade partner on the Proposed tab by country. Cached members are
- * marked at once; the rest are read one profile at a time through the paced
- * fetcher. A block stops the lookups and starts the export cooldown.
+ * Flag each trade partner on the Proposed or Offers tab by country. Cached
+ * members are marked at once; the rest are read one profile at a time through
+ * the paced fetcher. A block stops the lookups and starts the export cooldown.
  *
  * @param {Document} doc
  * @param {object} [options]
@@ -795,17 +817,27 @@ async function lookUpCountry(doc, handle, index, fetchPage) {
  * @param {typeof fetchPageWithRetry} [options.fetchPage]
  * @param {() => number} [options.now]
  * @param {() => number} [options.cooldownMinutes]
- * @returns {Promise<{partners: number, fetched: number, cached: number, stopped: boolean}>}
+ * @param {string} [options.tabLabel]
+ * @returns {Promise<{partners: number, fetched: number, cached: number, stopped: boolean, us: number, foreign: number, unknown: number}>}
  */
 export async function flagProposedPartners(doc, {
   storage = localStore(),
   fetchPage = fetchPageWithRetry,
   now = Date.now,
-  cooldownMinutes = cooldownRemainingMinutes
+  cooldownMinutes = cooldownRemainingMinutes,
+  tabLabel = Routes.isTransactionOffers() ? 'Offers' : 'Proposed'
 } = {}) {
   const partners = findProposedPartners(doc);
-  const summary = { partners: partners.size, fetched: 0, cached: 0, stopped: false };
-  if (partners.size === 0) return summary;
+  const summary = { partners: partners.size, fetched: 0, cached: 0, stopped: false, us: 0, foreign: 0, unknown: 0 };
+  const tally = (status) => {
+    if (status === COUNTRY_STATUS.US) summary.us++;
+    else if (status === COUNTRY_STATUS.FOREIGN) summary.foreign++;
+    else summary.unknown++;
+  };
+  if (partners.size === 0) {
+    logCountrySummary(tabLabel, summary);
+    return summary;
+  }
 
   const cache = readCountryCache(storage, now());
   const pending = [];
@@ -816,14 +848,19 @@ export async function flagProposedPartners(doc, {
       return;
     }
     summary.cached++;
+    tally(hit.status);
     partner.anchors.forEach((anchor) => markPartner(doc, anchor, hit));
   });
-  if (pending.length === 0) return summary;
+  if (pending.length === 0) {
+    logCountrySummary(tabLabel, summary);
+    return summary;
+  }
 
   const remaining = cooldownMinutes();
   if (remaining > 0) {
     Log(`Transaction Enhancer: partner country lookups skipped, cooldown active (${remaining} min remaining).`, 'warn', 'client');
     summary.stopped = true;
+    logCountrySummary(tabLabel, summary);
     return summary;
   }
 
@@ -844,8 +881,10 @@ export async function flagProposedPartners(doc, {
       Log(`Transaction Enhancer: country lookup failed for ${partner.handle}: ${error.message}`, 'warn', 'server');
       result = { status: COUNTRY_STATUS.UNKNOWN, reason: UNKNOWN_REASON.LOOKUP_FAILED };
     }
+    tally(result.status);
     partner.anchors.forEach((anchor) => markPartner(doc, anchor, result));
   }
+  logCountrySummary(tabLabel, summary);
   return summary;
 }
 
@@ -866,8 +905,9 @@ export function initTransactionEnhancer() {
     if (actions.conflictHighlighter) captureTransactionWarnings(document, txId);
     if (actions.packingSlipControl) evaluatePackingSlipState(document);
     if (actions.feedbackControl) evaluateFeedbackControl(document);
-    if (actions.proposedCountryFlag && Routes.isTransactionProposed()) {
-      flagProposedPartners(document).catch((error) => {
+    if (actions.proposedCountryFlag && (Routes.isTransactionProposed() || Routes.isTransactionOffers())) {
+      const tabLabel = Routes.isTransactionOffers() ? 'Offers' : 'Proposed';
+      flagProposedPartners(document, { tabLabel }).catch((error) => {
         Log(`Transaction Enhancer: partner country check failed: ${error.message}`, 'error');
       });
     }

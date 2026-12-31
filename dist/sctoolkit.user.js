@@ -1663,6 +1663,7 @@
     isTransactionRemoveItems: () => Routes.isTransactions() && transactionMode(window) === "removeitems",
     // "Proposed" is the list tab; "Propose" (no d) is the Create form.
     isTransactionProposed: () => Routes.isTransactions() && transactionMode(window) === "proposed",
+    isTransactionOffers: () => Routes.isTransactions() && transactionMode(window) === "offers",
     isMemberFeedbackAdd: () => path().includes("/memberfeedback.cfm") && transactionMode(window) === "add",
     isCollection: () => path().includes("collection") && !path().includes("addmultiples") && !path().includes("printyourcollection") && !window.location.search.toLowerCase().includes("mode=print"),
     isCollectionBrowse: () => path().includes("collectionbrowse.cfm") && !path().includes("collectionbrowsep.cfm") && !path().includes("collectionbrowset.cfm"),
@@ -9338,6 +9339,7 @@ button.tk-add-btn {
   var PROFILE_LINK = 'a[href*="/Profile.cfm/"]';
   var FLAG_SRC = /^(?:https:\/\/www\.tcdb\.com)?\/Images\/Flags\/[\w./-]+\.png$/i;
   var US_NAME = "united states";
+  var US_FLAG_SRC = "/Images/Flags/32/US-United-States-Flag-icon.png";
   function profileHandle(anchor) {
     const raw = anchor?.getAttribute("href")?.match(/\/Profile\.cfm\/([^/?#]+)/i)?.[1];
     if (!raw) return null;
@@ -9376,7 +9378,7 @@ button.tk-add-btn {
     const flagSrc = FLAG_SRC.test(src) ? src.replace(/^https:\/\/www\.tcdb\.com/i, "") : null;
     const code = (src.match(/\/([A-Za-z]{2})-[^/]*$/)?.[1] || "").toUpperCase();
     const name = collapse(flag.getAttribute("title") || flag.getAttribute("alt"));
-    if (code === "US" || name.toLowerCase() === US_NAME) return { status: COUNTRY_STATUS.US, code: "US", name: name || "United States" };
+    if (code === "US" || name.toLowerCase() === US_NAME) return { status: COUNTRY_STATUS.US, code: "US", name: name || "United States", flagSrc: flagSrc || US_FLAG_SRC };
     if (!code && !name) return { status: COUNTRY_STATUS.UNKNOWN, reason: UNKNOWN_REASON.NONE_LISTED };
     return { status: COUNTRY_STATUS.FOREIGN, code, name: name || code, flagSrc };
   }
@@ -9416,9 +9418,21 @@ button.tk-add-btn {
   function markPartner(doc, anchor, result) {
     if (anchor.dataset.sctkCountry) return;
     anchor.dataset.sctkCountry = result.status;
-    if (result.status === COUNTRY_STATUS.US) return;
     const row = anchor.closest("tr");
     let marker;
+    if (result.status === COUNTRY_STATUS.US) {
+      const label = result.name || "United States";
+      marker = el(doc, "img", {
+        className: "sctk-tx-country-flag",
+        src: result.flagSrc || US_FLAG_SRC,
+        alt: label,
+        title: label,
+        width: 20,
+        height: 20
+      });
+      anchor.after(marker);
+      return;
+    }
     if (result.status === COUNTRY_STATUS.FOREIGN && result.flagSrc) {
       marker = el(doc, "img", {
         className: "sctk-tx-country-flag",
@@ -9449,15 +9463,29 @@ button.tk-add-btn {
     const Parser = doc.defaultView?.DOMParser || DOMParser;
     return parseMemberCountry(new Parser().parseFromString(html, "text/html"));
   }
+  function logCountrySummary(tabLabel, summary) {
+    const parts = [`${summary.us} US`, `${summary.foreign} Non-US`];
+    if (summary.unknown > 0) parts.push(`${summary.unknown} Unknown`);
+    Log(`${tabLabel}: ${parts.join(", ")} flagged`, "info", "client");
+  }
   async function flagProposedPartners(doc, {
     storage = localStore(),
     fetchPage = fetchPageWithRetry,
     now = Date.now,
-    cooldownMinutes = cooldownRemainingMinutes
+    cooldownMinutes = cooldownRemainingMinutes,
+    tabLabel = Routes.isTransactionOffers() ? "Offers" : "Proposed"
   } = {}) {
     const partners = findProposedPartners(doc);
-    const summary = { partners: partners.size, fetched: 0, cached: 0, stopped: false };
-    if (partners.size === 0) return summary;
+    const summary = { partners: partners.size, fetched: 0, cached: 0, stopped: false, us: 0, foreign: 0, unknown: 0 };
+    const tally = (status) => {
+      if (status === COUNTRY_STATUS.US) summary.us++;
+      else if (status === COUNTRY_STATUS.FOREIGN) summary.foreign++;
+      else summary.unknown++;
+    };
+    if (partners.size === 0) {
+      logCountrySummary(tabLabel, summary);
+      return summary;
+    }
     const cache2 = readCountryCache(storage, now());
     const pending = [];
     partners.forEach((partner, key) => {
@@ -9467,13 +9495,18 @@ button.tk-add-btn {
         return;
       }
       summary.cached++;
+      tally(hit.status);
       partner.anchors.forEach((anchor) => markPartner(doc, anchor, hit));
     });
-    if (pending.length === 0) return summary;
+    if (pending.length === 0) {
+      logCountrySummary(tabLabel, summary);
+      return summary;
+    }
     const remaining = cooldownMinutes();
     if (remaining > 0) {
       Log(`Transaction Enhancer: partner country lookups skipped, cooldown active (${remaining} min remaining).`, "warn", "client");
       summary.stopped = true;
+      logCountrySummary(tabLabel, summary);
       return summary;
     }
     for (const [key, partner] of pending) {
@@ -9493,8 +9526,10 @@ button.tk-add-btn {
         Log(`Transaction Enhancer: country lookup failed for ${partner.handle}: ${error.message}`, "warn", "server");
         result = { status: COUNTRY_STATUS.UNKNOWN, reason: UNKNOWN_REASON.LOOKUP_FAILED };
       }
+      tally(result.status);
       partner.anchors.forEach((anchor) => markPartner(doc, anchor, result));
     }
+    logCountrySummary(tabLabel, summary);
     return summary;
   }
   function initTransactionEnhancer() {
@@ -9512,8 +9547,9 @@ button.tk-add-btn {
       if (actions.conflictHighlighter) captureTransactionWarnings(document, txId);
       if (actions.packingSlipControl) evaluatePackingSlipState(document);
       if (actions.feedbackControl) evaluateFeedbackControl(document);
-      if (actions.proposedCountryFlag && Routes.isTransactionProposed()) {
-        flagProposedPartners(document).catch((error) => {
+      if (actions.proposedCountryFlag && (Routes.isTransactionProposed() || Routes.isTransactionOffers())) {
+        const tabLabel = Routes.isTransactionOffers() ? "Offers" : "Proposed";
+        flagProposedPartners(document, { tabLabel }).catch((error) => {
           Log(`Transaction Enhancer: partner country check failed: ${error.message}`, "error");
         });
       }
@@ -9628,14 +9664,14 @@ button.tk-add-btn {
     {
       id: "transactionEnhancer",
       name: "Transaction Enhancer",
-      description: "Packing slip and Give Feedback button (when Mailing Info appears) on transaction pages, positive feedback auto-drafting on MemberFeedback, highlighting of conflicting trade items, and flags for partners outside the United States on Proposed transactions.",
+      description: "Packing slip and Give Feedback button (when Mailing Info appears) on transaction pages, positive feedback auto-drafting on MemberFeedback, highlighting of conflicting trade items, and partner country flags on Proposed and Offers transactions.",
       init: initTransactionEnhancer,
       isAsync: false,
       actionLabels: {
         packingSlipControl: "Generate Packing Slip Button",
         feedbackControl: "Give Feedback Button & Auto-Draft",
         conflictHighlighter: "Highlight Conflicting Trade Items",
-        proposedCountryFlag: "Flag Non-US Partners on Proposed Transactions"
+        proposedCountryFlag: "Flag Partner Country on Proposed & Offers Transactions"
       }
     }
   ];
