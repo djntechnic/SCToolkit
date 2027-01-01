@@ -23,6 +23,8 @@ import { detectBlock } from '../net/blockDetect.js';
 import { BlockedError, fetchPageWithRetry } from '../net/fetcher.js';
 import { cooldownRemainingMinutes, recordBlock } from '../net/setExport.js';
 import { icon } from '../ui/icons.js';
+import { renderQrSvg } from '../ui/qr.js';
+import { TCDB_LOGO_BW_DATA_URI } from '../ui/tcdbLogo.js';
 import { showToast } from '../ui/toast.js';
 
 export { resolveTransactionId };
@@ -169,76 +171,400 @@ function el(doc, tag, props = {}, children = []) {
 
 const line = (doc, textContent, className = '') => el(doc, 'div', { textContent, className });
 
+const SHIP_METHODS = ['PWE', 'USPS', 'Global Post'];
+const tracksMethod = (method) => method === 'USPS' || method === 'Global Post';
+
+function todayIso() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatAcceptedDate(raw) {
+  const match = String(raw || '').match(/(\d{1,2}\/\d{1,2}\/\d{4})/);
+  return match ? match[1] : collapse(raw);
+}
+
+function formatIsoDate(iso) {
+  const match = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return match ? `${match[2]}/${match[3]}/${match[1]}` : '';
+}
+
+function trackingUrl(method, raw) {
+  const clean = String(raw || '').replace(/\s+/g, '');
+  if (!clean) return '';
+  if (method === 'USPS') return `https://tools.usps.com/go/TrackConfirmAction?tLabels=${encodeURIComponent(clean)}`;
+  if (method === 'Global Post') return `https://www.goglobalpost.com/track/?t=${encodeURIComponent(clean)}`;
+  return '';
+}
+
+const USPS_S10 = /^[A-Z]{2}\d{9}[A-Z]{2}$/i;
+const USPS_DIGIT_LENGTHS = new Set([20, 22, 26, 30, 34]);
+
+function trackingStatus(method, raw) {
+  const clean = String(raw || '').replace(/[\s-]+/g, '').toUpperCase();
+  if (!clean) return { text: `Enter ${method} Tracking #`, valid: false, error: false };
+  if (/[^A-Z0-9]/.test(clean)) return { text: 'Invalid Characters', valid: false, error: true };
+  if (/^[A-Z]+$/.test(clean)) return { text: 'Must Contain Digits', valid: false, error: true };
+
+  if (method === 'USPS') {
+    if (USPS_S10.test(clean)) return { text: 'USPS · Valid S10', valid: true, error: false };
+    if (/[A-Z]/.test(clean)) return { text: 'USPS Must Be Digits or S10 Format', valid: false, error: true };
+    if (clean.length < 20) return { text: `Too Short for USPS (${clean.length}/20–22 Digits)`, valid: false, error: true };
+    if (clean.length > 34) return { text: `Too Long for USPS (${clean.length} Digits)`, valid: false, error: true };
+    if (USPS_DIGIT_LENGTHS.has(clean.length)) return { text: `USPS · ${clean.length} Digits Valid`, valid: true, error: false };
+    return { text: `Unexpected USPS Length (${clean.length} Digits)`, valid: false, error: true };
+  }
+
+  // Global Post
+  if (clean.length < 12) return { text: `Too Short (${clean.length} Chars, Min 12)`, valid: false, error: true };
+  if (clean.length > 34) return { text: `Too Long (${clean.length} Chars, Max 34)`, valid: false, error: true };
+  if (USPS_S10.test(clean)) return { text: 'Global Post · Valid S10', valid: true, error: false };
+  if (/^GP[A-Z0-9]{10,20}$/.test(clean)) return { text: 'Global Post · Valid', valid: true, error: false };
+  if (/^\d{20,22}$/.test(clean)) return { text: `Global Post · ${clean.length} Digits Valid`, valid: true, error: false };
+  return { text: 'Global Post · Valid Format', valid: true, error: false };
+}
+
 function addressBox(doc, className, title, party) {
   return el(doc, 'div', { className: `sctk-slip-party ${className}` }, [
     el(doc, 'h3', { textContent: title }),
-    ...party.address.map((text) => line(doc, text)),
+    el(doc, 'div', { className: 'sctk-slip-address' }, party.address.map((text) => line(doc, text))),
     line(doc, `Member: ${party.user}`, 'sctk-slip-member')
   ]);
 }
 
-function itemSection(doc, className, title, items) {
-  const row = (cells, tag = 'td') => el(doc, 'tr', {}, cells.map((textContent) => el(doc, tag, { textContent })));
+function itemSection(doc, className, title, items, { interactive = false } = {}) {
   const total = items.reduce((sum, item) => sum + item.qty, 0);
+  const checkboxes = [];
+  const headerRow = el(doc, 'tr', {}, ['✓', '#', 'Qty', 'Sport', 'Card', 'Notes'].map((label) => el(doc, 'th', { textContent: label })));
+  const bodyRows = items.map((item, index) => {
+    const checkCell = el(doc, 'td', { className: 'sctk-slip-check-cell' });
+    if (interactive) {
+      const box = el(doc, 'input', {
+        type: 'checkbox',
+        className: 'sctk-slip-check',
+        ariaLabel: `Confirm ${item.description}`
+      });
+      checkboxes.push(box);
+      checkCell.appendChild(box);
+    } else {
+      checkCell.textContent = '☐';
+    }
+    return el(doc, 'tr', {}, [
+      checkCell,
+      el(doc, 'td', { className: 'sctk-slip-num', textContent: String(index + 1) }),
+      el(doc, 'td', { className: 'sctk-slip-num', textContent: String(item.qty) }),
+      el(doc, 'td', { textContent: item.sport }),
+      el(doc, 'td', { textContent: item.description }),
+      el(doc, 'td', { className: 'sctk-slip-notes', textContent: item.notes })
+    ]);
+  });
   const table = el(doc, 'table', {}, [
-    el(doc, 'thead', {}, [row(['✓', '#', 'Qty', 'Sport', 'Card', 'Notes'], 'th')]),
-    el(doc, 'tbody', {}, items.map((item, index) =>
-      row(['☐', String(index + 1), String(item.qty), item.sport, item.description, item.notes])))
+    el(doc, 'thead', {}, [headerRow]),
+    el(doc, 'tbody', {}, bodyRows)
   ]);
-  return el(doc, 'section', { className }, [
-    el(doc, 'h3', { textContent: title }),
-    items.length ? table : line(doc, 'No cards listed.'),
+  const countBadge = el(doc, 'span', {
+    className: 'sctk-slip-count-badge',
+    textContent: `${items.length} ${items.length === 1 ? 'Item' : 'Items'} · ${total} ${total === 1 ? 'Card' : 'Cards'}`
+  });
+  const section = el(doc, 'section', { className }, [
+    el(doc, 'div', { className: 'sctk-slip-section-head' }, [
+      el(doc, 'h3', { textContent: title }),
+      countBadge
+    ]),
+    items.length ? table : line(doc, 'No Cards Listed.'),
     line(doc, `Line Items: ${items.length} · Total Cards: ${total}`, 'sctk-slip-total')
   ]);
+  return { section, checkboxes };
 }
 
-function slipSheet(doc, slip) {
+function buildToggle(doc, id, labelText, helperText) {
+  const input = el(doc, 'input', { type: 'checkbox', id, className: 'sctk-slip-toggle-input' });
+  const track = el(doc, 'span', { className: 'sctk-slip-toggle-track' }, [
+    el(doc, 'span', { className: 'sctk-slip-toggle-thumb' })
+  ]);
+  const wrapper = el(doc, 'label', { className: 'sctk-slip-toggle', htmlFor: id }, [
+    input,
+    track,
+    el(doc, 'span', { className: 'sctk-slip-toggle-text' }, [
+      el(doc, 'span', { className: 'sctk-slip-toggle-label', textContent: labelText }),
+      el(doc, 'span', { className: 'sctk-slip-toggle-helper', textContent: helperText })
+    ])
+  ]);
+  return { wrapper, input };
+}
+
+function openPackingSlip(doc, slip, opener) {
+  doc.getElementById('sctk-slip-overlay')?.remove();
+
+  let selectedMethod = '';
+  const initialDate = todayIso();
+
+  // --- Sticky top controls (non-printable chrome) ---
+  const wordmark = el(doc, 'span', { className: 'sctk-slip-wordmark', textContent: 'SCToolkit' });
+  const modalTitle = el(doc, 'span', {
+    className: 'sctk-slip-bar-title',
+    textContent: `Packing Slip — #${slip.transactionId}`
+  });
+  const print = el(doc, 'button', {
+    type: 'button',
+    id: 'sctk-slip-print',
+    className: 'sctk-btn sctk-slip-btn-print',
+    textContent: 'Print'
+  });
+  const cancel = el(doc, 'button', {
+    type: 'button',
+    id: 'sctk-slip-cancel',
+    className: 'sctk-btn sctk-slip-btn-cancel',
+    textContent: 'Cancel'
+  });
+
+  const confirmedToggle = buildToggle(doc, 'sctk-slip-confirm-all', 'Confirmed Checks', 'Check All Enclosed');
+  const sentOnlyToggle = buildToggle(doc, 'sctk-slip-sent-only', 'Show Only Sent', 'Hide In Exchange');
+
+  const methodButtons = SHIP_METHODS.map((method) => el(doc, 'button', {
+    type: 'button',
+    className: 'sctk-slip-method-btn',
+    textContent: method
+  }));
+  methodButtons.forEach((btn, i) => {
+    btn.dataset.method = SHIP_METHODS[i];
+    btn.setAttribute('aria-pressed', 'false');
+  });
+  const methodGroup = el(doc, 'div', {
+    id: 'sctk-slip-ship-method',
+    className: 'sctk-slip-method-group',
+    role: 'group'
+  }, methodButtons);
+  methodGroup.setAttribute('aria-label', 'Ship Method');
+
+  const methodField = el(doc, 'div', { className: 'sctk-slip-field' }, [
+    el(doc, 'span', { className: 'sctk-slip-field-label' }, [
+      doc.createTextNode('Ship Method '),
+      el(doc, 'span', { className: 'sctk-slip-required', textContent: '*' })
+    ]),
+    methodGroup
+  ]);
+
+  const trackingInput = el(doc, 'input', {
+    type: 'text',
+    id: 'sctk-slip-tracking-input',
+    className: 'sctk-slip-input sctk-slip-tracking-input',
+    placeholder: 'Enter Tracking Number',
+    autocomplete: 'off'
+  });
+  trackingInput.setAttribute('aria-label', 'Tracking Number');
+  const clearTrackingBtn = el(doc, 'button', {
+    type: 'button',
+    id: 'sctk-slip-tracking-clear',
+    className: 'sctk-slip-tracking-clear',
+    textContent: '×',
+    title: 'Clear Tracking Number'
+  });
+  clearTrackingBtn.setAttribute('aria-label', 'Clear Tracking Number');
+  const trackingHint = el(doc, 'span', { id: 'sctk-slip-tracking-hint', className: 'sctk-slip-tracking-hint' });
+  const trackingField = el(doc, 'div', { id: 'sctk-slip-tracking-field', className: 'sctk-slip-field sctk-slip-tracking-field', hidden: true }, [
+    el(doc, 'span', { className: 'sctk-slip-field-label', textContent: 'Tracking Number' }),
+    el(doc, 'div', { className: 'sctk-slip-tracking-wrap' }, [trackingInput, clearTrackingBtn]),
+    trackingHint
+  ]);
+
+  const shipDateInput = el(doc, 'input', {
+    type: 'date',
+    id: 'sctk-slip-ship-date',
+    className: 'sctk-slip-input sctk-slip-date-input',
+    value: initialDate
+  });
+  shipDateInput.setAttribute('aria-label', 'Ship Date');
+  const dateField = el(doc, 'div', { className: 'sctk-slip-field' }, [
+    el(doc, 'label', { className: 'sctk-slip-field-label', htmlFor: 'sctk-slip-ship-date', textContent: 'Ship Date' }),
+    shipDateInput
+  ]);
+
+  const controls = el(doc, 'div', { className: 'sctk-slip-controls' }, [
+    el(doc, 'div', { className: 'sctk-slip-controls-top' }, [
+      el(doc, 'div', { className: 'sctk-slip-controls-left' }, [wordmark, modalTitle]),
+      el(doc, 'div', { className: 'sctk-slip-actions' }, [print, cancel])
+    ]),
+    el(doc, 'div', { className: 'sctk-slip-controls-row' }, [
+      el(doc, 'div', { className: 'sctk-slip-toggles' }, [confirmedToggle.wrapper, sentOnlyToggle.wrapper]),
+      dateField
+    ]),
+    el(doc, 'div', { className: 'sctk-slip-controls-row sctk-slip-shipping-row' }, [
+      methodField,
+      trackingField
+    ])
+  ]);
+
+  // --- Printable packing slip sheet ---
   const meta = [
     ['Transaction #', slip.transactionId],
     ['Type', slip.type],
-    ['Accepted', slip.accepted],
+    ['Accepted', formatAcceptedDate(slip.accepted)],
     ['Printed', new Date().toLocaleDateString()]
   ].filter(([, value]) => value);
 
-  return el(doc, 'div', { className: 'sctk-slip-sheet' }, [
+  const sendingSection = itemSection(
+    doc,
+    'sctk-slip-sending',
+    `Enclosed in This Package: ${slip.to.user} Receives`,
+    slip.sending,
+    { interactive: true }
+  );
+  const receivingSection = itemSection(
+    doc,
+    'sctk-slip-receiving',
+    `In Exchange: ${slip.from.user} Receives`,
+    slip.receiving
+  );
+
+  const footerShipMethodVal = el(doc, 'span', { id: 'sctk-slip-footer-method', className: 'sctk-slip-footer-val', textContent: '—' });
+  const footerShipDateVal = el(doc, 'span', { id: 'sctk-slip-footer-date', className: 'sctk-slip-footer-val', textContent: formatIsoDate(initialDate) || '—' });
+  const footerTrackingVal = el(doc, 'span', { id: 'sctk-slip-footer-tracking', className: 'sctk-slip-footer-val' });
+  const footerTrackingLine = el(doc, 'div', { id: 'sctk-slip-footer-tracking-line', className: 'sctk-slip-footer-meta-item', hidden: true }, [
+    doc.createTextNode('Tracking #: '),
+    footerTrackingVal
+  ]);
+
+  const qrFrame = el(doc, 'div', { id: 'sctk-slip-qr-frame', className: 'sctk-slip-qr-frame' });
+  const qrBlock = el(doc, 'div', { id: 'sctk-slip-footer-qr', className: 'sctk-slip-qr', hidden: true }, [
+    qrFrame,
+    el(doc, 'span', { className: 'sctk-slip-qr-caption', textContent: 'Scan to Track' })
+  ]);
+
+  const footer = el(doc, 'footer', { className: 'sctk-slip-footer' }, [
+    el(doc, 'div', { className: 'sctk-slip-footer-text' }, [
+      el(doc, 'div', { className: 'sctk-slip-footer-meta' }, [
+        el(doc, 'div', { className: 'sctk-slip-footer-meta-item' }, [
+          doc.createTextNode('Ship Method: '),
+          footerShipMethodVal
+        ]),
+        el(doc, 'div', { className: 'sctk-slip-footer-meta-item' }, [
+          doc.createTextNode('Date Shipped: '),
+          footerShipDateVal
+        ]),
+        footerTrackingLine
+      ]),
+      line(doc, `When the package arrives, please update transaction #${slip.transactionId} on ${PLATFORM_NAME}. Thank you for the trade!`, 'sctk-slip-footer-note')
+    ]),
+    qrBlock
+  ]);
+
+  const metaCells = meta.flatMap(([label, value]) => [
+    el(doc, 'span', { className: 'sctk-slip-meta-label', textContent: `${label}:` }),
+    el(doc, 'span', { className: 'sctk-slip-meta-value', textContent: value })
+  ]);
+
+  const logoImg = el(doc, 'img', {
+    className: 'sctk-slip-logo',
+    src: TCDB_LOGO_BW_DATA_URI,
+    alt: ''
+  });
+  logoImg.setAttribute('aria-hidden', 'true');
+
+  const sheet = el(doc, 'div', { className: 'sctk-slip-sheet' }, [
     el(doc, 'header', { className: 'sctk-slip-header' }, [
-      el(doc, 'div', {}, [
-        line(doc, PLATFORM_NAME, 'sctk-slip-brand'),
-        line(doc, 'www.tcdb.com')
+      el(doc, 'div', { className: 'sctk-slip-brand-wrap' }, [
+        el(doc, 'div', { className: 'sctk-slip-brand' }, [
+          logoImg,
+          el(doc, 'span', { className: 'sctk-slip-sr-only', textContent: PLATFORM_NAME })
+        ]),
+        line(doc, 'www.tcdb.com', 'sctk-slip-url')
       ]),
       el(doc, 'div', { className: 'sctk-slip-meta' }, [
         el(doc, 'h2', { id: 'sctk-slip-title', textContent: 'Packing Slip' }),
-        ...meta.map(([label, value]) => line(doc, `${label}: ${value}`))
+        el(doc, 'div', { className: 'sctk-slip-meta-grid' }, metaCells)
       ])
     ]),
     el(doc, 'div', { className: 'sctk-slip-parties' }, [
       addressBox(doc, 'sctk-slip-from', 'Ship From', slip.from),
       addressBox(doc, 'sctk-slip-to', 'Ship To', slip.to)
     ]),
-    itemSection(doc, 'sctk-slip-sending', `Enclosed in This Package: ${slip.to.user} Receives`, slip.sending),
-    itemSection(doc, 'sctk-slip-receiving', `In Exchange: ${slip.from.user} Receives`, slip.receiving),
-    el(doc, 'footer', { className: 'sctk-slip-footer' }, [
-      line(doc, 'Packed By: ______________________     Date Shipped: ______________     Tracking #: ______________________'),
-      line(doc, `When the package arrives, please update transaction #${slip.transactionId} on ${PLATFORM_NAME}. Thank you for the trade!`)
-    ])
+    sendingSection.section,
+    receivingSection.section,
+    footer
   ]);
-}
 
-function openPackingSlip(doc, slip, opener) {
-  doc.getElementById('sctk-slip-overlay')?.remove();
-
-  const print = el(doc, 'button', { type: 'button', id: 'sctk-slip-print', className: 'sctk-btn', textContent: 'Print' });
-  const cancel = el(doc, 'button', { type: 'button', id: 'sctk-slip-cancel', className: 'sctk-btn', textContent: 'Cancel' });
-
-  const dialog = el(doc, 'div', { className: 'sctk-slip-dialog' }, [
-    slipSheet(doc, slip),
-    el(doc, 'div', { className: 'sctk-slip-actions' }, [print, cancel])
-  ]);
+  const dialog = el(doc, 'div', { className: 'sctk-slip-dialog' }, [controls, sheet]);
   dialog.setAttribute('role', 'dialog');
   dialog.setAttribute('aria-modal', 'true');
   dialog.setAttribute('aria-labelledby', 'sctk-slip-title');
 
   const overlay = el(doc, 'div', { id: 'sctk-slip-overlay' }, [dialog]);
+
+  // --- Reactive state wiring ---
+  const syncTracking = () => {
+    const showInput = tracksMethod(selectedMethod);
+    trackingField.hidden = !showInput;
+    const raw = trackingInput.value.trim();
+    const hasTracking = showInput && raw.length > 0;
+
+    if (showInput) {
+      const status = trackingStatus(selectedMethod, raw);
+      trackingHint.textContent = status.text;
+      trackingHint.classList.toggle('is-valid', status.valid);
+      trackingHint.classList.toggle('is-error', status.error);
+      trackingInput.classList.toggle('is-error', status.error);
+      clearTrackingBtn.hidden = raw.length === 0;
+    } else {
+      trackingInput.classList.remove('is-error');
+      trackingHint.classList.remove('is-error', 'is-valid');
+    }
+
+    footerTrackingLine.hidden = !hasTracking;
+    footerTrackingVal.textContent = hasTracking ? raw : '';
+
+    qrFrame.textContent = '';
+    if (hasTracking) {
+      const svg = renderQrSvg(doc, trackingUrl(selectedMethod, raw));
+      if (svg) qrFrame.appendChild(svg);
+      qrBlock.hidden = !svg;
+    } else {
+      qrBlock.hidden = true;
+    }
+  };
+
+  methodButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedMethod = btn.dataset.method;
+      methodGroup.classList.remove('is-error');
+      methodButtons.forEach((other) => {
+        const active = other === btn;
+        other.classList.toggle('is-active', active);
+        other.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      footerShipMethodVal.textContent = selectedMethod;
+      syncTracking();
+    });
+  });
+
+  trackingInput.addEventListener('input', syncTracking);
+  clearTrackingBtn.addEventListener('click', () => {
+    trackingInput.value = '';
+    syncTracking();
+    trackingInput.focus();
+  });
+
+  shipDateInput.addEventListener('input', () => {
+    footerShipDateVal.textContent = formatIsoDate(shipDateInput.value) || '—';
+  });
+
+  confirmedToggle.input.addEventListener('change', () => {
+    const checked = confirmedToggle.input.checked;
+    sendingSection.checkboxes.forEach((box) => { box.checked = checked; });
+  });
+  sendingSection.checkboxes.forEach((box) => {
+    box.addEventListener('change', () => {
+      confirmedToggle.input.checked = sendingSection.checkboxes.length > 0
+        && sendingSection.checkboxes.every((b) => b.checked);
+    });
+  });
+
+  sentOnlyToggle.input.addEventListener('change', () => {
+    receivingSection.section.hidden = sentOnlyToggle.input.checked;
+  });
 
   const close = () => {
     overlay.remove();
@@ -250,14 +576,22 @@ function openPackingSlip(doc, slip, opener) {
     if (event.key === 'Escape') close();
   }
 
-  print.addEventListener('click', () => doc.defaultView.print());
+  print.addEventListener('click', () => {
+    if (!selectedMethod) {
+      methodGroup.classList.add('is-error');
+      showToast({ message: 'Please select a Ship Method before printing.', variant: 'error' });
+      methodButtons[0]?.focus();
+      return;
+    }
+    doc.defaultView.print();
+  });
   cancel.addEventListener('click', close);
   overlay.addEventListener('click', (event) => { if (event.target === overlay) close(); });
   doc.addEventListener('keydown', onKey);
 
   doc.body.classList.add('sctk-slip-open');
   doc.body.appendChild(overlay);
-  print.focus();
+  methodButtons[0]?.focus();
 }
 
 function cannotGenerate(reason) {
