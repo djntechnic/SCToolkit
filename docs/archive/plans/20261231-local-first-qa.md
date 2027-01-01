@@ -292,13 +292,13 @@ git commit -m "ci: add local QA in three modes"
 
 **Acceptance:** QA exits 0 and `docs/plans/` holds no file for this topic. The branch changes the runner, so scoped mode runs every step and full is not repeated.
 
-- [ ] Run `python scripts/run_qa.py --mode scoped` in the foreground; confirm `$LASTEXITCODE -eq 0`
-- [ ] Review `git diff origin/master..HEAD` against the Global Constraints and Review Focus; report each finding as `[blocking]` or `[follow-up]`
-- [ ] Create the archive folder: `mkdir -p docs/archive/plans`
-- [ ] Archive the plan: `git mv docs/plans/20261231-local-first-qa.md docs/plans/20261231-local-first-qa-intake.json docs/archive/plans/`
-- [ ] Commit: `git commit -m "chore(docs): archive the local-first QA plan"`
-- [ ] Confirm `git status --porcelain` prints nothing
-- [ ] In the PR summary, copy the "After the Merge" steps from this plan
+- [x] Run `python scripts/run_qa.py --mode scoped` in the foreground; confirm `$LASTEXITCODE -eq 0`
+- [x] Review `git diff origin/master..HEAD` against the Global Constraints and Review Focus; report each finding as `[blocking]` or `[follow-up]`
+- [x] Create the archive folder: `mkdir -p docs/archive/plans`
+- [x] Archive the plan: `git mv docs/plans/20261231-local-first-qa.md docs/plans/20261231-local-first-qa-intake.json docs/archive/plans/`
+- [x] Commit: `git commit -m "chore(docs): archive the local-first QA plan"`
+- [x] Confirm `git status --porcelain` prints nothing
+- [x] In the PR summary, copy the "After the Merge" steps from this plan
 
 ## After the Merge
 
