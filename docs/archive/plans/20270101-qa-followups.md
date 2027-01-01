@@ -99,7 +99,7 @@
 - Command: `python scripts/run_qa.py --mode scoped`
 - Exit code verification: `$LASTEXITCODE -eq 0`
 
-- [ ] Run the delta verification
-- [ ] Review `git diff origin/master..HEAD` against the Global Constraints; report each finding as `[blocking]` or `[follow-up]`
-- [ ] Archive: `mkdir -p docs/archive/plans` then `git mv docs/plans/20270101-qa-followups.md docs/plans/20270101-qa-followups-intake.json docs/archive/plans/`
-- [ ] Commit: `git commit -m "chore(qa): archive the QA follow-ups plan"`, then confirm `git status --porcelain` prints nothing
+- [x] Run the delta verification
+- [x] Review `git diff origin/master..HEAD` against the Global Constraints; report each finding as `[blocking]` or `[follow-up]`
+- [x] Archive: `mkdir -p docs/archive/plans` then `git mv docs/plans/20270101-qa-followups.md docs/plans/20270101-qa-followups-intake.json docs/archive/plans/`
+- [x] Commit: `git commit -m "chore(qa): archive the QA follow-ups plan"`, then confirm `git status --porcelain` prints nothing
