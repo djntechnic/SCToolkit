@@ -84,3 +84,6 @@ test/fixtures/*
 test/fixtures/*.html
 test/fixtures/real/
 test/fixtures/submitted/
+.qa/
+.diag/
+__pycache__/
