@@ -66,7 +66,7 @@
 - Target runtime: `<30s`
 - Exit code verification: `$LASTEXITCODE -eq 0`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `scripts/tests/test_run_qa.py`:
 
@@ -130,16 +130,16 @@ def test_changed_files_cover_the_branch_and_the_working_tree(monkeypatch, tmp_pa
     assert run_qa.changed_files("scoped") == ["committed.txt", "new.txt"]
 ```
 
-- [ ] **Step 2: Run it to verify it fails**
+- [x] **Step 2: Run it to verify it fails**
 
 Command: `python -m pytest scripts/tests/test_run_qa.py -q`
 Expected: FAIL. `scripts/run_qa.py` does not exist (`$LASTEXITCODE -ne 0`).
 
-- [ ] **Step 3: Take the current encoding checker**
+- [x] **Step 3: Take the current encoding checker**
 
 Run `cp scripts/maintenance/managed/check_encoding_hygiene.py scripts/check_encoding_hygiene.py`.
 
-- [ ] **Step 4: Write the runner**
+- [x] **Step 4: Write the runner**
 
 Create `scripts/run_qa.py`:
 
@@ -227,7 +227,7 @@ if __name__ == "__main__":
     sys.exit(main())
 ```
 
-- [ ] **Step 5: Register the gate and update the docs**
+- [x] **Step 5: Register the gate and update the docs**
 
 Apply this diff:
 
@@ -257,14 +257,14 @@ Apply this diff:
 
 Run `pwsh -NoProfile -File C:/Dev/agentic-kit/scripts/Sync-AgenticTooling.ps1 -Repo SCToolkit`. It puts `qa_gate.py` in `scripts/maintenance/managed/`, which git ignores.
 
-- [ ] **Step 6: Verify**
+- [x] **Step 6: Verify**
 
 Command: `python -m pytest scripts/tests/test_run_qa.py -q`
 Expected: PASS with `$LASTEXITCODE -eq 0`
 Command: `python scripts/run_qa.py --mode fast`
 Expected: PASS with `$LASTEXITCODE -eq 0`. A change to the runner runs every step, so this takes as long as a full run
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add scripts/tests/test_run_qa.py scripts/check_encoding_hygiene.py scripts/run_qa.py .gitignore CLAUDE.md agentic.toml

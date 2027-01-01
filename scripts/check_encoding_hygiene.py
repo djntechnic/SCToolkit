@@ -12,6 +12,7 @@ Contract:
   - Approved BOM exceptions: .sln.
   - Binary files ignored: .png, .jpg, .jpeg, .gif, .ico, .webp, .woff, .woff2,
     .zip, .gz, .tar, .wasm, .exe, .dll, .pdf, .xlsx.
+  - Byte-exact files ignored: tracked files marked `-text` in .gitattributes.
 
 Exit codes:
   0 - Clean. All tracked files passed validation.
@@ -33,6 +34,7 @@ BINARY_EXTENSIONS = {
     ".jpeg",
     ".gif",
     ".ico",
+    ".icns",
     ".webp",
     ".woff",
     ".woff2",
@@ -47,6 +49,7 @@ BINARY_EXTENSIONS = {
     ".dll",
     ".pdf",
     ".xlsx",
+    ".shortcut",
 }
 
 APPROVED_CRLF_EXTENSIONS = {".bat", ".cmd"}
@@ -84,6 +87,17 @@ def scan_file(path: Path) -> list[str]:
     return violations
 
 
+def list_tracked(root: Path, *pathspecs: str) -> list[Path]:
+    """Return the tracked files under root, limited to pathspecs when given."""
+    proc = subprocess.run(
+        ["git", "ls-files", "-z", "--", *pathspecs],
+        cwd=root,
+        capture_output=True,
+        check=True,
+    )
+    return [root / p.decode("utf-8") for p in proc.stdout.split(b"\0") if p]
+
+
 def main(argv: list[str] | None = None) -> int:
     """Scan tracked repository files for encoding and line-ending hygiene.
 
@@ -102,33 +116,28 @@ def main(argv: list[str] | None = None) -> int:
         "--root",
         type=Path,
         default=REPO_ROOT,
-        help="Repository root directory. Defaults to bedrock-ai-kit root.",
+        help="Repository root directory. Defaults to agentic-kit root.",
     )
 
     args = parser.parse_args(argv if argv is not None else [])
 
     root = args.root.resolve()
 
-    if args.files:
-        paths = [root / f if not f.is_absolute() else f for f in args.files]
-    else:
-        try:
-            proc = subprocess.run(
-                ["git", "ls-files", "-z"],
-                cwd=root,
-                capture_output=True,
-                check=True,
-            )
-            raw_paths = proc.stdout.split(b"\0")
-            paths = [root / p.decode("utf-8") for p in raw_paths if p]
-        except (subprocess.SubprocessError, OSError) as err:
-            print(f"Error querying git ls-files: {err}", file=sys.stderr)
-            return 1
+    try:
+        if args.files:
+            paths = [root / f if not f.is_absolute() else f for f in args.files]
+        else:
+            paths = list_tracked(root)
+        # `-text` tells git to keep a file's bytes as they are, so its BOM or CRLF is intended.
+        byte_exact = set(list_tracked(root, ":(attr:-text)"))
+    except (subprocess.SubprocessError, OSError) as err:
+        print(f"Error querying git ls-files: {err}", file=sys.stderr)
+        return 1
 
     violation_count = 0
 
     for file_path in paths:
-        if not file_path.is_file():
+        if file_path in byte_exact or not file_path.is_file():
             continue
 
         file_violations = scan_file(file_path)

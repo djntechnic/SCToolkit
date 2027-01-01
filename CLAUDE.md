@@ -11,6 +11,7 @@
 - **Build**: `npm run build`
 - **Watch/Dev**: `npm run dev`
 - **Gate**: `npm run check` — lint, build, test, and `verify-dist.js` in one shot.
+- **Before a merge**: `python scripts/run_qa.py --mode scoped` runs the same four steps and the encoding check. `/finalize-pr` runs it and posts the `local-qa` status. Hosted CI also runs on every PR.
 
 ## Verification Invariant (MANDATORY)
 

@@ -52,5 +52,9 @@ scripts = [
   "Convert-PlanToIntake.ps1",
   "PROMPT_BUILD_INTAKE.md",
   "check_encoding_hygiene.py",
+  "qa_gate.py",
 ]
+
+[qa]
+hosted_ci = "pull-request"
 
