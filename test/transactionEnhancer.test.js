@@ -176,17 +176,172 @@ test('the slip is laid out as a company packing slip', () => {
   assert.doesNotMatch(text('.sctk-slip-sending'), /Alex Faedo/);
 });
 
-test('the modal prints and cancels', () => {
+test('the modal requires Ship Method before printing, then prints and cancels', () => {
   const doc = overviewWithMailingInfo();
   let printed = 0;
   doc.defaultView.print = () => { printed++; };
   evaluatePackingSlipState(doc);
   slipButton(doc).click();
+
+  doc.getElementById('sctk-slip-print').click();
+  assert.equal(printed, 0);
+  assert.equal(doc.getElementById('sctk-slip-ship-method').classList.contains('is-error'), true);
+
+  doc.querySelector('[data-method="PWE"]').click();
   doc.getElementById('sctk-slip-print').click();
   assert.equal(printed, 1);
   doc.getElementById('sctk-slip-cancel').click();
   assert.equal(overlay(doc), null);
   assert.equal(doc.body.classList.contains('sctk-slip-open'), false);
+});
+
+test('sticky header excludes B&W Print Optimized label and footer excludes Packed By and Reference label', () => {
+  const doc = overviewWithMailingInfo();
+  evaluatePackingSlipState(doc);
+  slipButton(doc).click();
+
+  const controls = doc.querySelector('.sctk-slip-controls');
+  assert.ok(controls.querySelector('#sctk-slip-print'));
+  assert.ok(controls.querySelector('#sctk-slip-cancel'));
+  assert.doesNotMatch(controls.textContent, /B&W Print Optimized/i);
+
+  const sheetText = doc.querySelector('.sctk-slip-sheet').textContent;
+  assert.doesNotMatch(sheetText, /Packed By/i);
+  assert.doesNotMatch(sheetText, /Reference.*Not Enclosed/i);
+  assert.ok(doc.querySelector('.sctk-slip-footer'));
+});
+
+test('Confirmed Checks and Show Only Sent toggles update the slip sheet', () => {
+  const doc = overviewWithMailingInfo();
+  evaluatePackingSlipState(doc);
+  slipButton(doc).click();
+
+  const confirmAll = doc.getElementById('sctk-slip-confirm-all');
+  const boxes = Array.from(doc.querySelectorAll('.sctk-slip-sending .sctk-slip-check'));
+  assert.equal(boxes.length, 2);
+  assert.equal(boxes.every((b) => !b.checked), true);
+
+  confirmAll.checked = true;
+  confirmAll.dispatchEvent(new doc.defaultView.Event('change'));
+  assert.equal(boxes.every((b) => b.checked), true);
+
+  boxes[0].checked = false;
+  boxes[0].dispatchEvent(new doc.defaultView.Event('change'));
+  assert.equal(confirmAll.checked, false);
+
+  const sentOnly = doc.getElementById('sctk-slip-sent-only');
+  const receiving = doc.querySelector('.sctk-slip-receiving');
+  const footer = doc.querySelector('.sctk-slip-footer');
+  assert.equal(receiving.hidden, false);
+  assert.equal(footer.hidden, false);
+
+  sentOnly.checked = true;
+  sentOnly.dispatchEvent(new doc.defaultView.Event('change'));
+  assert.equal(receiving.hidden, true);
+  assert.equal(footer.hidden, false);
+});
+
+test('Tracking Number and QR code show only for USPS or Global Post with a value, and Ship Date populates footer', () => {
+  const doc = overviewWithMailingInfo();
+  evaluatePackingSlipState(doc);
+  slipButton(doc).click();
+
+  const trackingField = doc.getElementById('sctk-slip-tracking-field');
+  const trackingInput = doc.getElementById('sctk-slip-tracking-input');
+  const footerTrackingLine = doc.getElementById('sctk-slip-footer-tracking-line');
+  const footerQr = doc.getElementById('sctk-slip-footer-qr');
+  const footerMethod = doc.getElementById('sctk-slip-footer-method');
+  const footerDate = doc.getElementById('sctk-slip-footer-date');
+  const shipDate = doc.getElementById('sctk-slip-ship-date');
+
+  // Initially unselected -> tracking hidden everywhere
+  assert.equal(trackingField.hidden, true);
+  assert.equal(footerTrackingLine.hidden, true);
+  assert.equal(footerQr.hidden, true);
+
+  // PWE -> still hidden everywhere
+  doc.querySelector('[data-method="PWE"]').click();
+  assert.equal(footerMethod.textContent, 'PWE');
+  assert.equal(trackingField.hidden, true);
+  assert.equal(footerTrackingLine.hidden, true);
+  assert.equal(footerQr.hidden, true);
+
+  // USPS with empty tracking -> input visible, footer tracking & QR hidden
+  doc.querySelector('[data-method="USPS"]').click();
+  assert.equal(footerMethod.textContent, 'USPS');
+  assert.equal(trackingField.hidden, false);
+  assert.equal(footerTrackingLine.hidden, true);
+  assert.equal(footerQr.hidden, true);
+
+  // USPS with valid tracking -> footer tracking & SVG QR visible with "Scan to Track"
+  trackingInput.value = '9400 1118 9922 3344 5566 77';
+  trackingInput.dispatchEvent(new doc.defaultView.Event('input'));
+  assert.equal(footerTrackingLine.hidden, false);
+  assert.match(footerTrackingLine.textContent, /9400 1118 9922 3344 5566 77/);
+  assert.equal(footerQr.hidden, false);
+  assert.ok(footerQr.querySelector('svg.sctk-slip-qr-svg'));
+  assert.match(footerQr.textContent, /Scan to Track/);
+  assert.match(doc.getElementById('sctk-slip-tracking-hint').textContent, /USPS · 22 Digits Valid/);
+
+  // Switching back to PWE hides header & footer tracking + QR
+  doc.querySelector('[data-method="PWE"]').click();
+  assert.equal(trackingField.hidden, true);
+  assert.equal(footerTrackingLine.hidden, true);
+  assert.equal(footerQr.hidden, true);
+
+  // Global Post shows it again with existing value
+  doc.querySelector('[data-method="Global Post"]').click();
+  assert.equal(trackingField.hidden, false);
+  assert.equal(footerTrackingLine.hidden, false);
+  assert.equal(footerQr.hidden, false);
+
+  // Ship Date updates footer Date Shipped
+  shipDate.value = '2027-01-15';
+  shipDate.dispatchEvent(new doc.defaultView.Event('input'));
+  assert.equal(footerDate.textContent, '01/15/2027');
+});
+
+test('USPS and Global Post tracking validation flags all-letter and short values in red', () => {
+  const doc = overviewWithMailingInfo();
+  evaluatePackingSlipState(doc);
+  slipButton(doc).click();
+
+  const trackingInput = doc.getElementById('sctk-slip-tracking-input');
+  const hint = doc.getElementById('sctk-slip-tracking-hint');
+
+  doc.querySelector('[data-method="USPS"]').click();
+
+  // All letters -> red error
+  trackingInput.value = 'ddddddddddddddddddddddddd';
+  trackingInput.dispatchEvent(new doc.defaultView.Event('input'));
+  assert.equal(hint.classList.contains('is-error'), true);
+  assert.equal(trackingInput.classList.contains('is-error'), true);
+  assert.match(hint.textContent, /Must Contain Digits/);
+
+  // Too short numeric -> red error
+  trackingInput.value = '9400111899';
+  trackingInput.dispatchEvent(new doc.defaultView.Event('input'));
+  assert.equal(hint.classList.contains('is-error'), true);
+  assert.match(hint.textContent, /Too Short for USPS/);
+
+  // Valid S10 international -> green valid
+  trackingInput.value = 'LZ123456789US';
+  trackingInput.dispatchEvent(new doc.defaultView.Event('input'));
+  assert.equal(hint.classList.contains('is-valid'), true);
+  assert.equal(hint.classList.contains('is-error'), false);
+
+  // Global Post short value -> red error
+  doc.querySelector('[data-method="Global Post"]').click();
+  trackingInput.value = 'GP12345';
+  trackingInput.dispatchEvent(new doc.defaultView.Event('input'));
+  assert.equal(hint.classList.contains('is-error'), true);
+  assert.match(hint.textContent, /Too Short/);
+
+  // Global Post valid value -> green valid
+  trackingInput.value = 'GP12345678901234';
+  trackingInput.dispatchEvent(new doc.defaultView.Event('input'));
+  assert.equal(hint.classList.contains('is-valid'), true);
+  assert.equal(hint.classList.contains('is-error'), false);
 });
 
 test('missing addresses report that it cannot generate', () => {

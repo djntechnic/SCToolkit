@@ -391,36 +391,106 @@ tr.sctk-tx-country-unknown > td:first-child { border-left: 3px solid var(--tk-am
 .sctk-tx-country-icon .tk-icon { width: 14px; height: 14px; }
 tr.sctk-tx-country-unknown .sctk-tx-country-icon { color: var(--tk-amber); }
 tr.sctk-tx-country-foreign .sctk-tx-country-icon { color: var(--tk-red); }
-#sctk-slip-overlay { position: fixed; inset: 0; z-index: var(--tk-z-overlay); display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.55); }
-.sctk-slip-dialog { display: flex; flex-direction: column; width: min(850px, 100%); max-height: 92vh; background: var(--tk-bg-elevated); color: var(--tk-text); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); font-family: var(--tk-font-ui); }
-/* The sheet is a preview of paper, so it stays dark-on-white in both themes. */
-.sctk-slip-sheet { --sctk-paper: #ffffff; --sctk-ink: #111111; --sctk-rule: #bbbbbb; --sctk-band: #eeeeee; overflow-y: auto; padding: 24px; background: var(--sctk-paper); color: var(--sctk-ink); text-align: left; font-size: 12px; line-height: 1.4; }
+#sctk-slip-overlay { position: fixed; inset: 0; z-index: var(--tk-z-overlay); display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 18, 51, 0.65); }
+.sctk-slip-dialog { display: flex; flex-direction: column; width: min(920px, 100%); max-height: 92vh; background: #ffffff; color: #001233; border: 1px solid #002855; border-radius: var(--tk-radius-md); overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0, 18, 51, 0.5), 0 8px 10px -6px rgba(0, 18, 51, 0.35); font-family: var(--tk-font-ui); }
+.sctk-slip-controls { flex-shrink: 0; position: sticky; top: 0; z-index: 2; background: linear-gradient(180deg, #001845 0%, #001233 100%); color: #f1f5f9; border-bottom: 2px solid #0466c8; padding: 8px 14px; display: flex; flex-direction: column; gap: 8px; }
+.sctk-slip-controls-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sctk-slip-controls-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sctk-slip-wordmark { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 4px; background: #0466c8; color: #ffffff; font-family: var(--tk-font-mono); font-size: 10px; font-weight: 700; letter-spacing: 0.04em; }
+.sctk-slip-bar-title { font-family: var(--tk-font-mono); font-size: 12px; font-weight: 700; letter-spacing: 0.02em; color: #ffffff; white-space: nowrap; }
+.sctk-slip-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.sctk-slip-btn-print { height: 24px; padding: 0 12px; background: #0466c8; border: 1px solid #0466c8; color: #ffffff; border-radius: 4px; font-size: 11px; font-weight: 600; cursor: pointer; }
+.sctk-slip-btn-print:hover { background: #0353a4; border-color: #0353a4; }
+.sctk-slip-btn-cancel { height: 24px; padding: 0 10px; background: transparent; border: 1px solid #5c677d; color: #e2e8f0; border-radius: 4px; font-size: 11px; font-weight: 600; cursor: pointer; }
+.sctk-slip-btn-cancel:hover { background: #002855; color: #ffffff; }
+.sctk-slip-controls-row { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 10px 14px; padding-top: 6px; border-top: 1px solid #002855; }
+.sctk-slip-shipping-row { justify-content: flex-start; min-height: 24px; flex-wrap: wrap; }
+.sctk-slip-toggles { display: flex; align-items: center; gap: 14px; flex-wrap: nowrap; }
+.sctk-slip-toggle { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; margin: 0; }
+.sctk-slip-toggle-input { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
+.sctk-slip-toggle-track { position: relative; width: 30px; height: 16px; border-radius: 999px; background: #5c677d; border: 1px solid #7d8597; transition: background 0.15s ease; flex-shrink: 0; }
+.sctk-slip-toggle-thumb { position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #ffffff; transition: transform 0.15s ease; }
+.sctk-slip-toggle-input:checked + .sctk-slip-toggle-track { background: #059669; border-color: #34d399; }
+.sctk-slip-toggle-input:checked + .sctk-slip-toggle-track .sctk-slip-toggle-thumb { transform: translateX(14px); }
+.sctk-slip-toggle-input:focus-visible + .sctk-slip-toggle-track { outline: 2px solid #0466c8; outline-offset: 2px; }
+.sctk-slip-toggle-text { display: flex; flex-direction: column; line-height: 1.15; }
+.sctk-slip-toggle-label { font-size: 10.5px; font-weight: 600; color: #f8fafc; }
+.sctk-slip-toggle-helper { font-size: 9px; color: #979dac; }
+.sctk-slip-field { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.sctk-slip-field[hidden] { display: none !important; }
+.sctk-slip-field-label { font-size: 10px; font-weight: 600; color: #cbd5e1; white-space: nowrap; }
+.sctk-slip-required { color: #f87171; }
+.sctk-slip-method-group { display: inline-flex; border: 1px solid #5c677d; border-radius: 4px; overflow: hidden; }
+.sctk-slip-method-group.is-error { border-color: #f87171; box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.35); }
+.sctk-slip-method-btn { height: 22px; padding: 0 8px; border: 0; border-right: 1px solid #5c677d; background: #001845; color: #e2e8f0; font-size: 10px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.sctk-slip-method-btn:last-child { border-right: 0; }
+.sctk-slip-method-btn:hover { background: #002855; color: #ffffff; }
+.sctk-slip-method-btn.is-active { background: #0466c8; color: #ffffff; }
+.sctk-slip-method-btn:focus-visible { outline: 2px solid #93c5fd; outline-offset: -2px; }
+.sctk-slip-tracking-wrap { position: relative; display: inline-flex; align-items: center; }
+.sctk-slip-input { height: 22px; padding: 0 6px; border: 1px solid #5c677d; border-radius: 4px; background: #ffffff; color: #001233; font-family: var(--tk-font-mono); font-size: 10.5px; }
+.sctk-slip-input:focus { outline: none; border-color: #0466c8; box-shadow: 0 0 0 2px rgba(4, 102, 200, 0.3); }
+.sctk-slip-input.is-error { border-color: #f87171; box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.3); }
+.sctk-slip-tracking-input { width: 205px; padding-right: 20px; font-variant-numeric: tabular-nums; }
+.sctk-slip-tracking-clear { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; border: 0; background: transparent; color: #5c677d; font-size: 13px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.sctk-slip-tracking-clear[hidden] { display: none; }
+.sctk-slip-tracking-clear:hover { color: #001233; }
+.sctk-slip-tracking-hint { font-family: var(--tk-font-mono); font-size: 9.5px; color: #cbd5e1; white-space: nowrap; }
+.sctk-slip-tracking-hint.is-valid { color: #34d399; }
+.sctk-slip-tracking-hint.is-error { color: #f87171; font-weight: 600; }
+.sctk-slip-date-input { width: 122px; }
+/* The sheet is a preview of paper, so it stays crisp monochrome dark-on-white in both themes. */
+.sctk-slip-sheet { --sctk-paper: #ffffff; --sctk-ink: #111111; --sctk-muted: #444444; --sctk-rule: #999999; --sctk-rule-light: #d0d0d0; flex: 1 1 auto; display: flex; flex-direction: column; overflow-y: auto; padding: 24px 28px; background: var(--sctk-paper); color: var(--sctk-ink); text-align: left; font-size: 11.5px; line-height: 1.4; }
 .sctk-slip-sheet h2, .sctk-slip-sheet h3 { margin: 0; color: inherit; font-family: inherit; }
-.sctk-slip-header { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 10px; border-bottom: 3px solid var(--sctk-ink); }
-.sctk-slip-brand { font-size: 20px; font-weight: 700; }
-.sctk-slip-meta { text-align: right; }
-.sctk-slip-meta h2 { font-size: 22px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-.sctk-slip-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 14px 0; }
-.sctk-slip-party { border: 1px solid var(--sctk-rule); padding: 0 10px 8px; font-size: 13px; }
-.sctk-slip-party h3 { margin: 0 -10px 8px; padding: 3px 10px; background: var(--sctk-band); font-size: 11px; font-weight: 700; text-transform: uppercase; }
-.sctk-slip-member { margin-top: 6px; font-size: 11px; }
-.sctk-slip-sheet section { margin-bottom: 14px; }
-.sctk-slip-sheet section h3 { margin-bottom: 4px; font-size: 13px; font-weight: 700; }
-.sctk-slip-sheet table { width: 100%; border-collapse: collapse; color: inherit; font-size: 11px; }
-.sctk-slip-sheet th, .sctk-slip-sheet td { padding: 3px 6px; border: 1px solid var(--sctk-rule); text-align: left; vertical-align: top; }
-.sctk-slip-sheet th { background: var(--sctk-band); }
+.sctk-slip-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 10px; border-bottom: 2px solid var(--sctk-ink); flex-shrink: 0; }
+.sctk-slip-brand-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.sctk-slip-brand { display: block; line-height: 0; }
+.sctk-slip-logo { display: block; height: 50px; width: auto; }
+.sctk-slip-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.sctk-slip-url { font-family: var(--tk-font-mono); font-size: 10.5px; color: var(--sctk-muted); }
+.sctk-slip-meta { text-align: right; flex-shrink: 0; }
+.sctk-slip-meta h2 { font-family: var(--tk-font-mono); font-size: 18px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 3px; line-height: 1.05; }
+.sctk-slip-meta-grid { display: grid; grid-template-columns: auto auto; justify-content: end; column-gap: 6px; row-gap: 1px; font-family: var(--tk-font-mono); font-size: 10px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.sctk-slip-meta-label { color: var(--sctk-muted); text-align: right; white-space: nowrap; }
+.sctk-slip-meta-value { font-weight: 600; text-align: left; white-space: nowrap; }
+.sctk-slip-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0; flex-shrink: 0; }
+.sctk-slip-party { border: 1px solid var(--sctk-ink); padding: 8px 10px; font-size: 11.5px; background: #ffffff; }
+.sctk-slip-party h3 { margin: 0 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--sctk-rule-light); font-family: var(--tk-font-mono); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.sctk-slip-address { line-height: 1.4; }
+.sctk-slip-member { margin-top: 8px; padding-top: 4px; border-top: 1px solid var(--sctk-rule-light); font-size: 10.5px; font-family: var(--tk-font-mono); font-weight: 600; }
+.sctk-slip-sheet section { margin-bottom: 14px; flex-shrink: 0; }
+.sctk-slip-sheet section[hidden] { display: none !important; }
+.sctk-slip-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+.sctk-slip-sheet section h3 { font-size: 12px; font-weight: 700; }
+.sctk-slip-count-badge { font-family: var(--tk-font-mono); font-size: 9.5px; font-weight: 600; padding: 1px 6px; border: 1px solid var(--sctk-rule); border-radius: 3px; color: var(--sctk-ink); background: #ffffff; white-space: nowrap; }
+.sctk-slip-sheet table { width: 100%; border-collapse: collapse; color: inherit; font-size: 11px; background: #ffffff; }
+.sctk-slip-sheet th, .sctk-slip-sheet td { padding: 3px 6px; border: 1px solid var(--sctk-rule); text-align: left; vertical-align: middle; }
+.sctk-slip-sheet th { font-family: var(--tk-font-mono); font-size: 10px; font-weight: 700; border-bottom: 1.5px solid var(--sctk-ink); background: #ffffff; }
 .sctk-slip-sheet tr > :nth-child(-n+4) { width: 1%; white-space: nowrap; }
-.sctk-slip-total { margin-top: 4px; text-align: right; font-weight: 700; }
-.sctk-slip-footer { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--sctk-ink); white-space: pre-wrap; }
-.sctk-slip-footer div + div { margin-top: 10px; }
-.sctk-slip-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--tk-border); }
+.sctk-slip-check-cell { text-align: center !important; }
+.sctk-slip-check { width: 13px; height: 13px; margin: 0; accent-color: #111111; vertical-align: middle; cursor: pointer; }
+.sctk-slip-num { font-family: var(--tk-font-mono); font-variant-numeric: tabular-nums; text-align: right !important; }
+.sctk-slip-notes { font-family: var(--tk-font-mono); font-size: 10px; }
+.sctk-slip-total { margin-top: 4px; text-align: right; font-family: var(--tk-font-mono); font-size: 10.5px; font-weight: 700; }
+.sctk-slip-footer { margin-top: auto; padding-top: 12px; border-top: 2px solid var(--sctk-ink); display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-shrink: 0; }
+.sctk-slip-footer-text { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; gap: 6px; font-size: 11px; }
+.sctk-slip-footer-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font-family: var(--tk-font-mono); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.sctk-slip-footer-meta-item[hidden] { display: none !important; }
+.sctk-slip-footer-val { font-weight: 700; }
+.sctk-slip-footer-note { color: var(--sctk-ink); font-size: 11px; }
+.sctk-slip-qr { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.sctk-slip-qr[hidden] { display: none !important; }
+.sctk-slip-qr-frame { width: 72px; height: 72px; padding: 3px; border: 1px solid var(--sctk-ink); background: #ffffff; display: flex; align-items: center; justify-content: center; }
+.sctk-slip-qr-svg { width: 100%; height: 100%; display: block; }
+.sctk-slip-qr-caption { font-family: var(--tk-font-mono); font-size: 8.5px; font-weight: 700; letter-spacing: 0.04em; color: var(--sctk-ink); white-space: nowrap; }
 @media print {
   body.sctk-slip-open { padding: 0 !important; background: #ffffff !important; }
-  body.sctk-slip-open > *:not(#sctk-slip-overlay), body.sctk-slip-open .sctk-slip-actions { display: none !important; }
+  body.sctk-slip-open > *:not(#sctk-slip-overlay), body.sctk-slip-open .sctk-slip-controls { display: none !important; }
   body.sctk-slip-open #sctk-slip-overlay { position: static; display: block; padding: 0; background: none; }
-  body.sctk-slip-open .sctk-slip-dialog { display: block; width: 100%; max-height: none; border: 0; }
-  body.sctk-slip-open .sctk-slip-sheet { overflow: visible; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body.sctk-slip-open .sctk-slip-dialog { display: block; width: 100%; max-height: none; border: 0; box-shadow: none; overflow: visible; }
+  body.sctk-slip-open .sctk-slip-sheet { display: block; overflow: visible; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .sctk-slip-sheet tr, .sctk-slip-party, .sctk-slip-footer { break-inside: avoid; }
+  .sctk-slip-footer { margin-top: 16px; }
 }
 
 /* Quick Add Grid Enhancer. Lives here, not in SETTINGS_CSS: the grid renders on

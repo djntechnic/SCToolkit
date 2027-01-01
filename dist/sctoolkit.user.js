@@ -3829,36 +3829,106 @@ tr.sctk-tx-country-unknown > td:first-child { border-left: 3px solid var(--tk-am
 .sctk-tx-country-icon .tk-icon { width: 14px; height: 14px; }
 tr.sctk-tx-country-unknown .sctk-tx-country-icon { color: var(--tk-amber); }
 tr.sctk-tx-country-foreign .sctk-tx-country-icon { color: var(--tk-red); }
-#sctk-slip-overlay { position: fixed; inset: 0; z-index: var(--tk-z-overlay); display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.55); }
-.sctk-slip-dialog { display: flex; flex-direction: column; width: min(850px, 100%); max-height: 92vh; background: var(--tk-bg-elevated); color: var(--tk-text); border: 1px solid var(--tk-border-strong); border-radius: var(--tk-radius-sm); font-family: var(--tk-font-ui); }
-/* The sheet is a preview of paper, so it stays dark-on-white in both themes. */
-.sctk-slip-sheet { --sctk-paper: #ffffff; --sctk-ink: #111111; --sctk-rule: #bbbbbb; --sctk-band: #eeeeee; overflow-y: auto; padding: 24px; background: var(--sctk-paper); color: var(--sctk-ink); text-align: left; font-size: 12px; line-height: 1.4; }
+#sctk-slip-overlay { position: fixed; inset: 0; z-index: var(--tk-z-overlay); display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 18, 51, 0.65); }
+.sctk-slip-dialog { display: flex; flex-direction: column; width: min(920px, 100%); max-height: 92vh; background: #ffffff; color: #001233; border: 1px solid #002855; border-radius: var(--tk-radius-md); overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0, 18, 51, 0.5), 0 8px 10px -6px rgba(0, 18, 51, 0.35); font-family: var(--tk-font-ui); }
+.sctk-slip-controls { flex-shrink: 0; position: sticky; top: 0; z-index: 2; background: linear-gradient(180deg, #001845 0%, #001233 100%); color: #f1f5f9; border-bottom: 2px solid #0466c8; padding: 8px 14px; display: flex; flex-direction: column; gap: 8px; }
+.sctk-slip-controls-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sctk-slip-controls-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sctk-slip-wordmark { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 4px; background: #0466c8; color: #ffffff; font-family: var(--tk-font-mono); font-size: 10px; font-weight: 700; letter-spacing: 0.04em; }
+.sctk-slip-bar-title { font-family: var(--tk-font-mono); font-size: 12px; font-weight: 700; letter-spacing: 0.02em; color: #ffffff; white-space: nowrap; }
+.sctk-slip-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.sctk-slip-btn-print { height: 24px; padding: 0 12px; background: #0466c8; border: 1px solid #0466c8; color: #ffffff; border-radius: 4px; font-size: 11px; font-weight: 600; cursor: pointer; }
+.sctk-slip-btn-print:hover { background: #0353a4; border-color: #0353a4; }
+.sctk-slip-btn-cancel { height: 24px; padding: 0 10px; background: transparent; border: 1px solid #5c677d; color: #e2e8f0; border-radius: 4px; font-size: 11px; font-weight: 600; cursor: pointer; }
+.sctk-slip-btn-cancel:hover { background: #002855; color: #ffffff; }
+.sctk-slip-controls-row { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 10px 14px; padding-top: 6px; border-top: 1px solid #002855; }
+.sctk-slip-shipping-row { justify-content: flex-start; min-height: 24px; flex-wrap: wrap; }
+.sctk-slip-toggles { display: flex; align-items: center; gap: 14px; flex-wrap: nowrap; }
+.sctk-slip-toggle { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; margin: 0; }
+.sctk-slip-toggle-input { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
+.sctk-slip-toggle-track { position: relative; width: 30px; height: 16px; border-radius: 999px; background: #5c677d; border: 1px solid #7d8597; transition: background 0.15s ease; flex-shrink: 0; }
+.sctk-slip-toggle-thumb { position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #ffffff; transition: transform 0.15s ease; }
+.sctk-slip-toggle-input:checked + .sctk-slip-toggle-track { background: #059669; border-color: #34d399; }
+.sctk-slip-toggle-input:checked + .sctk-slip-toggle-track .sctk-slip-toggle-thumb { transform: translateX(14px); }
+.sctk-slip-toggle-input:focus-visible + .sctk-slip-toggle-track { outline: 2px solid #0466c8; outline-offset: 2px; }
+.sctk-slip-toggle-text { display: flex; flex-direction: column; line-height: 1.15; }
+.sctk-slip-toggle-label { font-size: 10.5px; font-weight: 600; color: #f8fafc; }
+.sctk-slip-toggle-helper { font-size: 9px; color: #979dac; }
+.sctk-slip-field { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.sctk-slip-field[hidden] { display: none !important; }
+.sctk-slip-field-label { font-size: 10px; font-weight: 600; color: #cbd5e1; white-space: nowrap; }
+.sctk-slip-required { color: #f87171; }
+.sctk-slip-method-group { display: inline-flex; border: 1px solid #5c677d; border-radius: 4px; overflow: hidden; }
+.sctk-slip-method-group.is-error { border-color: #f87171; box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.35); }
+.sctk-slip-method-btn { height: 22px; padding: 0 8px; border: 0; border-right: 1px solid #5c677d; background: #001845; color: #e2e8f0; font-size: 10px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.sctk-slip-method-btn:last-child { border-right: 0; }
+.sctk-slip-method-btn:hover { background: #002855; color: #ffffff; }
+.sctk-slip-method-btn.is-active { background: #0466c8; color: #ffffff; }
+.sctk-slip-method-btn:focus-visible { outline: 2px solid #93c5fd; outline-offset: -2px; }
+.sctk-slip-tracking-wrap { position: relative; display: inline-flex; align-items: center; }
+.sctk-slip-input { height: 22px; padding: 0 6px; border: 1px solid #5c677d; border-radius: 4px; background: #ffffff; color: #001233; font-family: var(--tk-font-mono); font-size: 10.5px; }
+.sctk-slip-input:focus { outline: none; border-color: #0466c8; box-shadow: 0 0 0 2px rgba(4, 102, 200, 0.3); }
+.sctk-slip-input.is-error { border-color: #f87171; box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.3); }
+.sctk-slip-tracking-input { width: 205px; padding-right: 20px; font-variant-numeric: tabular-nums; }
+.sctk-slip-tracking-clear { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; border: 0; background: transparent; color: #5c677d; font-size: 13px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.sctk-slip-tracking-clear[hidden] { display: none; }
+.sctk-slip-tracking-clear:hover { color: #001233; }
+.sctk-slip-tracking-hint { font-family: var(--tk-font-mono); font-size: 9.5px; color: #cbd5e1; white-space: nowrap; }
+.sctk-slip-tracking-hint.is-valid { color: #34d399; }
+.sctk-slip-tracking-hint.is-error { color: #f87171; font-weight: 600; }
+.sctk-slip-date-input { width: 122px; }
+/* The sheet is a preview of paper, so it stays crisp monochrome dark-on-white in both themes. */
+.sctk-slip-sheet { --sctk-paper: #ffffff; --sctk-ink: #111111; --sctk-muted: #444444; --sctk-rule: #999999; --sctk-rule-light: #d0d0d0; flex: 1 1 auto; display: flex; flex-direction: column; overflow-y: auto; padding: 24px 28px; background: var(--sctk-paper); color: var(--sctk-ink); text-align: left; font-size: 11.5px; line-height: 1.4; }
 .sctk-slip-sheet h2, .sctk-slip-sheet h3 { margin: 0; color: inherit; font-family: inherit; }
-.sctk-slip-header { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 10px; border-bottom: 3px solid var(--sctk-ink); }
-.sctk-slip-brand { font-size: 20px; font-weight: 700; }
-.sctk-slip-meta { text-align: right; }
-.sctk-slip-meta h2 { font-size: 22px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-.sctk-slip-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 14px 0; }
-.sctk-slip-party { border: 1px solid var(--sctk-rule); padding: 0 10px 8px; font-size: 13px; }
-.sctk-slip-party h3 { margin: 0 -10px 8px; padding: 3px 10px; background: var(--sctk-band); font-size: 11px; font-weight: 700; text-transform: uppercase; }
-.sctk-slip-member { margin-top: 6px; font-size: 11px; }
-.sctk-slip-sheet section { margin-bottom: 14px; }
-.sctk-slip-sheet section h3 { margin-bottom: 4px; font-size: 13px; font-weight: 700; }
-.sctk-slip-sheet table { width: 100%; border-collapse: collapse; color: inherit; font-size: 11px; }
-.sctk-slip-sheet th, .sctk-slip-sheet td { padding: 3px 6px; border: 1px solid var(--sctk-rule); text-align: left; vertical-align: top; }
-.sctk-slip-sheet th { background: var(--sctk-band); }
+.sctk-slip-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 10px; border-bottom: 2px solid var(--sctk-ink); flex-shrink: 0; }
+.sctk-slip-brand-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.sctk-slip-brand { display: block; line-height: 0; }
+.sctk-slip-logo { display: block; height: 50px; width: auto; }
+.sctk-slip-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.sctk-slip-url { font-family: var(--tk-font-mono); font-size: 10.5px; color: var(--sctk-muted); }
+.sctk-slip-meta { text-align: right; flex-shrink: 0; }
+.sctk-slip-meta h2 { font-family: var(--tk-font-mono); font-size: 18px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 3px; line-height: 1.05; }
+.sctk-slip-meta-grid { display: grid; grid-template-columns: auto auto; justify-content: end; column-gap: 6px; row-gap: 1px; font-family: var(--tk-font-mono); font-size: 10px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.sctk-slip-meta-label { color: var(--sctk-muted); text-align: right; white-space: nowrap; }
+.sctk-slip-meta-value { font-weight: 600; text-align: left; white-space: nowrap; }
+.sctk-slip-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0; flex-shrink: 0; }
+.sctk-slip-party { border: 1px solid var(--sctk-ink); padding: 8px 10px; font-size: 11.5px; background: #ffffff; }
+.sctk-slip-party h3 { margin: 0 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--sctk-rule-light); font-family: var(--tk-font-mono); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.sctk-slip-address { line-height: 1.4; }
+.sctk-slip-member { margin-top: 8px; padding-top: 4px; border-top: 1px solid var(--sctk-rule-light); font-size: 10.5px; font-family: var(--tk-font-mono); font-weight: 600; }
+.sctk-slip-sheet section { margin-bottom: 14px; flex-shrink: 0; }
+.sctk-slip-sheet section[hidden] { display: none !important; }
+.sctk-slip-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+.sctk-slip-sheet section h3 { font-size: 12px; font-weight: 700; }
+.sctk-slip-count-badge { font-family: var(--tk-font-mono); font-size: 9.5px; font-weight: 600; padding: 1px 6px; border: 1px solid var(--sctk-rule); border-radius: 3px; color: var(--sctk-ink); background: #ffffff; white-space: nowrap; }
+.sctk-slip-sheet table { width: 100%; border-collapse: collapse; color: inherit; font-size: 11px; background: #ffffff; }
+.sctk-slip-sheet th, .sctk-slip-sheet td { padding: 3px 6px; border: 1px solid var(--sctk-rule); text-align: left; vertical-align: middle; }
+.sctk-slip-sheet th { font-family: var(--tk-font-mono); font-size: 10px; font-weight: 700; border-bottom: 1.5px solid var(--sctk-ink); background: #ffffff; }
 .sctk-slip-sheet tr > :nth-child(-n+4) { width: 1%; white-space: nowrap; }
-.sctk-slip-total { margin-top: 4px; text-align: right; font-weight: 700; }
-.sctk-slip-footer { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--sctk-ink); white-space: pre-wrap; }
-.sctk-slip-footer div + div { margin-top: 10px; }
-.sctk-slip-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--tk-border); }
+.sctk-slip-check-cell { text-align: center !important; }
+.sctk-slip-check { width: 13px; height: 13px; margin: 0; accent-color: #111111; vertical-align: middle; cursor: pointer; }
+.sctk-slip-num { font-family: var(--tk-font-mono); font-variant-numeric: tabular-nums; text-align: right !important; }
+.sctk-slip-notes { font-family: var(--tk-font-mono); font-size: 10px; }
+.sctk-slip-total { margin-top: 4px; text-align: right; font-family: var(--tk-font-mono); font-size: 10.5px; font-weight: 700; }
+.sctk-slip-footer { margin-top: auto; padding-top: 12px; border-top: 2px solid var(--sctk-ink); display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-shrink: 0; }
+.sctk-slip-footer-text { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; gap: 6px; font-size: 11px; }
+.sctk-slip-footer-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font-family: var(--tk-font-mono); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.sctk-slip-footer-meta-item[hidden] { display: none !important; }
+.sctk-slip-footer-val { font-weight: 700; }
+.sctk-slip-footer-note { color: var(--sctk-ink); font-size: 11px; }
+.sctk-slip-qr { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.sctk-slip-qr[hidden] { display: none !important; }
+.sctk-slip-qr-frame { width: 72px; height: 72px; padding: 3px; border: 1px solid var(--sctk-ink); background: #ffffff; display: flex; align-items: center; justify-content: center; }
+.sctk-slip-qr-svg { width: 100%; height: 100%; display: block; }
+.sctk-slip-qr-caption { font-family: var(--tk-font-mono); font-size: 8.5px; font-weight: 700; letter-spacing: 0.04em; color: var(--sctk-ink); white-space: nowrap; }
 @media print {
   body.sctk-slip-open { padding: 0 !important; background: #ffffff !important; }
-  body.sctk-slip-open > *:not(#sctk-slip-overlay), body.sctk-slip-open .sctk-slip-actions { display: none !important; }
+  body.sctk-slip-open > *:not(#sctk-slip-overlay), body.sctk-slip-open .sctk-slip-controls { display: none !important; }
   body.sctk-slip-open #sctk-slip-overlay { position: static; display: block; padding: 0; background: none; }
-  body.sctk-slip-open .sctk-slip-dialog { display: block; width: 100%; max-height: none; border: 0; }
-  body.sctk-slip-open .sctk-slip-sheet { overflow: visible; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body.sctk-slip-open .sctk-slip-dialog { display: block; width: 100%; max-height: none; border: 0; box-shadow: none; overflow: visible; }
+  body.sctk-slip-open .sctk-slip-sheet { display: block; overflow: visible; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .sctk-slip-sheet tr, .sctk-slip-party, .sctk-slip-footer { break-inside: avoid; }
+  .sctk-slip-footer { margin-top: 16px; }
 }
 
 /* Quick Add Grid Enhancer. Lives here, not in SETTINGS_CSS: the grid renders on
@@ -8934,6 +9004,297 @@ button.tk-add-btn {
     }
   }
 
+  // src/ui/qr.js
+  var VERSION_TABLE = [
+    null,
+    [26, 19, 7, 1, []],
+    [44, 34, 10, 1, [6, 18]],
+    [70, 55, 15, 1, [6, 22]],
+    [100, 80, 20, 1, [6, 26]],
+    [134, 108, 26, 1, [6, 30]],
+    [172, 136, 18, 2, [6, 34]]
+  ];
+  var GF_EXP = new Uint8Array(512);
+  var GF_LOG = new Uint8Array(256);
+  (() => {
+    let x = 1;
+    for (let i = 0; i < 255; i++) {
+      GF_EXP[i] = x;
+      GF_LOG[x] = i;
+      x <<= 1;
+      if (x & 256) x ^= 285;
+    }
+    for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
+  })();
+  var gfMul = (a, b) => a === 0 || b === 0 ? 0 : GF_EXP[GF_LOG[a] + GF_LOG[b]];
+  function rsGenerator(degree) {
+    let poly = [1];
+    for (let i = 0; i < degree; i++) {
+      const next = new Array(poly.length + 1).fill(0);
+      const factor = GF_EXP[i];
+      for (let j = 0; j < poly.length; j++) {
+        next[j] ^= poly[j];
+        next[j + 1] ^= gfMul(poly[j], factor);
+      }
+      poly = next;
+    }
+    return poly;
+  }
+  function rsRemainder(data, ecCount) {
+    const gen = rsGenerator(ecCount);
+    const res = new Uint8Array(ecCount);
+    for (let i = 0; i < data.length; i++) {
+      const factor = data[i] ^ res[0];
+      res.copyWithin(0, 1);
+      res[ecCount - 1] = 0;
+      for (let j = 0; j < ecCount; j++) {
+        res[j] ^= gfMul(gen[j + 1], factor);
+      }
+    }
+    return Array.from(res);
+  }
+  function pickVersion(byteLength) {
+    for (let v = 1; v < VERSION_TABLE.length; v++) {
+      const dataBytes = VERSION_TABLE[v][1];
+      if (Math.ceil((12 + byteLength * 8) / 8) <= dataBytes) return v;
+    }
+    return null;
+  }
+  function encodeData(bytes, version) {
+    const [, dataCodewords, ecPerBlock, numBlocks] = VERSION_TABLE[version];
+    const bits = [];
+    const push = (val, len) => {
+      for (let i = len - 1; i >= 0; i--) bits.push(val >> i & 1);
+    };
+    push(4, 4);
+    push(bytes.length, 8);
+    for (const b of bytes) push(b, 8);
+    const maxBits = dataCodewords * 8;
+    const term = Math.min(4, maxBits - bits.length);
+    for (let i = 0; i < term; i++) bits.push(0);
+    while (bits.length % 8 !== 0) bits.push(0);
+    const data = [];
+    for (let i = 0; i < bits.length; i += 8) {
+      let byte = 0;
+      for (let j = 0; j < 8; j++) byte = byte << 1 | bits[i + j];
+      data.push(byte);
+    }
+    const pads = [236, 17];
+    for (let i = 0; data.length < dataCodewords; i++) data.push(pads[i % 2]);
+    const blockSize = dataCodewords / numBlocks;
+    const dataBlocks = [];
+    const ecBlocks = [];
+    for (let b = 0; b < numBlocks; b++) {
+      const slice = data.slice(b * blockSize, (b + 1) * blockSize);
+      dataBlocks.push(slice);
+      ecBlocks.push(rsRemainder(slice, ecPerBlock));
+    }
+    const out = [];
+    for (let i = 0; i < blockSize; i++) {
+      for (let b = 0; b < numBlocks; b++) out.push(dataBlocks[b][i]);
+    }
+    for (let i = 0; i < ecPerBlock; i++) {
+      for (let b = 0; b < numBlocks; b++) out.push(ecBlocks[b][i]);
+    }
+    return out;
+  }
+  function formatBits(mask) {
+    const data = 1 << 3 | mask;
+    let rem = data << 10;
+    for (let i = 14; i >= 10; i--) {
+      if (rem >> i & 1) rem ^= 1335 << i - 10;
+    }
+    return (data << 10 | rem) ^ 21522;
+  }
+  function buildMatrix(version, codewords, mask) {
+    const size = version * 4 + 17;
+    const grid = Array.from({ length: size }, () => new Int8Array(size).fill(-1));
+    const reserved = Array.from({ length: size }, () => new Uint8Array(size));
+    const set = (r, c, val, isFunc = true) => {
+      if (r < 0 || c < 0 || r >= size || c >= size) return;
+      grid[r][c] = val ? 1 : 0;
+      if (isFunc) reserved[r][c] = 1;
+    };
+    const drawFinder = (r0, c0) => {
+      for (let dr = -1; dr <= 7; dr++) {
+        for (let dc = -1; dc <= 7; dc++) {
+          const inside = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+          const dark = inside && (dr === 0 || dr === 6 || dc === 0 || dc === 6 || dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4);
+          set(r0 + dr, c0 + dc, dark);
+        }
+      }
+    };
+    drawFinder(0, 0);
+    drawFinder(0, size - 7);
+    drawFinder(size - 7, 0);
+    for (let i = 8; i < size - 8; i++) {
+      set(6, i, i % 2 === 0);
+      set(i, 6, i % 2 === 0);
+    }
+    const coords = VERSION_TABLE[version][4];
+    for (const r of coords) {
+      for (const c of coords) {
+        if (reserved[r][c]) continue;
+        for (let dr = -2; dr <= 2; dr++) {
+          for (let dc = -2; dc <= 2; dc++) {
+            const dark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
+            set(r + dr, c + dc, dark);
+          }
+        }
+      }
+    }
+    set(size - 8, 8, true);
+    for (let i = 0; i < 9; i++) {
+      if (!reserved[8][i]) set(8, i, false);
+      if (!reserved[i][8]) set(i, 8, false);
+    }
+    for (let i = 0; i < 8; i++) {
+      if (!reserved[8][size - 1 - i]) set(8, size - 1 - i, false);
+      if (!reserved[size - 1 - i][8]) set(size - 1 - i, 8, false);
+    }
+    const bits = [];
+    for (const cw of codewords) {
+      for (let i = 7; i >= 0; i--) bits.push(cw >> i & 1);
+    }
+    let idx = 0;
+    let upward = true;
+    for (let c = size - 1; c > 0; c -= 2) {
+      if (c === 6) c--;
+      for (let step = 0; step < size; step++) {
+        const r = upward ? size - 1 - step : step;
+        for (let dc = 0; dc < 2; dc++) {
+          const cc = c - dc;
+          if (reserved[r][cc]) continue;
+          const bit = idx < bits.length ? bits[idx++] : 0;
+          const invert = maskBit(mask, r, cc);
+          grid[r][cc] = invert ? bit ^ 1 : bit;
+        }
+      }
+      upward = !upward;
+    }
+    const fmt = formatBits(mask);
+    for (let i = 0; i <= 5; i++) set(8, i, fmt >> i & 1);
+    set(8, 7, fmt >> 6 & 1);
+    set(8, 8, fmt >> 7 & 1);
+    set(7, 8, fmt >> 8 & 1);
+    for (let i = 9; i <= 14; i++) set(14 - i, 8, fmt >> i & 1);
+    for (let i = 0; i <= 7; i++) set(size - 1 - i, 8, fmt >> i & 1);
+    for (let i = 8; i <= 14; i++) set(8, size - 15 + i, fmt >> i & 1);
+    return grid;
+  }
+  function maskBit(mask, r, c) {
+    switch (mask) {
+      case 0:
+        return (r + c) % 2 === 0;
+      case 1:
+        return r % 2 === 0;
+      case 2:
+        return c % 3 === 0;
+      case 3:
+        return (r + c) % 3 === 0;
+      case 4:
+        return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+      case 5:
+        return r * c % 2 + r * c % 3 === 0;
+      case 6:
+        return (r * c % 2 + r * c % 3) % 2 === 0;
+      default:
+        return ((r + c) % 2 + r * c % 3) % 2 === 0;
+    }
+  }
+  function penalty(grid) {
+    const n = grid.length;
+    let score = 0;
+    for (let r = 0; r < n; r++) {
+      let run = 1;
+      for (let c = 1; c < n; c++) {
+        if (grid[r][c] === grid[r][c - 1]) run++;
+        else {
+          if (run >= 5) score += 3 + (run - 5);
+          run = 1;
+        }
+      }
+      if (run >= 5) score += 3 + (run - 5);
+    }
+    for (let c = 0; c < n; c++) {
+      let run = 1;
+      for (let r = 1; r < n; r++) {
+        if (grid[r][c] === grid[r - 1][c]) run++;
+        else {
+          if (run >= 5) score += 3 + (run - 5);
+          run = 1;
+        }
+      }
+      if (run >= 5) score += 3 + (run - 5);
+    }
+    for (let r = 0; r < n - 1; r++) {
+      for (let c = 0; c < n - 1; c++) {
+        const v = grid[r][c];
+        if (v === grid[r][c + 1] && v === grid[r + 1][c] && v === grid[r + 1][c + 1]) score += 3;
+      }
+    }
+    return score;
+  }
+  function utf8Bytes(str) {
+    const bytes = [];
+    for (let i = 0; i < str.length; i++) {
+      let cp = str.charCodeAt(i);
+      if (cp < 128) bytes.push(cp);
+      else if (cp < 2048) bytes.push(192 | cp >> 6, 128 | cp & 63);
+      else if (cp >= 55296 && cp <= 56319 && i + 1 < str.length) {
+        cp = 65536 + ((cp & 1023) << 10 | str.charCodeAt(++i) & 1023);
+        bytes.push(240 | cp >> 18, 128 | cp >> 12 & 63, 128 | cp >> 6 & 63, 128 | cp & 63);
+      } else bytes.push(224 | cp >> 12, 128 | cp >> 6 & 63, 128 | cp & 63);
+    }
+    return bytes;
+  }
+  function renderQrSvg(doc, text, quiet = 2) {
+    const value = String(text || "").trim();
+    if (!value) return null;
+    const bytes = utf8Bytes(value);
+    const version = pickVersion(bytes.length);
+    if (!version) return null;
+    const codewords = encodeData(bytes, version);
+    let best = null;
+    let bestScore = Infinity;
+    for (let m = 0; m < 8; m++) {
+      const candidate = buildMatrix(version, codewords, m);
+      const s = penalty(candidate);
+      if (s < bestScore) {
+        bestScore = s;
+        best = candidate;
+      }
+    }
+    const size = best.length;
+    const total = size + quiet * 2;
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = doc.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${total} ${total}`);
+    svg.setAttribute("shape-rendering", "crispEdges");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Tracking QR Code");
+    svg.classList.add("sctk-slip-qr-svg");
+    const bg = doc.createElementNS(NS, "rect");
+    bg.setAttribute("width", String(total));
+    bg.setAttribute("height", String(total));
+    bg.setAttribute("fill", "#ffffff");
+    svg.appendChild(bg);
+    let d = "";
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (best[r][c] === 1) d += `M${c + quiet},${r + quiet}h1v1h-1z`;
+      }
+    }
+    const path2 = doc.createElementNS(NS, "path");
+    path2.setAttribute("d", d);
+    path2.setAttribute("fill", "#111111");
+    svg.appendChild(path2);
+    return svg;
+  }
+
+  // src/ui/tcdbLogo.js
+  var TCDB_LOGO_BW_DATA_URI = "data:image/png;base64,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";
+
   // src/modules/transactionEnhancer.js
   var CONFLICT_TTL_MS = 30 * 60 * 1e3;
   var KEY_PREFIX = "sctk_tx_conflicts_";
@@ -9025,68 +9386,358 @@ button.tk-add-btn {
     return node;
   }
   var line = (doc, textContent, className = "") => el(doc, "div", { textContent, className });
+  var SHIP_METHODS = ["PWE", "USPS", "Global Post"];
+  var tracksMethod = (method) => method === "USPS" || method === "Global Post";
+  function todayIso() {
+    const now = /* @__PURE__ */ new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+  function formatAcceptedDate(raw) {
+    const match = String(raw || "").match(/(\d{1,2}\/\d{1,2}\/\d{4})/);
+    return match ? match[1] : collapse(raw);
+  }
+  function formatIsoDate(iso) {
+    const match = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return match ? `${match[2]}/${match[3]}/${match[1]}` : "";
+  }
+  function trackingUrl(method, raw) {
+    const clean = String(raw || "").replace(/\s+/g, "");
+    if (!clean) return "";
+    if (method === "USPS") return `https://tools.usps.com/go/TrackConfirmAction?tLabels=${encodeURIComponent(clean)}`;
+    if (method === "Global Post") return `https://www.goglobalpost.com/track/?t=${encodeURIComponent(clean)}`;
+    return "";
+  }
+  var USPS_S10 = /^[A-Z]{2}\d{9}[A-Z]{2}$/i;
+  var USPS_DIGIT_LENGTHS = /* @__PURE__ */ new Set([20, 22, 26, 30, 34]);
+  function trackingStatus(method, raw) {
+    const clean = String(raw || "").replace(/[\s-]+/g, "").toUpperCase();
+    if (!clean) return { text: `Enter ${method} Tracking #`, valid: false, error: false };
+    if (/[^A-Z0-9]/.test(clean)) return { text: "Invalid Characters", valid: false, error: true };
+    if (/^[A-Z]+$/.test(clean)) return { text: "Must Contain Digits", valid: false, error: true };
+    if (method === "USPS") {
+      if (USPS_S10.test(clean)) return { text: "USPS · Valid S10", valid: true, error: false };
+      if (/[A-Z]/.test(clean)) return { text: "USPS Must Be Digits or S10 Format", valid: false, error: true };
+      if (clean.length < 20) return { text: `Too Short for USPS (${clean.length}/20–22 Digits)`, valid: false, error: true };
+      if (clean.length > 34) return { text: `Too Long for USPS (${clean.length} Digits)`, valid: false, error: true };
+      if (USPS_DIGIT_LENGTHS.has(clean.length)) return { text: `USPS · ${clean.length} Digits Valid`, valid: true, error: false };
+      return { text: `Unexpected USPS Length (${clean.length} Digits)`, valid: false, error: true };
+    }
+    if (clean.length < 12) return { text: `Too Short (${clean.length} Chars, Min 12)`, valid: false, error: true };
+    if (clean.length > 34) return { text: `Too Long (${clean.length} Chars, Max 34)`, valid: false, error: true };
+    if (USPS_S10.test(clean)) return { text: "Global Post · Valid S10", valid: true, error: false };
+    if (/^GP[A-Z0-9]{10,20}$/.test(clean)) return { text: "Global Post · Valid", valid: true, error: false };
+    if (/^\d{20,22}$/.test(clean)) return { text: `Global Post · ${clean.length} Digits Valid`, valid: true, error: false };
+    return { text: "Global Post · Valid Format", valid: true, error: false };
+  }
   function addressBox(doc, className, title, party) {
     return el(doc, "div", { className: `sctk-slip-party ${className}` }, [
       el(doc, "h3", { textContent: title }),
-      ...party.address.map((text) => line(doc, text)),
+      el(doc, "div", { className: "sctk-slip-address" }, party.address.map((text) => line(doc, text))),
       line(doc, `Member: ${party.user}`, "sctk-slip-member")
     ]);
   }
-  function itemSection(doc, className, title, items) {
-    const row = (cells, tag = "td") => el(doc, "tr", {}, cells.map((textContent) => el(doc, tag, { textContent })));
+  function itemSection(doc, className, title, items, { interactive = false } = {}) {
     const total = items.reduce((sum, item) => sum + item.qty, 0);
+    const checkboxes = [];
+    const headerRow = el(doc, "tr", {}, ["✓", "#", "Qty", "Sport", "Card", "Notes"].map((label) => el(doc, "th", { textContent: label })));
+    const bodyRows = items.map((item, index) => {
+      const checkCell = el(doc, "td", { className: "sctk-slip-check-cell" });
+      if (interactive) {
+        const box = el(doc, "input", {
+          type: "checkbox",
+          className: "sctk-slip-check",
+          ariaLabel: `Confirm ${item.description}`
+        });
+        checkboxes.push(box);
+        checkCell.appendChild(box);
+      } else {
+        checkCell.textContent = "☐";
+      }
+      return el(doc, "tr", {}, [
+        checkCell,
+        el(doc, "td", { className: "sctk-slip-num", textContent: String(index + 1) }),
+        el(doc, "td", { className: "sctk-slip-num", textContent: String(item.qty) }),
+        el(doc, "td", { textContent: item.sport }),
+        el(doc, "td", { textContent: item.description }),
+        el(doc, "td", { className: "sctk-slip-notes", textContent: item.notes })
+      ]);
+    });
     const table = el(doc, "table", {}, [
-      el(doc, "thead", {}, [row(["✓", "#", "Qty", "Sport", "Card", "Notes"], "th")]),
-      el(doc, "tbody", {}, items.map((item, index) => row(["☐", String(index + 1), String(item.qty), item.sport, item.description, item.notes])))
+      el(doc, "thead", {}, [headerRow]),
+      el(doc, "tbody", {}, bodyRows)
     ]);
-    return el(doc, "section", { className }, [
-      el(doc, "h3", { textContent: title }),
-      items.length ? table : line(doc, "No cards listed."),
+    const countBadge = el(doc, "span", {
+      className: "sctk-slip-count-badge",
+      textContent: `${items.length} ${items.length === 1 ? "Item" : "Items"} · ${total} ${total === 1 ? "Card" : "Cards"}`
+    });
+    const section = el(doc, "section", { className }, [
+      el(doc, "div", { className: "sctk-slip-section-head" }, [
+        el(doc, "h3", { textContent: title }),
+        countBadge
+      ]),
+      items.length ? table : line(doc, "No Cards Listed."),
       line(doc, `Line Items: ${items.length} · Total Cards: ${total}`, "sctk-slip-total")
     ]);
+    return { section, checkboxes };
   }
-  function slipSheet(doc, slip) {
+  function buildToggle(doc, id, labelText, helperText) {
+    const input = el(doc, "input", { type: "checkbox", id, className: "sctk-slip-toggle-input" });
+    const track = el(doc, "span", { className: "sctk-slip-toggle-track" }, [
+      el(doc, "span", { className: "sctk-slip-toggle-thumb" })
+    ]);
+    const wrapper = el(doc, "label", { className: "sctk-slip-toggle", htmlFor: id }, [
+      input,
+      track,
+      el(doc, "span", { className: "sctk-slip-toggle-text" }, [
+        el(doc, "span", { className: "sctk-slip-toggle-label", textContent: labelText }),
+        el(doc, "span", { className: "sctk-slip-toggle-helper", textContent: helperText })
+      ])
+    ]);
+    return { wrapper, input };
+  }
+  function openPackingSlip(doc, slip, opener) {
+    doc.getElementById("sctk-slip-overlay")?.remove();
+    let selectedMethod = "";
+    const initialDate = todayIso();
+    const wordmark = el(doc, "span", { className: "sctk-slip-wordmark", textContent: "SCToolkit" });
+    const modalTitle = el(doc, "span", {
+      className: "sctk-slip-bar-title",
+      textContent: `Packing Slip — #${slip.transactionId}`
+    });
+    const print = el(doc, "button", {
+      type: "button",
+      id: "sctk-slip-print",
+      className: "sctk-btn sctk-slip-btn-print",
+      textContent: "Print"
+    });
+    const cancel = el(doc, "button", {
+      type: "button",
+      id: "sctk-slip-cancel",
+      className: "sctk-btn sctk-slip-btn-cancel",
+      textContent: "Cancel"
+    });
+    const confirmedToggle = buildToggle(doc, "sctk-slip-confirm-all", "Confirmed Checks", "Check All Enclosed");
+    const sentOnlyToggle = buildToggle(doc, "sctk-slip-sent-only", "Show Only Sent", "Hide In Exchange");
+    const methodButtons = SHIP_METHODS.map((method) => el(doc, "button", {
+      type: "button",
+      className: "sctk-slip-method-btn",
+      textContent: method
+    }));
+    methodButtons.forEach((btn, i) => {
+      btn.dataset.method = SHIP_METHODS[i];
+      btn.setAttribute("aria-pressed", "false");
+    });
+    const methodGroup = el(doc, "div", {
+      id: "sctk-slip-ship-method",
+      className: "sctk-slip-method-group",
+      role: "group"
+    }, methodButtons);
+    methodGroup.setAttribute("aria-label", "Ship Method");
+    const methodField = el(doc, "div", { className: "sctk-slip-field" }, [
+      el(doc, "span", { className: "sctk-slip-field-label" }, [
+        doc.createTextNode("Ship Method "),
+        el(doc, "span", { className: "sctk-slip-required", textContent: "*" })
+      ]),
+      methodGroup
+    ]);
+    const trackingInput = el(doc, "input", {
+      type: "text",
+      id: "sctk-slip-tracking-input",
+      className: "sctk-slip-input sctk-slip-tracking-input",
+      placeholder: "Enter Tracking Number",
+      autocomplete: "off"
+    });
+    trackingInput.setAttribute("aria-label", "Tracking Number");
+    const clearTrackingBtn = el(doc, "button", {
+      type: "button",
+      id: "sctk-slip-tracking-clear",
+      className: "sctk-slip-tracking-clear",
+      textContent: "×",
+      title: "Clear Tracking Number"
+    });
+    clearTrackingBtn.setAttribute("aria-label", "Clear Tracking Number");
+    const trackingHint = el(doc, "span", { id: "sctk-slip-tracking-hint", className: "sctk-slip-tracking-hint" });
+    const trackingField = el(doc, "div", { id: "sctk-slip-tracking-field", className: "sctk-slip-field sctk-slip-tracking-field", hidden: true }, [
+      el(doc, "span", { className: "sctk-slip-field-label", textContent: "Tracking Number" }),
+      el(doc, "div", { className: "sctk-slip-tracking-wrap" }, [trackingInput, clearTrackingBtn]),
+      trackingHint
+    ]);
+    const shipDateInput = el(doc, "input", {
+      type: "date",
+      id: "sctk-slip-ship-date",
+      className: "sctk-slip-input sctk-slip-date-input",
+      value: initialDate
+    });
+    shipDateInput.setAttribute("aria-label", "Ship Date");
+    const dateField = el(doc, "div", { className: "sctk-slip-field" }, [
+      el(doc, "label", { className: "sctk-slip-field-label", htmlFor: "sctk-slip-ship-date", textContent: "Ship Date" }),
+      shipDateInput
+    ]);
+    const controls = el(doc, "div", { className: "sctk-slip-controls" }, [
+      el(doc, "div", { className: "sctk-slip-controls-top" }, [
+        el(doc, "div", { className: "sctk-slip-controls-left" }, [wordmark, modalTitle]),
+        el(doc, "div", { className: "sctk-slip-actions" }, [print, cancel])
+      ]),
+      el(doc, "div", { className: "sctk-slip-controls-row" }, [
+        el(doc, "div", { className: "sctk-slip-toggles" }, [confirmedToggle.wrapper, sentOnlyToggle.wrapper]),
+        dateField
+      ]),
+      el(doc, "div", { className: "sctk-slip-controls-row sctk-slip-shipping-row" }, [
+        methodField,
+        trackingField
+      ])
+    ]);
     const meta = [
       ["Transaction #", slip.transactionId],
       ["Type", slip.type],
-      ["Accepted", slip.accepted],
+      ["Accepted", formatAcceptedDate(slip.accepted)],
       ["Printed", (/* @__PURE__ */ new Date()).toLocaleDateString()]
     ].filter(([, value]) => value);
-    return el(doc, "div", { className: "sctk-slip-sheet" }, [
+    const sendingSection = itemSection(
+      doc,
+      "sctk-slip-sending",
+      `Enclosed in This Package: ${slip.to.user} Receives`,
+      slip.sending,
+      { interactive: true }
+    );
+    const receivingSection = itemSection(
+      doc,
+      "sctk-slip-receiving",
+      `In Exchange: ${slip.from.user} Receives`,
+      slip.receiving
+    );
+    const footerShipMethodVal = el(doc, "span", { id: "sctk-slip-footer-method", className: "sctk-slip-footer-val", textContent: "—" });
+    const footerShipDateVal = el(doc, "span", { id: "sctk-slip-footer-date", className: "sctk-slip-footer-val", textContent: formatIsoDate(initialDate) || "—" });
+    const footerTrackingVal = el(doc, "span", { id: "sctk-slip-footer-tracking", className: "sctk-slip-footer-val" });
+    const footerTrackingLine = el(doc, "div", { id: "sctk-slip-footer-tracking-line", className: "sctk-slip-footer-meta-item", hidden: true }, [
+      doc.createTextNode("Tracking #: "),
+      footerTrackingVal
+    ]);
+    const qrFrame = el(doc, "div", { id: "sctk-slip-qr-frame", className: "sctk-slip-qr-frame" });
+    const qrBlock = el(doc, "div", { id: "sctk-slip-footer-qr", className: "sctk-slip-qr", hidden: true }, [
+      qrFrame,
+      el(doc, "span", { className: "sctk-slip-qr-caption", textContent: "Scan to Track" })
+    ]);
+    const footer = el(doc, "footer", { className: "sctk-slip-footer" }, [
+      el(doc, "div", { className: "sctk-slip-footer-text" }, [
+        el(doc, "div", { className: "sctk-slip-footer-meta" }, [
+          el(doc, "div", { className: "sctk-slip-footer-meta-item" }, [
+            doc.createTextNode("Ship Method: "),
+            footerShipMethodVal
+          ]),
+          el(doc, "div", { className: "sctk-slip-footer-meta-item" }, [
+            doc.createTextNode("Date Shipped: "),
+            footerShipDateVal
+          ]),
+          footerTrackingLine
+        ]),
+        line(doc, `When the package arrives, please update transaction #${slip.transactionId} on ${PLATFORM_NAME}. Thank you for the trade!`, "sctk-slip-footer-note")
+      ]),
+      qrBlock
+    ]);
+    const metaCells = meta.flatMap(([label, value]) => [
+      el(doc, "span", { className: "sctk-slip-meta-label", textContent: `${label}:` }),
+      el(doc, "span", { className: "sctk-slip-meta-value", textContent: value })
+    ]);
+    const logoImg = el(doc, "img", {
+      className: "sctk-slip-logo",
+      src: TCDB_LOGO_BW_DATA_URI,
+      alt: ""
+    });
+    logoImg.setAttribute("aria-hidden", "true");
+    const sheet = el(doc, "div", { className: "sctk-slip-sheet" }, [
       el(doc, "header", { className: "sctk-slip-header" }, [
-        el(doc, "div", {}, [
-          line(doc, PLATFORM_NAME, "sctk-slip-brand"),
-          line(doc, "www.tcdb.com")
+        el(doc, "div", { className: "sctk-slip-brand-wrap" }, [
+          el(doc, "div", { className: "sctk-slip-brand" }, [
+            logoImg,
+            el(doc, "span", { className: "sctk-slip-sr-only", textContent: PLATFORM_NAME })
+          ]),
+          line(doc, "www.tcdb.com", "sctk-slip-url")
         ]),
         el(doc, "div", { className: "sctk-slip-meta" }, [
           el(doc, "h2", { id: "sctk-slip-title", textContent: "Packing Slip" }),
-          ...meta.map(([label, value]) => line(doc, `${label}: ${value}`))
+          el(doc, "div", { className: "sctk-slip-meta-grid" }, metaCells)
         ])
       ]),
       el(doc, "div", { className: "sctk-slip-parties" }, [
         addressBox(doc, "sctk-slip-from", "Ship From", slip.from),
         addressBox(doc, "sctk-slip-to", "Ship To", slip.to)
       ]),
-      itemSection(doc, "sctk-slip-sending", `Enclosed in This Package: ${slip.to.user} Receives`, slip.sending),
-      itemSection(doc, "sctk-slip-receiving", `In Exchange: ${slip.from.user} Receives`, slip.receiving),
-      el(doc, "footer", { className: "sctk-slip-footer" }, [
-        line(doc, "Packed By: ______________________     Date Shipped: ______________     Tracking #: ______________________"),
-        line(doc, `When the package arrives, please update transaction #${slip.transactionId} on ${PLATFORM_NAME}. Thank you for the trade!`)
-      ])
+      sendingSection.section,
+      receivingSection.section,
+      footer
     ]);
-  }
-  function openPackingSlip(doc, slip, opener) {
-    doc.getElementById("sctk-slip-overlay")?.remove();
-    const print = el(doc, "button", { type: "button", id: "sctk-slip-print", className: "sctk-btn", textContent: "Print" });
-    const cancel = el(doc, "button", { type: "button", id: "sctk-slip-cancel", className: "sctk-btn", textContent: "Cancel" });
-    const dialog = el(doc, "div", { className: "sctk-slip-dialog" }, [
-      slipSheet(doc, slip),
-      el(doc, "div", { className: "sctk-slip-actions" }, [print, cancel])
-    ]);
+    const dialog = el(doc, "div", { className: "sctk-slip-dialog" }, [controls, sheet]);
     dialog.setAttribute("role", "dialog");
     dialog.setAttribute("aria-modal", "true");
     dialog.setAttribute("aria-labelledby", "sctk-slip-title");
     const overlay = el(doc, "div", { id: "sctk-slip-overlay" }, [dialog]);
+    const syncTracking = () => {
+      const showInput = tracksMethod(selectedMethod);
+      trackingField.hidden = !showInput;
+      const raw = trackingInput.value.trim();
+      const hasTracking = showInput && raw.length > 0;
+      if (showInput) {
+        const status = trackingStatus(selectedMethod, raw);
+        trackingHint.textContent = status.text;
+        trackingHint.classList.toggle("is-valid", status.valid);
+        trackingHint.classList.toggle("is-error", status.error);
+        trackingInput.classList.toggle("is-error", status.error);
+        clearTrackingBtn.hidden = raw.length === 0;
+      } else {
+        trackingInput.classList.remove("is-error");
+        trackingHint.classList.remove("is-error", "is-valid");
+      }
+      footerTrackingLine.hidden = !hasTracking;
+      footerTrackingVal.textContent = hasTracking ? raw : "";
+      qrFrame.textContent = "";
+      if (hasTracking) {
+        const svg = renderQrSvg(doc, trackingUrl(selectedMethod, raw));
+        if (svg) qrFrame.appendChild(svg);
+        qrBlock.hidden = !svg;
+      } else {
+        qrBlock.hidden = true;
+      }
+    };
+    methodButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedMethod = btn.dataset.method;
+        methodGroup.classList.remove("is-error");
+        methodButtons.forEach((other) => {
+          const active = other === btn;
+          other.classList.toggle("is-active", active);
+          other.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+        footerShipMethodVal.textContent = selectedMethod;
+        syncTracking();
+      });
+    });
+    trackingInput.addEventListener("input", syncTracking);
+    clearTrackingBtn.addEventListener("click", () => {
+      trackingInput.value = "";
+      syncTracking();
+      trackingInput.focus();
+    });
+    shipDateInput.addEventListener("input", () => {
+      footerShipDateVal.textContent = formatIsoDate(shipDateInput.value) || "—";
+    });
+    confirmedToggle.input.addEventListener("change", () => {
+      const checked = confirmedToggle.input.checked;
+      sendingSection.checkboxes.forEach((box) => {
+        box.checked = checked;
+      });
+    });
+    sendingSection.checkboxes.forEach((box) => {
+      box.addEventListener("change", () => {
+        confirmedToggle.input.checked = sendingSection.checkboxes.length > 0 && sendingSection.checkboxes.every((b) => b.checked);
+      });
+    });
+    sentOnlyToggle.input.addEventListener("change", () => {
+      receivingSection.section.hidden = sentOnlyToggle.input.checked;
+    });
     const close = () => {
       overlay.remove();
       doc.body.classList.remove("sctk-slip-open");
@@ -9096,7 +9747,15 @@ button.tk-add-btn {
     function onKey(event) {
       if (event.key === "Escape") close();
     }
-    print.addEventListener("click", () => doc.defaultView.print());
+    print.addEventListener("click", () => {
+      if (!selectedMethod) {
+        methodGroup.classList.add("is-error");
+        showToast({ message: "Please select a Ship Method before printing.", variant: "error" });
+        methodButtons[0]?.focus();
+        return;
+      }
+      doc.defaultView.print();
+    });
     cancel.addEventListener("click", close);
     overlay.addEventListener("click", (event) => {
       if (event.target === overlay) close();
@@ -9104,7 +9763,7 @@ button.tk-add-btn {
     doc.addEventListener("keydown", onKey);
     doc.body.classList.add("sctk-slip-open");
     doc.body.appendChild(overlay);
-    print.focus();
+    methodButtons[0]?.focus();
   }
   function cannotGenerate(reason) {
     Log(`Transaction Enhancer: packing slip not generated — ${reason}`, "warn");
