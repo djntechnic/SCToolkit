@@ -52,11 +52,11 @@
 - Command: `python scripts/check_encoding_hygiene.py`
 - Exit code verification: `$LASTEXITCODE -eq 0`
 
-- [ ] Run `cp C:/Dev/agentic-kit/scripts/maintenance/managed/check_encoding_hygiene.py scripts/check_encoding_hygiene.py` (agentic-kit is checked out on its fix branch and holds the new checker: it also checks untracked, non-ignored files)
-- [ ] Run `python scripts/check_encoding_hygiene.py`; it must exit 0. A finding it now reports in an untracked file is real: fix it or report it
-- [ ] Commit the copy on its own
-- [ ] Run the delta verification
-- [ ] Stage the changed files by explicit path and commit: `git commit -m "fix(qa): take the canonical encoding checker"`
+- [x] Run `cp C:/Dev/agentic-kit/scripts/maintenance/managed/check_encoding_hygiene.py scripts/check_encoding_hygiene.py` (agentic-kit is checked out on its fix branch and holds the new checker: it also checks untracked, non-ignored files)
+- [x] Run `python scripts/check_encoding_hygiene.py`; it must exit 0. A finding it now reports in an untracked file is real: fix it or report it
+- [x] Commit the copy on its own
+- [x] Run the delta verification
+- [x] Stage the changed files by explicit path and commit: `git commit -m "fix(qa): take the canonical encoding checker"`
 
 ### Task 2: Hosted CI runs the runner's tests
 
