@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "engine": "claude",
+  "model": "sonnet",
+  "effort": "medium",
+  "buffer_seconds": 0,
+  "stop_on_error": true,
+  "max_retries": 3,
+  "log_dir": ".diag/runner",
+  "contract": "task-result-v1",
+  "plan_file": "docs/plans/20270101-qa-followups-lines.md",
+  "branch": "fix/qa-followups",
+  "workspace": "SCToolkit",
+  "pr_strategy": "single",
+  "global_constraints": "- No test is removed, skipped or loosened, and no budget is raised.\n- Do not enable or start any hosted workflow. Never use `--no-verify`.\n- Stage files by explicit path. Follow the repo's commit hook for the message format.\n- Change only what the task names; report anything else as `[follow-up]`.",
+  "tasks": [
+    {
+      "id": 1,
+      "title": "Take the canonical encoding checker",
+      "effort": "low",
+      "branch": "fix/qa-followups",
+      "push_pr": "none",
+      "expects_commit": true,
+      "model": "sonnet",
+      "prompt": "**Goal:** Take the canonical encoding checker.\n\n**Files:**\n- Modify: `scripts/check_encoding_hygiene.py`\n\n**Delta Verification:**\n- Command: `python scripts/check_encoding_hygiene.py`\n- Exit code verification: `$LASTEXITCODE -eq 0`\n\n- [ ] Run `cp C:/Dev/agentic-kit/scripts/maintenance/managed/check_encoding_hygiene.py scripts/check_encoding_hygiene.py` (agentic-kit is checked out on its fix branch and holds the new checker: it also checks untracked, non-ignored files)\n- [ ] Run `python scripts/check_encoding_hygiene.py`; it must exit 0. A finding it now reports in an untracked file is real: fix it or report it\n- [ ] Commit the copy on its own\n- [ ] Run the delta verification\n- [ ] Stage the changed files by explicit path and commit: `git commit -m \"fix(qa): take the canonical encoding checker\"`"
+    },
+    {
+      "id": 2,
+      "title": "Final Quality Audit, Plan Archiving, and PR Gate",
+      "effort": "medium",
+      "agent": "@quality-gatekeeper",
+      "branch": "fix/qa-followups",
+      "push_pr": "draft-pr",
+      "expects_commit": true,
+      "model": "sonnet",
+      "prompt": "**Goal:** The branch is verified as a whole and ready to review.\n\n**Files:**\n- Move: `docs/plans/20270101-qa-followups-lines.md` -> `docs/archive/plans/20270101-qa-followups-lines.md`\n- Move: `docs/plans/20270101-qa-followups-lines-intake.json` -> `docs/archive/plans/20270101-qa-followups-lines-intake.json`\n\n**Delta Verification:**\n- Command: `python scripts/run_qa.py --mode scoped`\n- Exit code verification: `$LASTEXITCODE -eq 0`\n\n- [ ] Run the delta verification\n- [ ] Review `git diff origin/master..HEAD` against the Global Constraints; report each finding as `[blocking]` or `[follow-up]`\n- [ ] Archive: `mkdir -p docs/archive/plans` then `git mv docs/plans/20270101-qa-followups-lines.md docs/plans/20270101-qa-followups-lines-intake.json docs/archive/plans/`\n- [ ] Commit: `git commit -m \"chore(qa): archive the QA follow-ups plan\"`, then confirm `git status --porcelain` prints nothing"
+    }
+  ]
+}
