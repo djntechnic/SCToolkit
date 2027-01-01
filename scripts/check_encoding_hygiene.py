@@ -87,7 +87,10 @@ def scan_file(path: Path) -> list[str]:
 
 
 def list_files(root: Path, *pathspecs: str) -> list[Path]:
-    """Return the tracked and untracked, non-ignored files under root, limited to pathspecs when given."""
+    """Return the tracked and untracked, non-ignored files under root.
+
+    The result is limited to pathspecs when given.
+    """
     proc = subprocess.run(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *pathspecs],
         cwd=root,
@@ -98,7 +101,10 @@ def list_files(root: Path, *pathspecs: str) -> list[Path]:
 
 
 def default_root() -> Path:
-    """Return the top of the git work tree holding this script, or its folder's parent outside git."""
+    """Return the top of the git work tree holding this script.
+
+    Outside git, return the parent of the script's folder.
+    """
     script = Path(__file__).resolve()
     # A hook's GIT_DIR would make git report the current directory as the top.
     env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE")}
@@ -127,12 +133,18 @@ def main(argv: list[str] | None = None) -> int:
         "files",
         nargs="*",
         type=Path,
-        help="Optional specific files to scan. If omitted, all tracked and untracked, non-ignored files are scanned.",
+        help=(
+            "Optional specific files to scan. "
+            "If omitted, all tracked and untracked, non-ignored files are scanned."
+        ),
     )
     parser.add_argument(
         "--root",
         type=Path,
-        help="Repository root directory. Defaults to the top of the git work tree that holds this script.",
+        help=(
+            "Repository root directory. "
+            "Defaults to the top of the git work tree that holds this script."
+        ),
     )
 
     args = parser.parse_args(argv if argv is not None else [])
