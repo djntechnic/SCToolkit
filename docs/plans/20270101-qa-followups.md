@@ -75,11 +75,11 @@
 - Command: `python -m pytest scripts/tests -q`
 - Exit code verification: `$LASTEXITCODE -eq 0`
 
-- [ ] Hosted CI does not run `scripts/tests`. Add `actions/setup-python` (3.11), install pytest and pyyaml, and run `python -m pytest scripts/tests -q` in `.github/workflows/ci.yml`. Triggers do not change
-- [ ] Add a test in `scripts/tests` that fails without that step; write it first
-- [ ] The tests must pass on ubuntu-latest: no Windows-only assumption
-- [ ] Run the delta verification
-- [ ] Stage the changed files by explicit path and commit: `git commit -m "fix(qa): hosted CI runs the runner's tests"`
+- [x] Hosted CI does not run `scripts/tests`. Add `actions/setup-python` (3.11), install pytest and pyyaml, and run `python -m pytest scripts/tests -q` in `.github/workflows/ci.yml`. Triggers do not change
+- [x] Add a test in `scripts/tests` that fails without that step; write it first
+- [x] The tests must pass on ubuntu-latest: no Windows-only assumption
+- [x] Run the delta verification
+- [x] Stage the changed files by explicit path and commit: `git commit -m "fix(qa): hosted CI runs the runner's tests"`
 
 ### Task 3: Final Quality Audit, Plan Archiving, and PR Gate
 
